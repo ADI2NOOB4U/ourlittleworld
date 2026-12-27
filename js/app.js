@@ -18,6 +18,10 @@ import { initCreatorAuth } from "./auth.js";
 import { initLanding } from "./landing.js";
 import { initScrollFilm, destroyScrollFilm } from "./scroll-film.js";
 import { initAppLoader, initNetworkStatus } from "./loader.js";
+import { initPublicPages } from "./public-pages.js";
+import { getApiBase } from "./api-base.js";
+import { createTurnstileWidget } from "./turnstile.js";
+import { getPreferredVariantId } from "./storage.js";
 
 const appLoader = initAppLoader({ slowAfterMs: 550, verySlowAfterMs: 3000 });
 initNetworkStatus();
@@ -32,10 +36,13 @@ import { initLetterExperience } from "./letter-experience.js";
 import { initProposal, cancelProposal } from "./proposal.js";
 import { initFlowerGarden, cancelFlowerGarden } from "./flower-garden.js";
 import { initHeartRose, initOptionalSurprises } from "./extras.js";
+import { initTouchHearts } from "./touch-hearts.js";
+import { trackEvent } from "./analytics.js";
 import { initPoseCamera, stopPoseCamera } from "./pose-camera.js";
 import { getMediaUrl, pruneUnusedMediaUrls, decodePublishedWorld } from "./storage.js";
 import {
   calculateRelationshipDuration,
+  formatLiveClock,
   getEventCountdown,
   formatDisplayDate,
   sortEntriesByDate,
@@ -49,19 +56,58 @@ const viewParam = params.get("view");
 const actionParam = params.get("action");
 const publishedToken = params.get("w");
 const publishedFlag = params.get("published") === "1";
+const publicSlug = params.get("public");
+const websiteId = params.get("websiteId");
 const decodedPublished = publishedToken ? decodePublishedWorld(publishedToken) : null;
-const isPublishedView = Boolean(decodedPublished || publishedFlag);
+const isPublishedView = Boolean(decodedPublished || publishedFlag || publicSlug);
 initMotion({ cinematic: !editorMode || isPublishedView });
 const creatorSession = creatorAuth.getSession();
 const requestedDraftKey = params.get("draftKey");
 const creatorId = params.get("creator") || creatorSession?.id;
 const hasRomanticHash = /^#(our-story|memories|music|game-zone|memory-match|love-quiz|catch-hearts|unscramble-love|surprises|heart-rose|flower-garden|pose-camera|roblox-surprise|optional-surprises|surprise|love-letter)$/.test(window.location.hash);
-let inLandingMode = !isPublishedView && !editorMode && !requestedDraftKey && !params.get("creator") && viewParam !== "world" && !hasRomanticHash;
+const hasPublicHash = /^#(feedback|contact|support)$/.test(window.location.hash);
+let inLandingMode = !isPublishedView && !editorMode && !requestedDraftKey && !params.get("creator") && viewParam !== "world" && (!hasRomanticHash || hasPublicHash);
 const draftKey = requestedDraftKey || (creatorId
-  ? `our-little-world:draft:creator:${creatorId}:${demoWebsite.publishing.slug}`
-  : `our-little-world:draft:public-template:${demoWebsite.publishing.slug}`);
+  ? `our-little-world:draft:creator:${creatorId}:${websiteId || demoWebsite.publishing.slug}`
+  : `our-little-world:draft:public-template:${websiteId || demoWebsite.publishing.slug}`);
 
 let savedDraft = decodedPublished || null;
+let serverDraftUpdatedAt = null;
+let publicUnavailable = false;
+let publicPasswordRequired = false;
+let publicCaptchaRequired = false;
+let publicGuestAccess = { enabled: false, code: "" };
+const apiBase = getApiBase();
+if (!savedDraft && publicSlug) {
+  try {
+    const response = await fetch(`${apiBase}/api/public/websites/${encodeURIComponent(publicSlug)}`);
+    if (response.ok) {
+      const result = await response.json();
+      savedDraft = result.website?.config || null;
+      publicPasswordRequired = Boolean(result.website?.passwordRequired);
+      publicCaptchaRequired = Boolean(result.website?.captchaRequired);
+      publicGuestAccess = result.website?.guestAccess?.enabled
+        ? { enabled: true, code: String(result.website.guestAccess.code || "") }
+        : { enabled: false, code: "" };
+    } else {
+      publicUnavailable = true;
+    }
+  } catch {
+    savedDraft = null;
+  }
+}
+if (!savedDraft && websiteId) {
+  try {
+    const response = await fetch(`${apiBase}/api/websites/${encodeURIComponent(websiteId)}`, { credentials: "include" });
+    if (response.ok) {
+      const result = await response.json();
+      savedDraft = result.website?.draft_config || null;
+      serverDraftUpdatedAt = result.website?.updated_at || null;
+    }
+  } catch {
+    savedDraft = null;
+  }
+}
 if (!savedDraft) {
   try {
     savedDraft = JSON.parse(localStorage.getItem(draftKey));
@@ -71,6 +117,13 @@ if (!savedDraft) {
 }
 
 const config = normalizeWebsiteConfig(savedDraft);
+if (websiteId && !isPublishedView) {
+  config.id = websiteId;
+}
+if (publicUnavailable) {
+  document.querySelector("#public-unavailable")?.removeAttribute("hidden");
+  document.querySelector("#entry-flow")?.setAttribute("hidden", "");
+}
 const SESSION_KEY = `our-little-world-entered:${creatorId || "public"}:${config.id || config.publishing.slug}`;
 
 const appShell = document.querySelector(".app-shell");
@@ -168,7 +221,8 @@ async function showLightboxItem(index) {
   if (!lightboxItems.length) return;
   lightboxIndex = (index + lightboxItems.length) % lightboxItems.length;
   const item = lightboxItems[lightboxIndex];
-  const src = item.url || (item.mediaId ? await getMediaUrl(item.mediaId) : "");
+  const preferredId = getPreferredVariantId(item, "lightbox");
+  const src = item.url || (preferredId ? await getMediaUrl(preferredId) : "");
   if (lightboxImg) {
     lightboxImg.src = src || "";
     lightboxImg.alt = item.title || item.caption || "Memory photo";
@@ -231,44 +285,135 @@ document.addEventListener("keydown", (event) => {
 /* =========================================================
    DYNAMIC SECTION RENDERERS
    ========================================================= */
+let counterIntervalId = null;
+let counterRefs = null;
+
+function stopRelationshipCounter() {
+  if (counterIntervalId !== null) {
+    window.clearInterval(counterIntervalId);
+    counterIntervalId = null;
+  }
+}
+
+function pad2(n) {
+  return String(n).padStart(2, "0");
+}
+
+function updateCounterValues() {
+  if (!counterRefs) return;
+  const now = new Date();
+  const duration = calculateRelationshipDuration(config.dates?.started, now);
+  if (!duration) return;
+
+  const setIfChanged = (node, text) => {
+    if (node && node.textContent !== text) node.textContent = text;
+  };
+
+  if (duration.isFuture) {
+    setIfChanged(counterRefs.values.futureDays, String(duration.totalDays));
+    setIfChanged(counterRefs.labels.futureDays, duration.totalDays === 1 ? "day until" : "days until");
+    setIfChanged(counterRefs.values.hours, pad2(duration.hours));
+    setIfChanged(counterRefs.values.minutes, pad2(duration.minutes));
+    setIfChanged(counterRefs.values.seconds, pad2(duration.seconds));
+  } else {
+    setIfChanged(counterRefs.values.years, String(duration.years));
+    setIfChanged(counterRefs.labels.years, duration.years === 1 ? "year" : "years");
+    setIfChanged(counterRefs.values.months, String(duration.months));
+    setIfChanged(counterRefs.labels.months, duration.months === 1 ? "month" : "months");
+    setIfChanged(counterRefs.values.days, String(duration.days));
+    setIfChanged(counterRefs.labels.days, duration.days === 1 ? "day" : "days");
+    setIfChanged(counterRefs.values.hours, pad2(duration.hours));
+    setIfChanged(counterRefs.values.minutes, pad2(duration.minutes));
+    setIfChanged(counterRefs.values.seconds, pad2(duration.seconds));
+    setIfChanged(counterRefs.values.totalDays, duration.totalDays.toLocaleString());
+  }
+
+  const clock = formatLiveClock(now);
+  setIfChanged(counterRefs.clockDate, clock.dateText);
+  setIfChanged(counterRefs.clockTime, clock.timeText);
+}
+
 function renderRelationshipCounter() {
   const el = document.querySelector("#relationship-counter");
   if (!el) return;
+  stopRelationshipCounter();
+  counterRefs = null;
+
   if (!config.home?.showCounter) {
     el.hidden = true;
     return;
   }
-  const duration = calculateRelationshipDuration(config.dates?.started);
+  const duration = calculateRelationshipDuration(config.dates?.started, new Date());
   if (!duration) {
     el.hidden = true;
     return;
   }
+
   const units = config.home.counterUnits || {};
-  const stats = [];
+  const specs = [];
   if (duration.isFuture) {
-    stats.push({ value: duration.totalDays, label: duration.totalDays === 1 ? "day until" : "days until" });
+    specs.push({ key: "futureDays", label: "days until" });
+    specs.push({ key: "hours", label: "hours" });
+    specs.push({ key: "minutes", label: "minutes" });
+    specs.push({ key: "seconds", label: "seconds" });
   } else {
-    if (units.years) stats.push({ value: duration.years, label: duration.years === 1 ? "year" : "years" });
-    if (units.months) stats.push({ value: duration.months, label: duration.months === 1 ? "month" : "months" });
-    if (units.days) stats.push({ value: duration.days, label: duration.days === 1 ? "day" : "days" });
-    if (units.totalDays) stats.push({ value: duration.totalDays.toLocaleString(), label: "total days" });
+    if (units.years !== false) specs.push({ key: "years", label: "years" });
+    if (units.months !== false) specs.push({ key: "months", label: "months" });
+    if (units.days !== false) specs.push({ key: "days", label: "days" });
+    if (units.hours !== false) specs.push({ key: "hours", label: "hours" });
+    if (units.minutes !== false) specs.push({ key: "minutes", label: "minutes" });
+    if (units.seconds !== false) specs.push({ key: "seconds", label: "seconds" });
+    if (units.totalDays !== false) specs.push({ key: "totalDays", label: "total days" });
   }
-  if (!stats.length) {
+  if (!specs.length) {
     el.hidden = true;
     return;
   }
-  el.hidden = false;
-  el.replaceChildren(...stats.map((s) => {
+
+  const values = {};
+  const labels = {};
+  const grid = document.createElement("div");
+  grid.className = "counter-grid";
+
+  specs.forEach((s) => {
     const box = document.createElement("div");
-    box.className = "counter-unit";
+    box.className = s.key === "totalDays" ? "counter-unit is-total" : "counter-unit";
     const num = document.createElement("strong");
-    num.textContent = String(s.value);
+    num.className = "counter-num";
     const lbl = document.createElement("span");
     lbl.textContent = s.label;
+    values[s.key] = num;
+    labels[s.key] = lbl;
     box.append(num, lbl);
-    return box;
-  }));
+    grid.append(box);
+  });
+
+  const clockWrap = document.createElement("div");
+  clockWrap.className = "counter-live-clock";
+  clockWrap.setAttribute("aria-label", "Current local date and time");
+  const clockLabel = document.createElement("span");
+  clockLabel.className = "counter-clock-label";
+  clockLabel.textContent = "Current date & time";
+  const clockDate = document.createElement("strong");
+  clockDate.className = "counter-clock-date";
+  const clockTime = document.createElement("time");
+  clockTime.className = "counter-clock-time";
+  clockWrap.append(clockLabel, clockDate, clockTime);
+
+  el.hidden = false;
+  el.replaceChildren(grid, clockWrap);
+  counterRefs = { values, labels, clockDate, clockTime };
+  updateCounterValues();
+
+  counterIntervalId = window.setInterval(() => {
+    if (!document.hidden) updateCounterValues();
+  }, 1000);
 }
+
+window.addEventListener("pagehide", stopRelationshipCounter);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && counterRefs) updateCounterValues();
+});
 
 function renderSpecialDatesInto(containerId) {
   const container = document.querySelector(containerId);
@@ -422,11 +567,13 @@ function renderMemoriesGallery() {
     const img = document.createElement("img");
     img.className = "memory-gallery-img";
     img.alt = item.title || item.caption || "Memory photograph";
-    img.loading = "lazy";
+    img.loading = idx < 2 ? "eager" : "lazy";
+    img.decoding = "async";
     img.addEventListener("load", () => imgWrap.classList.remove("is-loading"));
+    const preferredId = getPreferredVariantId(item, "gallery");
     if (item.url) img.src = item.url;
-    else if (item.mediaId) {
-      getMediaUrl(item.mediaId).then((url) => {
+    else if (preferredId) {
+      getMediaUrl(preferredId).then((url) => {
         if (url) {
           img.src = url;
         } else {
@@ -496,6 +643,26 @@ function renderPlaylistView() {
   list.forEach((track) => {
     const row = document.createElement("div");
     row.className = "playlist-row";
+    row.dataset.trackId = track.id || "";
+
+    const coverWrap = document.createElement("div");
+    coverWrap.className = "playlist-cover-wrap";
+    if (track.coverUrl || track.coverMediaId) {
+      const img = document.createElement("img");
+      img.className = "playlist-cover-img";
+      img.alt = track.title ? `${track.title} cover` : "Track cover";
+      img.loading = "lazy";
+      if (track.coverUrl) img.src = track.coverUrl;
+      else if (track.coverMediaId) {
+        getMediaUrl(track.coverMediaId).then((url) => {
+          if (url) img.src = url;
+        });
+      }
+      coverWrap.append(img);
+    } else {
+      coverWrap.classList.add("is-disc");
+      coverWrap.setAttribute("aria-hidden", "true");
+    }
 
     const info = document.createElement("div");
     info.className = "playlist-info";
@@ -507,11 +674,11 @@ function renderPlaylistView() {
 
     const playBtn = document.createElement("button");
     playBtn.type = "button";
-    playBtn.className = "editor-reset";
+    playBtn.className = "editor-reset playlist-play-btn";
     playBtn.textContent = "Play";
     playBtn.addEventListener("click", () => previewTrack(track));
 
-    row.append(info, playBtn);
+    row.append(coverWrap, info, playBtn);
     ul.append(row);
   });
 
@@ -521,6 +688,9 @@ function renderPlaylistView() {
 window.addEventListener("our-world:musicstate", (event) => {
   const statusEl = document.querySelector("#music-page-status");
   const jukeboxTitle = document.querySelector("#jukebox-track-title");
+  const jukeboxArtist = document.querySelector("#jukebox-track-artist");
+  const jukeboxCover = document.querySelector("#jukebox-cover");
+  const jukeboxDisc = document.querySelector(".jukebox-card .soundtrack-disc");
   const jukeboxPlay = document.querySelector("#jukebox-play");
   const seekEl = document.querySelector("#jukebox-seek");
   const curEl = document.querySelector("#jukebox-cur");
@@ -528,11 +698,39 @@ window.addEventListener("our-world:musicstate", (event) => {
   const { message, state, trackId, currentTime, duration } = event.detail || {};
   document.documentElement.dataset.musicPlaying = String(state === "playing");
   musicControl?.classList.toggle("is-loading", state === "loading");
+  jukeboxDisc?.classList.toggle("is-spinning", state === "playing");
   if (jukeboxPlay) jukeboxPlay.textContent = state === "playing" ? "Pause" : "Play";
-  if (jukeboxTitle && trackId) {
+  if (trackId) {
     const found = (config.playlist?.tracks || []).find((t) => t.id === trackId);
-    if (found?.title) jukeboxTitle.textContent = found.title;
+    if (jukeboxTitle && found?.title) jukeboxTitle.textContent = found.title;
+    if (jukeboxArtist) {
+      jukeboxArtist.textContent = found?.artist || "";
+      jukeboxArtist.hidden = !found?.artist;
+    }
+    if (jukeboxCover) {
+      if (found?.coverUrl) {
+        jukeboxCover.src = found.coverUrl;
+        jukeboxCover.hidden = false;
+      } else if (found?.coverMediaId) {
+        getMediaUrl(found.coverMediaId).then((url) => {
+          if (url) {
+            jukeboxCover.src = url;
+            jukeboxCover.hidden = false;
+          } else {
+            jukeboxCover.hidden = true;
+          }
+        });
+      } else {
+        jukeboxCover.hidden = true;
+      }
+    }
   }
+  document.querySelectorAll(".playlist-row").forEach((row) => {
+    const isCurrent = Boolean(trackId && row.dataset.trackId === trackId);
+    row.classList.toggle("is-active", isCurrent);
+    const btn = row.querySelector(".playlist-play-btn");
+    if (btn) btn.textContent = isCurrent && state === "playing" ? "Pause" : "Play";
+  });
   const fmt = (sec) => {
     const s = Math.floor(Number(sec) || 0);
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -781,6 +979,33 @@ function renderWebsite() {
   if (hintEl) {
     hintEl.textContent = config.entry.hint ? `Hint: ${config.entry.hint}` : "";
     hintEl.hidden = !config.entry.hint;
+  }
+
+  // Render distinct Guest Access Passcode card when enabled by creator
+  const guestCard = document.querySelector("#entry-guest-card");
+  const guestCodeEl = document.querySelector("#entry-guest-code");
+  const guestCopyBtn = document.querySelector("#entry-guest-copy");
+  const activeGuest = publicSlug ? publicGuestAccess : (config.guestAccess || { enabled: false, code: "" });
+  if (guestCard && guestCodeEl) {
+    if (activeGuest?.enabled && activeGuest.code) {
+      guestCodeEl.textContent = activeGuest.code;
+      guestCard.hidden = false;
+      if (guestCopyBtn && !guestCopyBtn.dataset.bound) {
+        guestCopyBtn.dataset.bound = "1";
+        guestCopyBtn.addEventListener("click", async () => {
+          const code = guestCodeEl.textContent.trim();
+          if (!code) return;
+          try {
+            await navigator.clipboard.writeText(code);
+          } catch {}
+          if (passwordInput) passwordInput.value = code;
+          guestCopyBtn.textContent = "Copied!";
+          window.setTimeout(() => { guestCopyBtn.textContent = "Copy Guest Passcode"; }, 1800);
+        });
+      }
+    } else {
+      guestCard.hidden = true;
+    }
   }
 
   musicControl.hidden = !config.features.music;
@@ -1062,6 +1287,14 @@ function refreshEntryState({ showPlatformClose = false } = {}) {
   const returnPill = document.querySelector("#return-platform");
   const platformClose = document.querySelector("#platform-close");
 
+  if (publicUnavailable) {
+    entryFlow.hidden = true;
+    appShell.classList.remove("entry-locked");
+    if (platformView) platformView.hidden = true;
+    destroyScrollFilm();
+    return;
+  }
+
   appShell.classList.toggle("is-landing-active", inLandingMode);
   appShell.classList.toggle("is-published-view", isPublishedView);
 
@@ -1164,8 +1397,46 @@ beginButton.addEventListener("click", () => {
   passwordInput.focus();
 });
 
-passwordForm.addEventListener("submit", (event) => {
+const entryTurnstile = createTurnstileWidget(document.querySelector("#entry-turnstile"));
+if (publicCaptchaRequired) {
+  entryTurnstile.mount();
+}
+
+passwordForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+
+  if (publicSlug && publicPasswordRequired) {
+    errorMessage.textContent = "";
+    try {
+      const response = await fetch(`${apiBase}/api/public/websites/${encodeURIComponent(publicSlug)}/unlock`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          password: passwordInput.value.trim(),
+          turnstileToken: entryTurnstile.getToken(),
+        }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        if (data?.captchaRequired) {
+          publicCaptchaRequired = true;
+          await entryTurnstile.mount();
+        }
+        entryTurnstile.reset();
+        errorMessage.textContent = data?.message || config.password.wrongMessage || "Incorrect secret word.";
+        return;
+      }
+      if (data?.config) {
+        config = normalizeWebsiteConfig(data.config);
+        applyAllConfig();
+      }
+      publicPasswordRequired = false;
+      unlockEntry();
+    } catch {
+      errorMessage.textContent = "Could not verify secret word. Please try again.";
+    }
+    return;
+  }
 
   if (!config.password.enabled) {
     unlockEntry();
@@ -1205,20 +1476,82 @@ window.addEventListener("our-world:tabchange", (event) => {
   }
 });
 
-initNavigation({
-  canNavigate: () => entered,
-  canAccessActivity: isActivityEnabled,
-  tabs: tabIds,
-});
+const isPublicRoute = /^#(feedback|contact|support)$/.test(window.location.hash);
+if (!isPublicRoute) {
+  initNavigation({
+    canNavigate: () => entered,
+    canAccessActivity: isActivityEnabled,
+    tabs: tabIds,
+  });
+}
+
+initPublicPages();
 
 if (editorMode && !creatorAuth.isAuthenticated()) {
   creatorAuth.requireAuth({ intent: "create", templateId: demoWebsite.publishing.slug });
+}
+
+async function websiteApi(path, options = {}) {
+  const method = options.method || "GET";
+  const headers = new Headers(options.headers || {});
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    const csrfResponse = await fetch(`${apiBase}/api/auth/csrf`, { credentials: "include" });
+    if (!csrfResponse.ok) throw new Error("Security session unavailable");
+    const { csrfToken } = await csrfResponse.json();
+    headers.set("X-CSRF-Token", csrfToken);
+  }
+  if (options.body) headers.set("Content-Type", "application/json");
+  const response = await fetch(`${apiBase}${path}`, {
+    method,
+    headers,
+    credentials: "include",
+    body: options.body,
+  });
+  const data = response.status === 204 ? null : await response.json().catch(() => null);
+  if (!response.ok) {
+    const err = new Error(data?.message || "The website could not be updated.");
+    err.status = response.status;
+    err.code = data?.error || null;
+    err.payload = data;
+    throw err;
+  }
+  return data;
+}
+
+const saveWebsiteDraft = async (draftConfig, options = {}) => {
+  if (!websiteId) throw new Error("Create a saved website before using Save Draft.");
+  const title = draftConfig.title || draftConfig.identity?.browserTitle || "Untitled website";
+  const body = { title, draftConfig };
+  if (options.expectedUpdatedAt && !options.force) {
+    body.expectedUpdatedAt = options.expectedUpdatedAt;
+  }
+  const result = await websiteApi(`/api/websites/${encodeURIComponent(websiteId)}`, {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+  if (result?.website?.updated_at) {
+    serverDraftUpdatedAt = result.website.updated_at;
+  }
+  return result?.website || null;
+};
+
+// Preview mode: clearly visible Back to Editor pill
+const backToEditorBtn = document.querySelector("#back-to-editor-btn");
+if (backToEditorBtn && params.get("mode") === "preview" && websiteId) {
+  backToEditorBtn.hidden = false;
+  backToEditorBtn.addEventListener("click", () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("mode", "editor");
+    url.searchParams.set("websiteId", websiteId);
+    window.location.href = url.toString();
+  });
 }
 
 initEditor({
   config,
   freshTemplate: demoWebsite,
   draftKey,
+  serverUpdatedAt: serverDraftUpdatedAt,
   canEdit: !isPublishedView && creatorAuth.isAuthenticated() && (editorMode || Boolean(requestedDraftKey)),
   onEditRequest: () => {
     creatorAuth.requireAuth({ intent: "create", templateId: demoWebsite.publishing.slug });
@@ -1230,8 +1563,60 @@ initEditor({
   onChange: () => {
     renderWebsite();
   },
+  onSave: saveWebsiteDraft,
+  onPublish: async (draftConfig) => {
+    await saveWebsiteDraft(draftConfig);
+    const result = await websiteApi(`/api/websites/${encodeURIComponent(websiteId)}/publish`, {
+      method: "POST",
+      body: "{}",
+    });
+    const publicUrl = new URL(window.location.origin + window.location.pathname);
+    publicUrl.searchParams.set("public", result.website.slug);
+    return { slug: result.website.slug, publicUrl: publicUrl.toString() };
+  },
+  onUnpublish: async () => {
+    await websiteApi(`/api/websites/${encodeURIComponent(websiteId)}/unpublish`, {
+      method: "POST",
+      body: "{}",
+    });
+  },
+  onPreview: (draftConfig) => {
+    void saveWebsiteDraft(draftConfig).catch((error) => {
+      console.warn(error.message);
+    });
+    const url = new URL(window.location.href);
+    url.searchParams.delete("public");
+    url.searchParams.set("mode", "preview");
+    if (websiteId) url.searchParams.set("websiteId", websiteId);
+    url.hash = "#home";
+    window.location.href = url.toString();
+  },
 });
 
 const requiresEntry = config.features.entryLock && config.password.enabled;
-if (!inLandingMode && (!editorMode || isPublishedView) && requiresEntry && !entered) lockEntry();
+// Enforce noindex on Creator Studio, private previews, and password-protected or unpublished views
+if (editorMode || params.get("mode") === "preview" || publicPasswordRequired || (!isPublishedView && !inLandingMode)) {
+  let robotsMeta = document.querySelector('meta[name="robots"]');
+  if (!robotsMeta) {
+    robotsMeta = document.createElement("meta");
+    robotsMeta.setAttribute("name", "robots");
+    document.head.append(robotsMeta);
+  }
+  robotsMeta.setAttribute("content", "noindex, nofollow");
+}
+if (inLandingMode) trackEvent("landing_view");
+if (params.get("mode") === "preview") trackEvent("preview_opened");
+if (editorMode) trackEvent("creator_returned");
+const entryAnswerToggle = document.querySelector("#entry-answer-toggle");
+if (entryAnswerToggle && passwordInput) {
+  entryAnswerToggle.addEventListener("click", () => {
+    const showing = passwordInput.type === "text";
+    passwordInput.type = showing ? "password" : "text";
+    entryAnswerToggle.textContent = showing ? "Show" : "Hide";
+    entryAnswerToggle.setAttribute("aria-pressed", String(!showing));
+    entryAnswerToggle.setAttribute("aria-label", showing ? "Show secret word" : "Hide secret word");
+  });
+}
+if (!editorMode) initTouchHearts();
+if (!publicUnavailable && !inLandingMode && (!editorMode || isPublishedView) && requiresEntry && !entered) lockEntry();
 appLoader.complete();

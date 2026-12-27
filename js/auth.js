@@ -5,17 +5,19 @@ import {
   deleteDraftFromStorage,
   buildPublishedShareUrl,
 } from "./storage.js";
+import { getApiBase } from "./api-base.js";
+import { createTurnstileWidget } from "./turnstile.js";
 
 const SESSION_KEY = "our-little-world:creator-session";
 const PENDING_KEY = "our-little-world:pending-create";
-const API_BASE = document.querySelector('meta[name="api-base"]')?.content?.trim() || "";
+const API_BASE = getApiBase();
 let csrfToken = null;
 
 async function apiRequest(path, options = {}) {
   const method = options.method || "GET";
   const headers = new Headers(options.headers || {});
   if (options.body) headers.set("Content-Type", "application/json");
-  if (!csrfToken && ["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
     const csrfResponse = await fetch(`${API_BASE}/api/auth/csrf`, { credentials: "include" });
     if (!csrfResponse.ok) throw new Error("Security session unavailable");
     const csrfData = await csrfResponse.json();
@@ -158,6 +160,9 @@ export function initCreatorAuth() {
   const signupTab = document.querySelector("#auth-signup-tab");
   const loginForm = document.querySelector("#auth-login-form");
   const signupForm = document.querySelector("#auth-signup-form");
+  const verificationForm = document.querySelector("#auth-verification-form");
+  const recoveryForm = document.querySelector("#auth-recovery-form");
+  const resetForm = document.querySelector("#auth-reset-form");
   const platformView = document.querySelector("#platform-view");
   const dashboardView = document.querySelector("#dashboard-view");
   const accountButton = document.querySelector("#creator-account");
@@ -165,15 +170,22 @@ export function initCreatorAuth() {
   const authStatus = document.querySelector("#auth-status");
 
   let lastAuthFocus = null;
+  let verificationEmail = "";
+  let resendAvailableAt = 0;
   let lastPlatformFocus = null;
   let lastDashboardFocus = null;
 
   function setAuthMode(mode) {
+    loginTab.hidden = false;
+    signupTab.hidden = false;
     const loggingIn = mode === "login";
     loginTab.setAttribute("aria-selected", String(loggingIn));
     signupTab.setAttribute("aria-selected", String(!loggingIn));
     loginForm.hidden = !loggingIn;
     signupForm.hidden = loggingIn;
+    verificationForm.hidden = true;
+    recoveryForm.hidden = true;
+    resetForm.hidden = true;
   }
 
   function openAuth(pending = null) {
@@ -181,6 +193,8 @@ export function initCreatorAuth() {
     lastAuthFocus = document.activeElement;
     authView.hidden = false;
     setAuthMode("login");
+    authTurnstile.mount();
+    ensureGoogleButtonsRendered();
     const firstInput = loginForm.querySelector("input");
     (firstInput || getFocusableElements(authView)[0])?.focus();
   }
@@ -207,7 +221,34 @@ export function initCreatorAuth() {
     updateAccountLabel(session.name || "Account");
   }
 
-  function continueAfterAuth() {
+  async function createBackendWebsite(templateId, rawConfig = null) {
+    const starter = STARTER_TEMPLATES[templateId] || STARTER_TEMPLATES["our-little-world"];
+    const draft = rawConfig ? clone(rawConfig) : clone(demoWebsite);
+    if (!draft.publishing) draft.publishing = {};
+    draft.publishing.templateId = templateId || starter?.id || "our-little-world";
+    draft.publishing.status = "draft";
+    draft.publishing.publishedUrl = null;
+    const result = await apiRequest("/api/websites", {
+      method: "POST",
+      body: JSON.stringify({
+        title: draft.title || "Untitled website",
+        draftConfig: normalizeWebsiteConfig(draft),
+      }),
+    });
+    return result.website;
+  }
+
+  async function openBackendEditor(website) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("action");
+    url.searchParams.delete("view");
+    url.searchParams.set("mode", "editor");
+    url.searchParams.set("websiteId", website.id);
+    url.hash = "#home";
+    window.location.href = url.toString();
+  }
+
+  async function continueAfterAuth() {
     let pending = null;
     try {
       pending = JSON.parse(sessionStorage.getItem(PENDING_KEY));
@@ -229,38 +270,28 @@ export function initCreatorAuth() {
       window.location.href = url.toString();
     } else {
       const templateId = pending?.templateId || "our-little-world";
-      const session = getCreatorSession();
-      const { draftKey } = createCreatorDraft(session, templateId, null, pending?.themePreset || null);
-
-      const url = new URL(window.location.href);
-      url.searchParams.delete("action");
-      url.searchParams.delete("view");
-      url.searchParams.set("mode", "editor");
-      url.searchParams.set("creator", session.id);
-      url.searchParams.set("source", "template");
-      url.searchParams.set("draftKey", draftKey);
-      url.hash = "#home";
-      window.location.href = url.toString();
+      try {
+        authStatus.textContent = "Creating your private website…";
+        const website = await createBackendWebsite(templateId);
+        await openBackendEditor(website);
+      } catch (error) {
+        authStatus.textContent = error.message;
+      }
     }
 
     sessionStorage.removeItem(PENDING_KEY);
   }
 
-  function requireAuth(pending) {
+  async function requireAuth(pending) {
     if (getCreatorSession()) {
       if (pending?.intent === "create") {
-        const session = getCreatorSession();
         const templateId = pending.templateId || "our-little-world";
-        const { draftKey } = createCreatorDraft(session, templateId, null, pending?.themePreset || null);
-        const url = new URL(window.location.href);
-        url.searchParams.delete("action");
-        url.searchParams.delete("view");
-        url.searchParams.set("mode", "editor");
-        url.searchParams.set("creator", session.id);
-        url.searchParams.set("source", "template");
-        url.searchParams.set("draftKey", draftKey);
-        url.hash = "#home";
-        window.location.href = url.toString();
+        try {
+          const website = await createBackendWebsite(templateId);
+          await openBackendEditor(website);
+        } catch (error) {
+          if (authStatus) authStatus.textContent = error.message;
+        }
       } else if (pending?.intent === "dashboard") {
         openDashboard();
       }
@@ -312,7 +343,144 @@ export function initCreatorAuth() {
     return items;
   }
 
-  function openDashboard() {
+  async function openDashboard() {
+    const session = getCreatorSession();
+    if (!session) {
+      openAuth({ intent: "dashboard" });
+      return;
+    }
+
+    lastDashboardFocus = document.activeElement;
+    platformView.hidden = true;
+    dashboardView.hidden = false;
+    dashboardList.replaceChildren();
+
+    const loading = document.createElement("article");
+    loading.className = "dashboard-empty";
+    loading.innerHTML = "<h3>Loading websites…</h3><p>Checking your private creator library.</p>";
+    dashboardList.append(loading);
+
+    try {
+      const { websites } = await apiRequest("/api/websites");
+      dashboardList.replaceChildren();
+
+      if (!websites.length) {
+        const empty = document.createElement("article");
+        empty.className = "dashboard-empty";
+        empty.innerHTML = "<h3>No websites yet</h3><p>Create your first private draft, then preview and publish it when it is ready.</p>";
+        dashboardList.append(empty);
+        getFocusableElements(dashboardView)[0]?.focus();
+        return;
+      }
+
+      for (const website of websites) {
+        const card = document.createElement("article");
+        card.className = "dashboard-item";
+
+        const meta = document.createElement("div");
+        meta.className = "dashboard-item-meta";
+        const title = document.createElement("h3");
+        title.textContent = website.title || "Untitled website";
+        const badges = document.createElement("div");
+        badges.className = "dashboard-badges";
+        const status = document.createElement("span");
+        status.className = `dashboard-badge${website.status === "published" ? " is-published" : ""}`;
+        status.textContent = website.status === "published" ? "Published" : "Private draft";
+        const pwBadge = document.createElement("span");
+        const isPw = Boolean(website.preview_password_enabled && website.has_preview_password);
+        pwBadge.className = "dashboard-badge is-subtle";
+        pwBadge.textContent = isPw ? "Password protected" : "Public entry";
+        badges.append(status, pwBadge);
+        const updated = document.createElement("p");
+        const date = new Date(website.updated_at);
+        updated.textContent = Number.isNaN(date.getTime()) ? "Recently saved" : `Last edited ${date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+        meta.append(title, badges, updated);
+
+        const actions = document.createElement("div");
+        actions.className = "dashboard-item-actions";
+
+        const edit = document.createElement("button");
+        edit.className = "entry-button";
+        edit.type = "button";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => openBackendEditor(website));
+
+        const preview = document.createElement("button");
+        preview.className = "editor-reset";
+        preview.type = "button";
+        preview.textContent = "Preview";
+        preview.addEventListener("click", () => {
+          const url = new URL(window.location.href);
+          url.searchParams.set("mode", "preview");
+          url.searchParams.set("websiteId", website.id);
+          url.hash = "#home";
+          window.location.href = url.toString();
+        });
+
+        const publish = document.createElement("button");
+        publish.className = "editor-reset";
+        publish.type = "button";
+        publish.textContent = website.status === "published" ? "Republish" : "Publish";
+        publish.addEventListener("click", async () => {
+          try {
+            const result = await apiRequest(`/api/websites/${website.id}/publish`, { method: "POST", body: "{}" });
+            const url = new URL(window.location.origin + window.location.pathname);
+            url.searchParams.set("public", result.website.slug);
+            await navigator.clipboard?.writeText(url.toString()).catch(() => {});
+            openDashboard();
+          } catch (error) {
+            authStatus.textContent = error.message;
+          }
+        });
+
+        const copy = document.createElement("button");
+        copy.className = "editor-reset";
+        copy.type = "button";
+        copy.textContent = "Copy link";
+        copy.disabled = website.status !== "published";
+        copy.addEventListener("click", async () => {
+          if (!website.slug) return;
+          const url = new URL(window.location.origin + window.location.pathname);
+          url.searchParams.set("public", website.slug);
+          try { await navigator.clipboard.writeText(url.toString()); copy.textContent = "Copied"; }
+          catch { window.prompt("Copy published website URL:", url.toString()); }
+        });
+
+        const duplicate = document.createElement("button");
+        duplicate.className = "editor-reset";
+        duplicate.type = "button";
+        duplicate.textContent = "Duplicate";
+        duplicate.addEventListener("click", async () => {
+          await apiRequest(`/api/websites/${website.id}/duplicate`, { method: "POST", body: "{}" });
+          openDashboard();
+        });
+
+        const remove = document.createElement("button");
+        remove.className = "editor-reset dashboard-delete";
+        remove.type = "button";
+        remove.textContent = "Delete";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm(`Delete "${website.title || "Untitled website"}"? This cannot be undone.`)) return;
+          await apiRequest(`/api/websites/${website.id}`, { method: "DELETE" });
+          openDashboard();
+        });
+
+        actions.append(edit, preview, publish, copy, duplicate, remove);
+        card.append(meta, actions);
+        dashboardList.append(card);
+      }
+
+      getFocusableElements(dashboardView)[0]?.focus();
+    } catch (error) {
+      dashboardList.replaceChildren();
+      const failed = document.createElement("article");
+      failed.className = "dashboard-empty";
+      failed.innerHTML = "<h3>Could not load websites</h3><p>The account server may be unavailable. Try again in a moment.</p>";
+      dashboardList.append(failed);
+    }
+  }
+
+  function openDashboardLegacy() {
     const session = getCreatorSession();
     if (!session) {
       openAuth({ intent: "dashboard" });
@@ -473,8 +641,22 @@ export function initCreatorAuth() {
     getFocusableElements(dashboardView)[0]?.focus();
   }
 
-  loginTab.addEventListener("click", () => setAuthMode("login"));
-  signupTab.addEventListener("click", () => setAuthMode("signup"));
+  document.querySelectorAll("[data-password-toggle]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const input = document.querySelector(`#${button.dataset.passwordToggle}`);
+      if (!input) return;
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      button.textContent = show ? "Hide" : "Show";
+      button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      input.focus();
+    });
+  });
+
+  const authTurnstile = createTurnstileWidget(document.querySelector("#auth-turnstile"));
+
+  loginTab.addEventListener("click", () => { setAuthMode("login"); authTurnstile.mount(); });
+  signupTab.addEventListener("click", () => { setAuthMode("signup"); authTurnstile.mount(); });
   document.querySelector("#auth-close").addEventListener("click", () => closeAuth());
 
   authView.addEventListener("keydown", (event) => {
@@ -505,16 +687,35 @@ export function initCreatorAuth() {
     try {
       const result = await apiRequest("/api/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email: data.get("email").toString().trim(), password: data.get("password").toString() }),
+        body: JSON.stringify({
+          email: data.get("email").toString().trim(),
+          password: data.get("password").toString(),
+          turnstileToken: authTurnstile.getToken(),
+        }),
       });
       setSession({ id: result.user.id, name: result.user.username || result.user.email.split("@")[0] || "Creator" });
       authStatus.textContent = "Logged in.";
       continueAfterAuth();
     } catch (error) {
-      authStatus.textContent = error.code === "INVALID_CREDENTIALS"
-        ? "The email or password is incorrect."
-        : error.message;
+      if (error.code === "EMAIL_NOT_VERIFIED") {
+        verificationEmail = data.get("email").toString().trim();
+        document.querySelector("#auth-verification-email").textContent = verificationEmail;
+        loginForm.hidden = true;
+        signupForm.hidden = true;
+        loginTab.hidden = true;
+        signupTab.hidden = true;
+        verificationForm.hidden = false;
+        resendAvailableAt = 0;
+        otpDigits.forEach((digit) => { digit.value = ""; });
+        otpDigits[0]?.focus();
+        authStatus.textContent = "Verify your email before signing in.";
+      } else {
+        authStatus.textContent = error.code === "INVALID_CREDENTIALS"
+          ? "The email or password is incorrect."
+          : error.message;
+      }
     } finally {
+      authTurnstile.reset();
       submit.disabled = false;
       submit.textContent = "Log in";
     }
@@ -524,6 +725,13 @@ export function initCreatorAuth() {
     event.preventDefault();
     const submit = signupForm.querySelector('[type="submit"]');
     const data = new FormData(signupForm);
+    const password = data.get("password").toString();
+    const confirmPassword = data.get("confirmPassword").toString();
+    if (password !== confirmPassword) {
+      authStatus.textContent = "Passwords do not match.";
+      document.querySelector("#auth-signup-confirm-password").focus();
+      return;
+    }
     submit.disabled = true;
     submit.textContent = "Creating account…";
     authStatus.textContent = "Creating account…";
@@ -533,12 +741,21 @@ export function initCreatorAuth() {
         body: JSON.stringify({
           username: data.get("name").toString().trim(),
           email: data.get("email").toString().trim(),
-          password: data.get("password").toString(),
+          password,
+          turnstileToken: authTurnstile.getToken(),
         }),
       });
-      setSession({ id: result.user.id, name: result.user.username || "Creator" });
-      authStatus.textContent = "Account created.";
-      continueAfterAuth();
+      verificationEmail = result.email;
+      document.querySelector("#auth-verification-email").textContent = verificationEmail;
+      loginTab.hidden = true;
+      signupTab.hidden = true;
+      loginForm.hidden = true;
+      signupForm.hidden = true;
+      verificationForm.hidden = false;
+      verificationForm.querySelector(".otp-digit")?.focus();
+      authStatus.textContent = "Check your email for your 6-digit code.";
+      resendAvailableAt = Date.now() + 60_000;
+      updateResendLabel();
     } catch (error) {
       authStatus.textContent = error.code === "EMAIL_IN_USE"
         ? "An account with that email already exists."
@@ -549,18 +766,307 @@ export function initCreatorAuth() {
     }
   });
 
+  let resendTimer = null;
+  const resendButton = document.querySelector("#auth-resend-code");
+
+  function updateResendLabel() {
+    if (!resendButton) return;
+    const remaining = Math.max(0, Math.ceil((resendAvailableAt - Date.now()) / 1000));
+    resendButton.disabled = remaining > 0;
+    resendButton.textContent = remaining > 0 ? `Resend code (${remaining}s)` : "Resend code";
+  }
+
+  resendTimer = window.setInterval(updateResendLabel, 1000);
+
+  const otpDigits = [...document.querySelectorAll(".otp-digit")];
+  otpDigits.forEach((digit, index) => {
+    digit.addEventListener("input", () => {
+      digit.value = digit.value.replace(/\D/g, "").slice(-1);
+      if (digit.value && otpDigits[index + 1]) otpDigits[index + 1].focus();
+    });
+    digit.addEventListener("keydown", (event) => {
+      if (event.key === "Backspace" && !digit.value && otpDigits[index - 1]) otpDigits[index - 1].focus();
+    });
+  });
+  otpDigits[0]?.addEventListener("paste", (event) => {
+    const code = event.clipboardData?.getData("text")?.replace(/\D/g, "").slice(0, 6);
+    if (!code) return;
+    event.preventDefault();
+    otpDigits.forEach((digit, index) => { digit.value = code[index] || ""; });
+    otpDigits[Math.min(code.length, 6) - 1]?.focus();
+  });
+
+  verificationForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const code = otpDigits.map((digit) => digit.value).join("");
+    if (!/^\d{6}$/.test(code)) {
+      authStatus.textContent = "Enter all 6 digits.";
+      otpDigits.find((digit) => !digit.value)?.focus();
+      return;
+    }
+    const submit = verificationForm.querySelector('[type="submit"]');
+    submit.disabled = true;
+    submit.textContent = "Verifying…";
+    try {
+      const result = await apiRequest("/api/auth/verify-email", {
+        method: "POST",
+        body: JSON.stringify({ email: verificationEmail, code }),
+      });
+      setSession({ id: result.user.id, name: result.user.username || "Creator" });
+      authStatus.textContent = "Email verified.";
+      continueAfterAuth();
+    } catch (error) {
+      authStatus.textContent = error.message;
+    } finally {
+      submit.disabled = false;
+      submit.textContent = "Verify email";
+    }
+  });
+
+  resendButton?.addEventListener("click", async () => {
+    if (Date.now() < resendAvailableAt) return;
+    resendButton.disabled = true;
+    try {
+      await apiRequest("/api/auth/resend-verification", {
+        method: "POST",
+        body: JSON.stringify({ email: verificationEmail, turnstileToken: authTurnstile.getToken() }),
+      });
+      authTurnstile.reset();
+      resendAvailableAt = Date.now() + 60_000;
+      authStatus.textContent = "A new code is on the way.";
+      updateResendLabel();
+    } catch (error) {
+      authStatus.textContent = error.message;
+      resendButton.disabled = false;
+    }
+  });
+
+  document.querySelector("#auth-correct-email")?.addEventListener("click", async () => {
+    const email = window.prompt("Correct email address:", verificationEmail);
+    if (!email || email.trim().toLowerCase() === verificationEmail) return;
+    try {
+      const result = await apiRequest("/api/auth/verification-email", {
+        method: "POST",
+        body: JSON.stringify({ email: email.trim().toLowerCase(), turnstileToken: authTurnstile.getToken() }),
+      });
+      authTurnstile.reset();
+      verificationEmail = result.email;
+      document.querySelector("#auth-verification-email").textContent = verificationEmail;
+      otpDigits.forEach((digit) => { digit.value = ""; });
+      otpDigits[0]?.focus();
+      resendAvailableAt = Date.now() + 60_000;
+      authStatus.textContent = "Verification code sent to the corrected email.";
+    } catch (error) {
+      authStatus.textContent = error.message;
+    }
+  });
+
+  document.querySelector("#auth-forgot-password")?.addEventListener("click", () => {
+    loginForm.hidden = true;
+    signupForm.hidden = true;
+    verificationForm.hidden = true;
+    resetForm.hidden = true;
+    recoveryForm.hidden = false;
+    loginTab.hidden = true;
+    signupTab.hidden = true;
+  });
+
+  document.querySelector("#auth-recovery-back")?.addEventListener("click", () => {
+    loginTab.hidden = false;
+    signupTab.hidden = false;
+    setAuthMode("login");
+  });
+
+  recoveryForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submit = recoveryForm.querySelector('[type="submit"]');
+    submit.disabled = true;
+    submit.textContent = "Sending…";
+    try {
+      await apiRequest("/api/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({
+          email: recoveryForm.querySelector("input[name=email]").value.trim(),
+          turnstileToken: authTurnstile.getToken(),
+        }),
+      });
+      authStatus.textContent = "If an account exists, password recovery instructions have been sent.";
+    } catch (error) {
+      authStatus.textContent = error.message;
+    } finally {
+      authTurnstile.reset();
+      submit.disabled = false;
+      submit.textContent = "Send recovery link";
+    }
+  });
+
+  resetForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const password = document.querySelector("#auth-reset-password").value;
+    const confirmPassword = document.querySelector("#auth-reset-confirm-password").value;
+    if (password !== confirmPassword) {
+      authStatus.textContent = "Passwords do not match.";
+      return;
+    }
+    const submit = resetForm.querySelector('[type="submit"]');
+    submit.disabled = true;
+    submit.textContent = "Resetting…";
+    try {
+      await apiRequest("/api/auth/reset-password", {
+        method: "POST",
+        body: JSON.stringify({
+          token: new URLSearchParams(window.location.search).get("token"),
+          password,
+          turnstileToken: authTurnstile.getToken(),
+        }),
+      });
+      authStatus.textContent = "Password reset. Sign in with your new password.";
+      window.history.replaceState({}, "", window.location.pathname);
+      loginTab.hidden = false;
+      signupTab.hidden = false;
+      setAuthMode("login");
+    } catch (error) {
+      authStatus.textContent = error.message;
+    } finally {
+      authTurnstile.reset();
+      submit.disabled = false;
+      submit.textContent = "Reset password";
+    }
+  });
+
+  async function handleGoogleCredential(response) {
+    try {
+      const authenticated = Boolean(getCreatorSession());
+      const result = await apiRequest(authenticated ? "/api/auth/google/link" : "/api/auth/google", {
+        method: "POST",
+        body: JSON.stringify({ credential: response.credential }),
+      });
+      setSession({ id: result.user.id, name: result.user.username || "Creator" });
+      authStatus.textContent = "Signed in with Google.";
+      continueAfterAuth();
+    } catch (error) {
+      authStatus.textContent = error.code === "ACCOUNT_LINK_REQUIRED"
+        ? "This email has an existing account. Sign in with your password, then use Account linking to connect Google."
+        : error.message;
+    }
+  }
+
+  let googleInitStarted = false;
+  let googleClientIdCache = "";
+
+  function isSecureForGoogle() {
+    const h = window.location.hostname;
+    return window.isSecureContext || h === "localhost" || h === "127.0.0.1";
+  }
+
+  function waitForGoogleGsi(timeoutMs = 6000) {
+    if (window.google?.accounts?.id) return Promise.resolve(window.google.accounts.id);
+    return new Promise((resolve) => {
+      const started = Date.now();
+      const timer = window.setInterval(() => {
+        if (window.google?.accounts?.id) {
+          window.clearInterval(timer);
+          resolve(window.google.accounts.id);
+        } else if (Date.now() - started >= timeoutMs) {
+          window.clearInterval(timer);
+          resolve(null);
+        }
+      }, 150);
+    });
+  }
+
+  async function ensureGoogleButtonsRendered() {
+    const slots = ["google-login-slot", "google-signup-slot"]
+      .map((id) => document.querySelector(`#${id}`))
+      .filter(Boolean);
+    if (!slots.length) return;
+
+    if (!isSecureForGoogle()) {
+      slots.forEach((slot) => {
+        if (!slot.hasChildNodes()) {
+          slot.innerHTML = '<small class="field-hint">Google Sign-In requires HTTPS or localhost. Use email and password over local Wi-Fi HTTP.</small>';
+        }
+      });
+      return;
+    }
+
+    if (!googleClientIdCache) {
+      googleClientIdCache = document.querySelector('meta[name="google-client-id"]')?.content?.trim() || "";
+      if (!googleClientIdCache) {
+        try {
+          const cfg = await fetch(`${API_BASE}/api/auth/google/config`).then((r) => (r.ok ? r.json() : null));
+          googleClientIdCache = cfg?.clientId?.trim() || "";
+        } catch {
+          googleClientIdCache = "";
+        }
+      }
+    }
+    if (!googleClientIdCache) return;
+
+    const gsi = await waitForGoogleGsi();
+    if (!gsi) {
+      slots.forEach((slot) => {
+        if (!slot.hasChildNodes()) {
+          slot.innerHTML = '<small class="field-hint">Google Sign-In could not load right now. Use email and password below.</small>';
+        }
+      });
+      return;
+    }
+
+    if (!googleInitStarted) {
+      gsi.initialize({ client_id: googleClientIdCache, callback: handleGoogleCredential });
+      googleInitStarted = true;
+    }
+
+    slots.forEach((slot) => {
+      if (slot.querySelector("iframe")) return;
+      const w = Math.min(320, Math.max(220, slot.clientWidth || 280));
+      gsi.renderButton(slot, {
+        theme: "filled_black",
+        size: "large",
+        width: w,
+        text: slot.id.includes("signup") ? "signup_with" : "signin_with",
+      });
+    });
+  }
+
+  ensureGoogleButtonsRendered();
+
+  const resetToken = new URLSearchParams(window.location.search).get("token");
+  if (resetToken) {
+    loginTab.hidden = true;
+    signupTab.hidden = true;
+    loginForm.hidden = true;
+    signupForm.hidden = true;
+    verificationForm.hidden = true;
+    recoveryForm.hidden = true;
+    resetForm.hidden = false;
+    authView.hidden = false;
+  }
+
   document.querySelector("#platform-browse").addEventListener("click", () => openPlatform({ showClose: true }));
   document.querySelector("#platform-close").addEventListener("click", closePlatform);
   document.querySelector("#create-website").addEventListener("click", () => {
     requireAuth({ intent: "create", templateId: "our-little-world" });
   });
 
-  document.querySelector("#creator-account").addEventListener("click", () => {
+  document.querySelector("#creator-account")?.addEventListener("click", () => {
+    openDashboard();
+  });
+
+  document.querySelector("#landing-account-btn")?.addEventListener("click", () => {
     openDashboard();
   });
 
   document.querySelector("#dashboard-close").addEventListener("click", closeDashboard);
-  document.querySelector("#dashboard-create").addEventListener("click", () => openPlatform({ showClose: true }));
+  document.querySelector("#dashboard-create").addEventListener("click", async () => {
+    try {
+      const website = await createBackendWebsite("our-little-world");
+      await openBackendEditor(website);
+    } catch (error) {
+      authStatus.textContent = error.message;
+    }
+  });
   document.querySelector("#dashboard-logout").addEventListener("click", async () => {
     try {
       await apiRequest("/api/auth/logout", { method: "POST", body: "{}" });

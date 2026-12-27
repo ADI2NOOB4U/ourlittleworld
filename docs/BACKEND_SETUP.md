@@ -47,6 +47,35 @@ Copy-Item backend/.env.example backend/.env
 
 Edit `backend/.env` before use. Never commit real credentials.
 
+Authentication environment variables:
+
+```env
+GOOGLE_CLIENT_ID=
+EMAIL_PROVIDER=resend
+RESEND_API_KEY=
+EMAIL_FROM=Our Little World <noreply@example.com>
+APP_URL=http://127.0.0.1:3001
+FRONTEND_URL=http://127.0.0.1:8765
+EMAIL_DEV_MODE=false
+LOCAL_TEST_MODE=
+```
+
+Google setup:
+
+1. Create or select a Google Cloud project.
+2. Configure the OAuth consent screen.
+3. Create a Web OAuth client.
+4. Add each exact frontend origin to Authorized JavaScript origins.
+5. Set `GOOGLE_CLIENT_ID` to the Web client ID. ID-token sign-in does not require a client secret in the browser flow.
+
+Resend setup:
+
+1. Add and verify the sending domain.
+2. Create a Resend API key.
+3. Set `RESEND_API_KEY` and `EMAIL_FROM`.
+4. Set `APP_URL` and `FRONTEND_URL` to the deployed service origins.
+5. Set `EMAIL_DEV_MODE=false` or remove it in production. Production startup requires Resend configuration.
+
 ## Install and migrate
 
 ```powershell

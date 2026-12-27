@@ -20,6 +20,20 @@ const TOTAL_FRAMES = 180;
 const KEYFRAME_STRIDE = 12;
 const FRAME_DIR = "assets/images/scroll-film";
 
+function getAnimationTier() {
+  if (typeof navigator === "undefined") return "original";
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  const effectiveType = conn?.effectiveType || "";
+  if (navigator.deviceMemory && navigator.deviceMemory <= 2) return "mobile";
+  if (conn?.saveData || /(^|-)2g$/.test(effectiveType) || effectiveType === "slow-2g") return "mobile";
+  if (effectiveType === "2g" || effectiveType === "3g") return "mobile";
+  if (effectiveType === "4g" && window.matchMedia("(max-width: 47.999rem)").matches) return "compact";
+  if (window.matchMedia("(max-width: 47.999rem)").matches) return "compact";
+  return "original";
+}
+
+const ANIMATION_TIER = getAnimationTier();
+
 const STORY_CHAPTERS = [
   {
     time: "01 · Sealed",
@@ -47,7 +61,10 @@ let activeCleanup = null;
 
 export function frameUrl(index) {
   const clamped = Math.max(1, Math.min(TOTAL_FRAMES, Math.round(index)));
-  return `${FRAME_DIR}/ezgif-frame-${String(clamped).padStart(3, "0")}.jpg`;
+  const name = `ezgif-frame-${String(clamped).padStart(3, "0")}`;
+  if (ANIMATION_TIER === "mobile") return `${FRAME_DIR}/mobile/${name}.webp`;
+  if (ANIMATION_TIER === "compact") return `${FRAME_DIR}/compact/${name}.webp`;
+  return `${FRAME_DIR}/${name}.jpg`;
 }
 
 function shouldUseStillFallback() {

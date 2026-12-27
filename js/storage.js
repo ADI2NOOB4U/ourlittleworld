@@ -80,58 +80,197 @@ export async function compressImageFile(file, { maxDim = 1600, quality = 0.84 } 
   }
 }
 
-export async function putMedia(websiteId, file, kind = "image") {
-  const db = await openDb();
-  const processedFile = kind === "image" ? await compressImageFile(file) : file;
-  const id = generateId(kind);
-  const record = {
-    id,
-    websiteId,
-    kind,
-    name: processedFile.name || `${kind}-${Date.now()}`,
-    mimeType: processedFile.type || (kind === "audio" ? "audio/mpeg" : "image/jpeg"),
-    size: processedFile.size || 0,
-    createdAt: new Date().toISOString(),
-    blob: processedFile,
-  };
-
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, "readwrite");
-    tx.objectStore(STORE_NAME).put(record);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error || new Error("Failed to store media file."));
+import { getApiBase } from "./api-base.js";
+const API_BASE = getApiBase();
+async function mediaApiRequest(path, options = {}) {
+  const method = options.method || "GET";
+  const headers = new Headers(options.headers || {});
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    const csrfResponse = await fetch(`${API_BASE}/api/auth/csrf`, { credentials: "include" });
+    if (!csrfResponse.ok) throw new Error("Security session unavailable");
+    const { csrfToken } = await csrfResponse.json();
+    headers.set("X-CSRF-Token", csrfToken);
+  }
+  if (options.body) headers.set("Content-Type", "application/json");
+  const response = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    credentials: "include",
+    body: options.body,
   });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new Error(data?.message || "The media request could not be completed.");
+  }
+  return response.status === 204 ? null : response.json();
+}
 
-  const url = URL.createObjectURL(processedFile);
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] || "");
+    reader.onerror = () => reject(reader.error || new Error("Could not read media file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function normalizeUploadMime(file, kind) {
+  const raw = String(file?.type || "").toLowerCase();
+  const alias = {
+    "image/jpg": "image/jpeg",
+    "audio/mp3": "audio/mpeg",
+    "audio/x-m4a": "audio/mp4",
+    "audio/x-wav": "audio/wav",
+    "audio/wave": "audio/wav",
+  };
+  if (alias[raw]) return alias[raw];
+  if (raw) return raw;
+  const ext = String(file?.name || "").split(".").pop()?.toLowerCase();
+  const byExt = {
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    webp: "image/webp",
+    mp3: "audio/mpeg",
+    m4a: "audio/mp4",
+    ogg: "audio/ogg",
+    wav: "audio/wav",
+  };
+  return byExt[ext] || (kind === "audio" ? "audio/mpeg" : "image/jpeg");
+}
+
+async function encodeWebpVariant(bitmap, sourceName, maxDim, quality) {
+  const ratio = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * ratio));
+  const height = Math.max(1, Math.round(bitmap.height * ratio));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", quality));
+  if (!blob) return null;
+  const baseName = (sourceName || "photo").replace(/\.[^.]+$/, "");
+  return new File([blob], `${baseName}-${width}w.webp`, {
+    type: "image/webp",
+    lastModified: Date.now(),
+  });
+}
+
+async function uploadRawMedia(websiteId, file, kind, extraMeta = {}) {
+  const dataBase64 = await fileToBase64(file);
+  const result = await mediaApiRequest(`/api/websites/${encodeURIComponent(websiteId)}/media`, {
+    method: "POST",
+    body: JSON.stringify({
+      dataBase64,
+      name: file.name || `${kind}-${Date.now()}`,
+      mimeType: normalizeUploadMime(file, kind),
+      ...extraMeta,
+    }),
+  });
+  const id = result.media.id;
+  const url = `${API_BASE}/api/media/${encodeURIComponent(id)}`;
   objectUrlCache.set(id, url);
-
   return {
-    id: record.id,
-    name: record.name,
-    mimeType: record.mimeType,
-    size: record.size,
+    id,
+    name: result.media.name,
+    mimeType: result.media.mimeType,
+    size: result.media.size,
     url,
   };
 }
 
+export async function putImageWithVariants(websiteId, file, onProgress = null) {
+  onProgress?.("Uploading original…");
+  const original = await uploadRawMedia(websiteId, file, "image");
+  const variants = { thumb: original.id, tablet: original.id, desktop: original.id };
+  let primaryId = original.id;
+  let primaryMime = original.mimeType;
+
+  if (typeof createImageBitmap === "function") {
+    let bitmap = null;
+    try {
+      bitmap = await createImageBitmap(file);
+      const maxEdge = Math.max(bitmap.width, bitmap.height);
+      const isWebp = String(file.type || "").toLowerCase() === "image/webp";
+
+      onProgress?.("Optimising WebP sizes…");
+      const desktopFile = isWebp && maxEdge <= 1600
+        ? null
+        : await encodeWebpVariant(bitmap, file.name, 1600, 0.86);
+      if (desktopFile && (!isWebp || desktopFile.size < file.size)) {
+        const uploadedDesktop = await uploadRawMedia(websiteId, desktopFile, "image", {
+          isVariant: true,
+          parentMediaId: original.id,
+        });
+        variants.desktop = uploadedDesktop.id;
+        primaryId = uploadedDesktop.id;
+        primaryMime = "image/webp";
+      }
+
+      if (maxEdge > 960) {
+        const tabletFile = await encodeWebpVariant(bitmap, file.name, 960, 0.84);
+        if (tabletFile) {
+          const uploadedTablet = await uploadRawMedia(websiteId, tabletFile, "image", {
+            isVariant: true,
+            parentMediaId: original.id,
+          });
+          variants.tablet = uploadedTablet.id;
+        }
+      } else {
+        variants.tablet = variants.desktop;
+      }
+
+      if (maxEdge > 420) {
+        const thumbFile = await encodeWebpVariant(bitmap, file.name, 420, 0.8);
+        if (thumbFile) {
+          const uploadedThumb = await uploadRawMedia(websiteId, thumbFile, "image", {
+            isVariant: true,
+            parentMediaId: original.id,
+          });
+          variants.thumb = uploadedThumb.id;
+        }
+      } else {
+        variants.thumb = variants.tablet;
+      }
+    } catch {
+      // Fall back gracefully to the preserved original upload.
+    } finally {
+      bitmap?.close?.();
+    }
+  }
+
+  return {
+    id: primaryId,
+    originalMediaId: original.id,
+    variants,
+    name: file.name,
+    mimeType: primaryMime,
+    url: objectUrlCache.get(primaryId) || original.url,
+  };
+}
+
+export async function putMedia(websiteId, file, kind = "image") {
+  const processedFile = kind === "image" ? await compressImageFile(file) : file;
+  return uploadRawMedia(websiteId, processedFile, kind);
+}
+
 export async function getMediaRecord(id) {
-  if (!id) return null;
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, "readonly");
-    const req = tx.objectStore(STORE_NAME).get(id);
-    req.onsuccess = () => resolve(req.result || null);
-    req.onerror = () => reject(req.error || new Error("Failed to read media file."));
-  });
+  return id ? { id } : null;
 }
 
 export async function getMediaUrl(id) {
   if (!id) return "";
   if (objectUrlCache.has(id)) return objectUrlCache.get(id);
+  const publicMode = new URLSearchParams(window.location.search).has("public");
+  const path = publicMode
+    ? `/api/public/media/${encodeURIComponent(id)}`
+    : `/api/media/${encodeURIComponent(id)}`;
   try {
-    const record = await getMediaRecord(id);
-    if (!record?.blob) return "";
-    const url = URL.createObjectURL(record.blob);
+    const response = await fetch(`${API_BASE}${path}`, { credentials: publicMode ? "omit" : "include" });
+    if (!response.ok) return "";
+    const url = URL.createObjectURL(await response.blob());
     objectUrlCache.set(id, url);
     return url;
   } catch {
@@ -147,6 +286,18 @@ export function revokeMediaUrl(id) {
   }
 }
 
+export function getPreferredVariantId(item, role = "gallery") {
+  if (!item) return "";
+  const v = item.variants || {};
+  if (role === "lightbox" || role === "desktop") {
+    return v.desktop || item.mediaId || item.originalMediaId || "";
+  }
+  const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
+  if (role === "thumb" || vw <= 480) return v.thumb || v.tablet || item.mediaId || item.originalMediaId || "";
+  if (vw <= 1024) return v.tablet || v.desktop || item.mediaId || item.originalMediaId || "";
+  return v.tablet || v.desktop || item.mediaId || item.originalMediaId || "";
+}
+
 export function collectActiveMediaIds(config) {
   const ids = new Set();
   if (!config || typeof config !== "object") return ids;
@@ -155,9 +306,14 @@ export function collectActiveMediaIds(config) {
   });
   (config.memories?.items || []).forEach((m) => {
     if (m?.mediaId) ids.add(m.mediaId);
+    if (m?.originalMediaId) ids.add(m.originalMediaId);
+    if (m?.variants?.thumb) ids.add(m.variants.thumb);
+    if (m?.variants?.tablet) ids.add(m.variants.tablet);
+    if (m?.variants?.desktop) ids.add(m.variants.desktop);
   });
   (config.playlist?.tracks || []).forEach((t) => {
     if (t?.mediaId) ids.add(t.mediaId);
+    if (t?.coverMediaId) ids.add(t.coverMediaId);
   });
   (config.memoryGame?.photoMediaIds || []).forEach((id) => {
     if (id) ids.add(id);
@@ -177,6 +333,11 @@ export function pruneUnusedMediaUrls(config) {
 export async function deleteMedia(id) {
   if (!id) return;
   revokeMediaUrl(id);
+  try {
+    await mediaApiRequest(`/api/media/${encodeURIComponent(id)}`, { method: "DELETE" });
+  } catch {
+    // The media may already be absent or belong to a different published/draft context.
+  }
   try {
     const db = await openDb();
     await new Promise((resolve, reject) => {

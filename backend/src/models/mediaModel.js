@@ -1,0 +1,124 @@
+import crypto from 'node:crypto';
+import { dbPool } from '../config/database.js';
+
+export function publicMediaMetadata(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    websiteId: row.website_id,
+    category: row.category,
+    name: row.original_name,
+    mimeType: row.mime_type,
+    size: Number(row.size_bytes),
+    checksum: row.checksum_sha256 || null,
+    width: row.width ? Number(row.width) : null,
+    height: row.height ? Number(row.height) : null,
+    processingStatus: row.processing_status || 'ready',
+    visibility: row.visibility || 'private',
+    isVariant: Boolean(row.is_variant),
+    parentMediaId: row.parent_media_id || null,
+    createdAt: row.created_at,
+  };
+}
+
+export async function createWebsiteMedia({
+  websiteId,
+  ownerId,
+  category,
+  originalName,
+  mimeType,
+  sizeBytes,
+  storageKey,
+  checksumSha256 = null,
+  width = null,
+  height = null,
+  processingStatus = 'ready',
+  visibility = 'private',
+  isVariant = false,
+  parentMediaId = null,
+}) {
+  const id = crypto.randomUUID();
+  await dbPool.execute(
+    `INSERT INTO website_media
+      (id, website_id, owner_id, category, original_name, mime_type, size_bytes, storage_key,
+       checksum_sha256, width, height, processing_status, visibility, is_variant, parent_media_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id, websiteId, ownerId, category, originalName, mimeType, sizeBytes, storageKey,
+      checksumSha256, width, height, processingStatus, visibility, isVariant ? 1 : 0, parentMediaId,
+    ],
+  );
+  return findPrivateMedia(id, ownerId);
+}
+
+export async function findPrivateMedia(id, ownerId) {
+  const [rows] = await dbPool.execute(
+    `SELECT id, website_id, owner_id, category, original_name, mime_type, size_bytes, storage_key,
+            checksum_sha256, width, height, processing_status, visibility, is_variant, parent_media_id, created_at
+     FROM website_media WHERE id = ? AND owner_id = ? LIMIT 1`,
+    [id, ownerId],
+  );
+  return rows[0] || null;
+}
+
+export async function findOwnedMediaForWebsite(id, websiteId, ownerId) {
+  const [rows] = await dbPool.execute(
+    `SELECT id, website_id, owner_id, category, original_name, mime_type, size_bytes, storage_key,
+            checksum_sha256, width, height, processing_status, visibility, is_variant, parent_media_id, created_at
+     FROM website_media WHERE id = ? AND website_id = ? AND owner_id = ? LIMIT 1`,
+    [id, websiteId, ownerId],
+  );
+  return rows[0] || null;
+}
+
+export async function findPublishedMedia(id) {
+  const [rows] = await dbPool.execute(
+    `SELECT m.id, m.category, m.mime_type, m.size_bytes, m.storage_key, m.visibility
+     FROM website_media m
+     JOIN websites w ON w.id = m.website_id
+     WHERE m.id = ?
+       AND w.status = 'published'
+       AND (
+         m.visibility = 'published'
+         OR (w.published_config IS NOT NULL AND JSON_SEARCH(w.published_config, 'one', m.id) IS NOT NULL)
+       )
+     LIMIT 1`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+export async function setMediaVisibility(ids, websiteId, ownerId, visibility) {
+  const cleanIds = [...new Set((ids || []).filter(Boolean))];
+  if (!cleanIds.length) return;
+  const placeholders = cleanIds.map(() => '?').join(',');
+  await dbPool.execute(
+    `UPDATE website_media SET visibility = ? WHERE website_id = ? AND owner_id = ? AND id IN (${placeholders})`,
+    [visibility, websiteId, ownerId, ...cleanIds],
+  );
+}
+
+export async function revokeWebsiteMediaVisibility(websiteId, ownerId) {
+  await dbPool.execute(
+    `UPDATE website_media SET visibility = 'private' WHERE website_id = ? AND owner_id = ?`,
+    [websiteId, ownerId],
+  );
+}
+
+export async function deleteWebsiteMediaByOwner(id, ownerId) {
+  const media = await findPrivateMedia(id, ownerId);
+  if (!media) return null;
+  const [publishedRows] = await dbPool.execute(
+    `SELECT id FROM websites
+     WHERE id = ? AND status = 'published'
+       AND published_config IS NOT NULL
+       AND JSON_SEARCH(published_config, 'one', ?) IS NOT NULL
+     LIMIT 1`,
+    [media.website_id, id],
+  );
+  if (publishedRows.length || media.visibility === 'published') {
+    return { ...media, publishedProtected: true };
+  }
+  await dbPool.execute('DELETE FROM website_media WHERE id = ? AND owner_id = ?', [id, ownerId]);
+  return media;
+}

@@ -1,0 +1,164 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { findWebsiteByOwner } from '../models/websiteModel.js';
+import {
+  createWebsiteMedia,
+  deleteWebsiteMediaByOwner,
+  findPrivateMedia,
+  findPublishedMedia,
+  publicMediaMetadata,
+} from '../models/mediaModel.js';
+import {
+  ALLOWED_IMAGE_TYPES,
+  ALLOWED_AUDIO_TYPES,
+  ALLOWED_VIDEO_TYPES,
+  LocalMediaStorageAdapter,
+  computeSha256,
+  createStorageKey,
+  detectRealMediaType,
+  ensureStorageDirectories,
+  validateMediaFile,
+} from '../services/mediaStorageService.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const storageRoot = path.resolve(__dirname, '../../storage');
+const storage = new LocalMediaStorageAdapter(storageRoot);
+await ensureStorageDirectories(storageRoot);
+
+function categoryForMime(mimeType) {
+  if (ALLOWED_IMAGE_TYPES.has(mimeType)) return 'images';
+  if (ALLOWED_AUDIO_TYPES.has(mimeType)) return 'music';
+  if (ALLOWED_VIDEO_TYPES.has(mimeType)) return 'videos';
+  return null;
+}
+
+function streamMediaWithRange(req, res, media, cacheControl) {
+  return storage.stat(media.storage_key)
+    .then((stat) => {
+      const totalSize = stat.size;
+      res.set('Content-Type', media.mime_type);
+      res.set('Accept-Ranges', 'bytes');
+      res.set('Cache-Control', cacheControl);
+
+      const rangeHeader = req.headers.range;
+      if (rangeHeader) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+        if (!match) {
+          res.set('Content-Range', `bytes */${totalSize}`);
+          return res.status(416).end();
+        }
+        const start = match[1] ? Number.parseInt(match[1], 10) : 0;
+        const end = match[2] ? Math.min(Number.parseInt(match[2], 10), totalSize - 1) : totalSize - 1;
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= totalSize) {
+          res.set('Content-Range', `bytes */${totalSize}`);
+          return res.status(416).end();
+        }
+        const chunkSize = end - start + 1;
+        res.status(206);
+        res.set('Content-Range', `bytes ${start}-${end}/${totalSize}`);
+        res.set('Content-Length', String(chunkSize));
+        const stream = storage.openReadStream(media.storage_key, { start, end });
+        req.on('close', () => stream.destroy());
+        stream.on('error', () => {
+          if (!res.headersSent) res.status(404).end();
+          else res.destroy();
+        });
+        return stream.pipe(res);
+      }
+
+      res.set('Content-Length', String(totalSize));
+      const stream = storage.openReadStream(media.storage_key);
+      req.on('close', () => stream.destroy());
+      stream.on('error', () => {
+        if (!res.headersSent) res.status(404).end();
+        else res.destroy();
+      });
+      return stream.pipe(res);
+    })
+    .catch((err) => {
+      if (err?.code === 'ENOENT') {
+        return res.status(404).json({ error: 'MEDIA_FILE_MISSING', message: 'Stored media file is unavailable' });
+      }
+      throw err;
+    });
+}
+
+export async function upload(req, res, next) {
+  try {
+    const website = await findWebsiteByOwner(req.params.id, req.user.id);
+    if (!website) return res.status(404).json({ error: 'WEBSITE_NOT_FOUND', message: 'Website not found' });
+    const { dataBase64, name, mimeType, width, height, isVariant, parentMediaId } = req.body || {};
+    if (!dataBase64 || !name || !mimeType) {
+      return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Media name, MIME type, and data are required' });
+    }
+    const bytes = Buffer.from(dataBase64, 'base64');
+    const extension = path.extname(name).toLowerCase() || '.bin';
+    const invalid = validateMediaFile({ mimeType, extension, size: bytes.length, bytes });
+    if (invalid) {
+      const msg = invalid === 'INVALID_SIZE'
+        ? 'Media exceeds the allowed size limit'
+        : invalid === 'INVALID_CONTENT'
+          ? 'File content does not match a supported audio, image, or video format'
+          : 'Unsupported media type';
+      return res.status(invalid === 'INVALID_SIZE' ? 413 : 400).json({ error: invalid, message: msg });
+    }
+    const detected = detectRealMediaType(bytes) || mimeType;
+    const canonicalMime = ALLOWED_AUDIO_TYPES.has(detected) || ALLOWED_IMAGE_TYPES.has(detected) ? detected : mimeType;
+    const category = categoryForMime(canonicalMime) || categoryForMime(mimeType);
+    if (!category) return res.status(400).json({ error: 'INVALID_TYPE', message: 'Unsupported media type' });
+
+    const checksumSha256 = computeSha256(bytes);
+    const storageKey = createStorageKey(category, req.user.id, name, { isVariant: Boolean(isVariant) });
+    await storage.put(storageKey, bytes);
+    try {
+      const media = await createWebsiteMedia({
+        websiteId: website.id,
+        ownerId: req.user.id,
+        category,
+        originalName: path.basename(name).slice(0, 255),
+        mimeType: canonicalMime,
+        sizeBytes: bytes.length,
+        storageKey,
+        checksumSha256,
+        width: Number.isFinite(Number(width)) && Number(width) > 0 ? Math.round(Number(width)) : null,
+        height: Number.isFinite(Number(height)) && Number(height) > 0 ? Math.round(Number(height)) : null,
+        processingStatus: 'ready',
+        visibility: 'private',
+        isVariant: Boolean(isVariant),
+        parentMediaId: typeof parentMediaId === 'string' && parentMediaId ? parentMediaId : null,
+      });
+      res.status(201).json({ media: publicMediaMetadata(media) });
+    } catch (error) {
+      await storage.remove(storageKey).catch(() => {});
+      throw error;
+    }
+  } catch (error) { next(error); }
+}
+
+export async function remove(req, res, next) {
+  try {
+    const media = await deleteWebsiteMediaByOwner(req.params.mediaId, req.user.id);
+    if (!media) return res.status(404).json({ error: 'MEDIA_NOT_FOUND', message: 'Media not found' });
+    if (media.publishedProtected) {
+      return res.status(409).json({ error: 'MEDIA_PUBLISHED', message: 'This media is used by the published website' });
+    }
+    await storage.remove(media.storage_key);
+    res.status(204).end();
+  } catch (error) { next(error); }
+}
+
+export async function getPrivate(req, res, next) {
+  try {
+    const media = await findPrivateMedia(req.params.mediaId, req.user.id);
+    if (!media) return res.status(404).json({ error: 'MEDIA_NOT_FOUND', message: 'Media not found' });
+    await streamMediaWithRange(req, res, media, 'private, max-age=3600');
+  } catch (error) { next(error); }
+}
+
+export async function getPublic(req, res, next) {
+  try {
+    const media = await findPublishedMedia(req.params.mediaId);
+    if (!media) return res.status(404).json({ error: 'MEDIA_NOT_FOUND', message: 'Media not found' });
+    await streamMediaWithRange(req, res, media, 'public, max-age=31536000, immutable');
+  } catch (error) { next(error); }
+}

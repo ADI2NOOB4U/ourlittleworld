@@ -42,6 +42,24 @@
   --grain-opacity: 0.032;
   --flower-canvas-bg: radial-gradient(circle at 50% 45%, #1d101b, #0e080c 78%);
 
+  /* Unified spacing, radius, layout, and motion tokens */
+  --radius-xs: 0.375rem;
+  --radius-sm: 0.625rem;
+  --radius-md: 0.9rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 999px;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+  --container-max: 74rem;
+  --container-reading: 46rem;
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+
   /* Compatibility aliases for dynamic JS/canvas usage */
   --color-blush: var(--accent-soft);
   --color-burgundy: var(--accent-primary);
@@ -230,7 +248,7 @@ html {
 
 body {
   position: relative;
-  min-width: 20rem;
+  min-width: 0;
   min-height: 100svh;
   margin: 0;
   color: var(--text-primary);
@@ -451,4 +469,125 @@ button:disabled,
 
 [hidden] {
   display: none !important;
+}
+
+/* =========================================================
+   FINAL UI DESIGN POLISH (Consistent Palette, Rhythm & Type)
+   ========================================================= */
+:root {
+  /* Brand-derived tinted shadows (no harsh black glow) */
+  --shadow-brand-sm: 0 6px 18px rgba(14, 8, 12, 0.36), 0 1px 4px rgba(214, 69, 96, 0.14);
+  --shadow-brand-md: 0 14px 36px rgba(14, 8, 12, 0.44), 0 2px 10px rgba(214, 69, 96, 0.18);
+  --shadow-cta: 0 8px 22px rgba(214, 69, 96, 0.28), 0 2px 6px rgba(14, 8, 12, 0.35);
+}
+
+/* #5: Buttons on one line with crisp transitions */
+.btn,
+.entry-button,
+.editor-reset,
+.mini-btn,
+.btn-ghost,
+.btn-secondary {
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 180ms var(--ease-soft),
+              border-color 180ms var(--ease-soft),
+              color 180ms var(--ease-soft),
+              box-shadow 180ms var(--ease-soft),
+              transform 180ms var(--ease-soft);
+}
+
+/* #16: Subtle brand-coloured shadows on primary actions */
+.entry-button,
+.btn-primary {
+  box-shadow: var(--shadow-cta);
+}
+
+.entry-button:hover:not(:disabled),
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 12px 28px rgba(214, 69, 96, 0.34), 0 3px 8px rgba(14, 8, 12, 0.42);
+}
+
+/* #7: Slashed zero tabular figures for numeric readouts */
+.counter-num,
+.jukebox-times,
+.step-numeral,
+.desk-badge,
+.score-value,
+.dashboard-count,
+time {
+  font-variant-numeric: slashed-zero tabular-nums;
+}
+
+/* #13: Comfortable reading floor — avoid thin/tiny UI copy */
+small,
+.field-hint {
+  font-size: max(0.76rem, 12px);
+  line-height: 1.5;
+  font-weight: 400;
+}
+
+/* #14: Distinct, clear, non-intrusive error messaging */
+.entry-error:not(:empty),
+.feedback-status.is-error:not(:empty),
+.field-error:not(:empty) {
+  padding: 0.65rem 0.9rem;
+  border-left: 3px solid var(--accent-primary);
+  border-radius: var(--radius-xs);
+  background: rgba(214, 69, 96, 0.14);
+  color: #fff9f7;
+  font-size: 0.88rem;
+  line-height: 1.48;
+}
+
+/* #17: Editorial hanging quotation marks */
+blockquote,
+.letter-body blockquote {
+  hanging-punctuation: first last;
+  quotes: "\201C" "\201D" "\2018" "\2019";
+}
+
+/* #15: Reserve dimensions for media wraps to prevent layout jumps */
+img,
+video,
+canvas {
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Mobile-first touch & iOS Safari compatibility */
+@media (max-width: 47.999rem), (pointer: coarse) {
+  /* Prevent iOS Safari auto-zoom on input focus across all forms */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
+
+  /* 44x44px minimum touch target floor on interactive controls */
+  button,
+  .btn,
+  .entry-button,
+  .editor-reset,
+  .mini-btn,
+  .chip-toggle,
+  .playlist-play-btn,
+  .landing-menu-toggle,
+  .auth-close {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+}
+
+@supports (height: 100dvh) {
+  .auth-card {
+    max-height: calc(100dvh - 1.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
 }

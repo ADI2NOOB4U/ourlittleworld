@@ -3,6 +3,7 @@ import { env } from '../config/env.js';
 
 export function verifyCsrf(req, res, next) {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  if (req.method === 'POST' && req.path === '/api/feedback') return next();
   const cookieToken = req.cookies?.[env.csrfCookieName];
   const headerToken = req.get('x-csrf-token');
   if (!cookieToken || !headerToken || cookieToken.length !== headerToken.length

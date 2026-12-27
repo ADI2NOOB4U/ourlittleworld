@@ -1,15 +1,41 @@
 /**
  * Interactive PRD experiences:
- * - Heart Burst & Animated SVG Rose
+ * - Heart Burst & Animated SVG Rose (progressive milestones + replay)
  * - Scratch-to-Open Wax Seal (Canvas)
- * - Virtual Hug (press-and-hold)
- * - Surprise Scratch Card
- * - Random Compliments
+ * - Virtual Hug Meter (press-and-hold levels + 50+ messages + reset)
+ * - Surprise Scratch Card (50+ rotating outcomes + new card)
+ * - Little Reminders (50+ lines across categories + custom reminders)
  */
-import { playSoftChime, playWaxCrack } from "./sfx.js";
+import {
+  playSoftChime,
+  playWaxCrack,
+  playHeartPop,
+  playHugWarmth,
+  playRoseBloom,
+} from "./sfx.js";
+import { ROMANTIC_CATEGORIES, pickRandomLine } from "../data/romantic-library.js";
+
+const CUSTOM_REMINDERS_KEY = "our-little-world:custom-reminders";
 
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function loadCustomReminders() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CUSTOM_REMINDERS_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string" && item.trim()) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomReminders(list) {
+  try {
+    localStorage.setItem(CUSTOM_REMINDERS_KEY, JSON.stringify(list.slice(0, 60)));
+  } catch {
+    // Ignore storage failures
+  }
 }
 
 /* =========================================================
@@ -17,7 +43,7 @@ function prefersReducedMotion() {
    ========================================================= */
 export function initHeartRose({ mount, config }) {
   if (!mount) return;
-  const message = config?.message || "Every little beat still blooms for you.";
+  const baseMessage = config?.message || "";
   let taps = 0;
   let bloomed = false;
 
@@ -38,7 +64,7 @@ export function initHeartRose({ mount, config }) {
 
   const hint = document.createElement("p");
   hint.className = "heart-rose-hint";
-  hint.textContent = "Tap the heart to make it bloom";
+  hint.textContent = "Tap the heart to make it bloom (0/3)";
 
   const burstLayer = document.createElement("div");
   burstLayer.className = "heart-burst-layer";
@@ -70,18 +96,18 @@ export function initHeartRose({ mount, config }) {
     <button class="editor-reset heart-rose-replay" type="button">Replay bloom</button>
   `;
   const msgEl = roseWrap.querySelector(".rose-message");
-  if (msgEl) msgEl.textContent = message;
+  if (msgEl) msgEl.textContent = baseMessage || "Every little beat still blooms for you.";
 
-  function spawnHearts() {
+  function spawnHearts(intensity = 1) {
     if (prefersReducedMotion()) return;
-    const count = 14;
+    const count = Math.min(28, 10 + intensity * 4);
     for (let i = 0; i < count; i += 1) {
       const h = document.createElement("span");
       h.className = "burst-heart";
       const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.3;
-      const dist = 58 + Math.random() * 76;
+      const dist = 48 + Math.random() * (60 + intensity * 14);
       h.style.setProperty("--bx", `${Math.cos(angle) * dist}px`);
-      h.style.setProperty("--by", `${Math.sin(angle) * dist - 18}px`);
+      h.style.setProperty("--by", `${Math.sin(angle) * dist - 20}px`);
       h.style.setProperty("--bs", `${0.65 + Math.random() * 0.65}`);
       h.textContent = "♥";
       burstLayer.append(h);
@@ -91,19 +117,29 @@ export function initHeartRose({ mount, config }) {
 
   heartBtn.addEventListener("click", () => {
     taps += 1;
-    playSoftChime();
-    spawnHearts();
+    spawnHearts(Math.min(taps, 5));
     heartBtn.classList.remove("is-pulsing");
     void heartBtn.offsetWidth;
     heartBtn.classList.add("is-pulsing");
 
     if (taps < 3 && !bloomed) {
-      hint.textContent = taps === 1 ? "Tap again…" : "One more tap!";
+      playHeartPop();
+      stage.dataset.growthStage = String(taps);
+      hint.textContent = taps === 1
+        ? "A stem is sprouting… (1/3)"
+        : "One more tap to bloom! (2/3)";
       return;
     }
 
     bloomed = true;
-    hint.textContent = "Blooming for you";
+    playRoseBloom();
+    stage.dataset.growthStage = "3";
+    hint.textContent = taps === 3 ? "Bloomed for you" : `Bloomed for you · ${taps} hearts sent`;
+    if (msgEl) {
+      msgEl.textContent = taps === 3 && baseMessage
+        ? baseMessage
+        : pickRandomLine("compliments", "heart-rose-line");
+    }
     roseWrap.hidden = false;
     roseWrap.classList.remove("is-blooming");
     void roseWrap.offsetWidth;
@@ -113,9 +149,10 @@ export function initHeartRose({ mount, config }) {
   roseWrap.querySelector(".heart-rose-replay")?.addEventListener("click", () => {
     taps = 0;
     bloomed = false;
+    stage.dataset.growthStage = "0";
     roseWrap.hidden = true;
     roseWrap.classList.remove("is-blooming");
-    hint.textContent = "Tap the heart to make it bloom";
+    hint.textContent = "Tap the heart to make it bloom (0/3)";
   });
 
   stage.append(burstLayer, heartBtn, hint, roseWrap);
@@ -232,9 +269,22 @@ export function attachScratchCanvas(canvas, { color = "#9e253e", label = "Scratc
 }
 
 /* =========================================================
-   OPTIONAL SURPRISES: VIRTUAL HUG, SCRATCH CARD, COMPLIMENTS
+   OPTIONAL SURPRISES: VIRTUAL HUG METER, SCRATCH CARD, REMINDERS
    ========================================================= */
 let optionalScratchCleanup = null;
+
+const REMINDER_CATEGORY_OPTIONS = [
+  { id: "compliments", label: "Sweet" },
+  { id: "cuteTeasing", label: "Cute Teasing" },
+  { id: "flirty", label: "Flirty" },
+  { id: "hindiEnglish", label: "Hindi-English" },
+  { id: "hinglishFlirt", label: "Hinglish Flirt" },
+  { id: "reminders", label: "Reminders" },
+  { id: "funnyCouple", label: "Funny" },
+  { id: "kissingMessages", label: "Kiss Notes" },
+  { id: "goodMorningNight", label: "Morning / Night" },
+  { id: "boldRomance", label: "Bold Romance" },
+];
 
 export function initOptionalSurprises({ mount, config }) {
   if (!mount) return;
@@ -246,47 +296,103 @@ export function initOptionalSurprises({ mount, config }) {
   const grid = document.createElement("div");
   grid.className = "optional-surprises-grid";
 
-  // 1. Virtual Hug
+  // 1. Virtual Hug Meter (with levels + 50+ messages + reset)
   if (config?.virtualHugEnabled !== false) {
     const hugCard = document.createElement("article");
     hugCard.className = "optional-card";
     const hugTitle = document.createElement("h3");
-    hugTitle.textContent = "Virtual Hug";
+    hugTitle.textContent = "Virtual Hug Meter";
+    const hugLevel = document.createElement("p");
+    hugLevel.className = "hug-level-label";
+    hugLevel.textContent = "Warmth: 0%";
     const hugStatus = document.createElement("p");
-    hugStatus.textContent = "Press and hold to send a warm hug.";
+    hugStatus.textContent = "Press and hold to charge up a warm hug.";
     const hugBar = document.createElement("div");
     hugBar.className = "hug-progress";
     const hugFill = document.createElement("span");
     hugBar.append(hugFill);
+    const hugActions = document.createElement("div");
+    hugActions.className = "optional-card-actions";
     const hugBtn = document.createElement("button");
     hugBtn.type = "button";
     hugBtn.className = "entry-button";
     hugBtn.textContent = "Hold for a hug";
+    const hugReset = document.createElement("button");
+    hugReset.type = "button";
+    hugReset.className = "btn-ghost";
+    hugReset.textContent = "Reset";
 
-    let timer = null;
+    let progress = 0;
+    let holdInterval = null;
+    let completed = false;
+
+    const getLevelName = (pct) => {
+      if (pct >= 100) return "Full Heart Hug";
+      if (pct >= 70) return "Tight Hold";
+      if (pct >= 40) return "Warm Embrace";
+      if (pct > 0) return "Gentle Squeeze";
+      return "Ready";
+    };
+
+    const updateBar = () => {
+      hugFill.style.width = `${progress}%`;
+      hugLevel.textContent = `${getLevelName(progress)} · ${progress}%`;
+    };
+
     const startHold = () => {
-      hugFill.classList.add("is-filling");
+      if (completed) return;
+      clearInterval(holdInterval);
       hugStatus.textContent = "Holding tight…";
-      timer = window.setTimeout(() => {
-        playSoftChime();
-        hugStatus.textContent = config?.virtualHugMessage || "Sending you the warmest, longest hug right now.";
-      }, 900);
+      holdInterval = window.setInterval(() => {
+        progress = Math.min(100, progress + 5);
+        updateBar();
+        if (progress >= 100) {
+          clearInterval(holdInterval);
+          holdInterval = null;
+          completed = true;
+          playHugWarmth();
+          hugStatus.textContent = config?.virtualHugMessage && Math.random() < 0.2
+            ? config.virtualHugMessage
+            : pickRandomLine("hugMessages", "hug-meter");
+          hugBtn.textContent = "Hug sent";
+        }
+      }, 65);
     };
     const endHold = () => {
-      clearTimeout(timer);
+      if (holdInterval) {
+        clearInterval(holdInterval);
+        holdInterval = null;
+      }
+      if (!completed && progress > 0 && progress < 100) {
+        hugStatus.textContent = "Keep holding a little longer…";
+      }
+    };
+    const resetHug = () => {
+      if (holdInterval) {
+        clearInterval(holdInterval);
+        holdInterval = null;
+      }
+      progress = 0;
+      completed = false;
       hugFill.classList.remove("is-filling");
+      updateBar();
+      hugBtn.textContent = "Hold for a hug";
+      hugStatus.textContent = "Press and hold to charge up a warm hug.";
     };
 
     hugBtn.addEventListener("pointerdown", startHold);
     hugBtn.addEventListener("pointerup", endHold);
     hugBtn.addEventListener("pointerleave", endHold);
     hugBtn.addEventListener("pointercancel", endHold);
+    hugReset.addEventListener("click", resetHug);
 
-    hugCard.append(hugTitle, hugStatus, hugBar, hugBtn);
+    updateBar();
+    hugActions.append(hugBtn, hugReset);
+    hugCard.append(hugTitle, hugLevel, hugStatus, hugBar, hugActions);
     grid.append(hugCard);
   }
 
-  // 2. Surprise Scratch Card
+  // 2. Secret Scratch Card (50+ rotating outcomes)
   if (config?.scratchCardEnabled !== false) {
     const scCard = document.createElement("article");
     scCard.className = "optional-card";
@@ -296,7 +402,11 @@ export function initOptionalSurprises({ mount, config }) {
     scWrap.className = "scratch-card-wrap";
     const secret = document.createElement("p");
     secret.className = "scratch-secret";
-    secret.textContent = config?.scratchCardMessage || "You are my favorite notification, my favorite smile, and my favorite home.";
+    const pool = [
+      ...(config?.scratchCardMessage ? [config.scratchCardMessage] : []),
+      ...ROMANTIC_CATEGORIES.surpriseMessages,
+    ];
+    secret.textContent = pickRandomLine("surpriseMessages", "scratch-card", pool);
     const canvas = document.createElement("canvas");
     canvas.width = 280;
     canvas.height = 100;
@@ -314,8 +424,9 @@ export function initOptionalSurprises({ mount, config }) {
     const resetBtn = document.createElement("button");
     resetBtn.type = "button";
     resetBtn.className = "btn-ghost";
-    resetBtn.textContent = "Reset card";
+    resetBtn.textContent = "New card";
     resetBtn.addEventListener("click", () => {
+      secret.textContent = pickRandomLine("surpriseMessages", "scratch-card", pool);
       canvas.style.opacity = "1";
       canvas.style.pointerEvents = "auto";
       scratchCtrl.reset?.();
@@ -326,36 +437,79 @@ export function initOptionalSurprises({ mount, config }) {
     grid.append(scCard);
   }
 
-  // 3. Random Compliments
+  // 3. Little Reminders (50+ per category + custom saved reminders)
   if (config?.complimentsEnabled !== false) {
-    const list = (Array.isArray(config?.compliments) && config.compliments.length)
-      ? config.compliments
-      : [
-        "Your laugh makes ordinary days feel effortless.",
-        "The way you care about the little things is rare.",
-        "You make every place feel warmer just by being there.",
-        "I still catch myself smiling when I think of you.",
-      ];
     const compCard = document.createElement("article");
     compCard.className = "optional-card";
     const compTitle = document.createElement("h3");
     compTitle.textContent = "Little Reminders";
+
+    const select = document.createElement("select");
+    select.className = "reminder-category-select";
+    select.setAttribute("aria-label", "Choose reminder mood");
+    REMINDER_CATEGORY_OPTIONS.forEach((opt) => {
+      const option = document.createElement("option");
+      option.value = opt.id;
+      option.textContent = opt.label;
+      select.append(option);
+    });
+    const customOpt = document.createElement("option");
+    customOpt.value = "custom";
+    customOpt.textContent = "Your Saved Notes";
+    select.append(customOpt);
+
     const compText = document.createElement("p");
     compText.className = "compliment-text";
     compText.textContent = "Tap below whenever you need a reminder.";
+
     const compBtn = document.createElement("button");
     compBtn.type = "button";
     compBtn.className = "editor-reset";
     compBtn.textContent = "Show one";
-    let lastIdx = -1;
+
     compBtn.addEventListener("click", () => {
       playSoftChime();
-      let idx = Math.floor(Math.random() * list.length);
-      if (list.length > 1 && idx === lastIdx) idx = (idx + 1) % list.length;
-      lastIdx = idx;
-      compText.textContent = list[idx];
+      const cat = select.value;
+      if (cat === "custom") {
+        const saved = loadCustomReminders();
+        if (!saved.length) {
+          compText.textContent = "Add your own note below to save it here.";
+          return;
+        }
+        compText.textContent = pickRandomLine("compliments", "custom-reminders", saved);
+        return;
+      }
+      const extra = cat === "compliments" && Array.isArray(config?.compliments) ? config.compliments : [];
+      const pool = extra.length ? [...extra, ...ROMANTIC_CATEGORIES[cat]] : ROMANTIC_CATEGORIES[cat];
+      compText.textContent = pickRandomLine(cat, `reminder:${cat}`, pool);
     });
-    compCard.append(compTitle, compText, compBtn);
+
+    const addForm = document.createElement("form");
+    addForm.className = "reminder-add-form";
+    const addInput = document.createElement("input");
+    addInput.type = "text";
+    addInput.maxLength = 160;
+    addInput.placeholder = "Write a custom reminder…";
+    addInput.setAttribute("aria-label", "Custom reminder text");
+    const addBtn = document.createElement("button");
+    addBtn.type = "submit";
+    addBtn.className = "btn-ghost";
+    addBtn.textContent = "Save";
+    addForm.append(addInput, addBtn);
+    addForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = addInput.value.trim();
+      if (!text) return;
+      const saved = loadCustomReminders();
+      saved.unshift(text);
+      saveCustomReminders(saved);
+      addInput.value = "";
+      select.value = "custom";
+      compText.textContent = text;
+      playHeartPop();
+    });
+
+    compCard.append(compTitle, select, compText, compBtn, addForm);
     grid.append(compCard);
   }
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import bcrypt from 'bcryptjs';
 import { registerSchema, loginSchema } from '../src/middleware/validate.js';
-import { createStorageKey, validateMediaFile } from '../src/services/mediaStorageService.js';
+import { createStorageKey, inspectMediaMime, validateMediaFile } from '../src/services/mediaStorageService.js';
 
 process.env.NODE_ENV = 'test';
 
@@ -48,6 +48,12 @@ test('media validation rejects mismatched MIME and size', () => {
   assert.equal(validateMediaFile({ mimeType: 'image/jpeg', extension: 'jpg', size: 1000 }), null);
   assert.equal(validateMediaFile({ mimeType: 'text/html', extension: 'html', size: 1000 }), 'INVALID_TYPE');
   assert.equal(validateMediaFile({ mimeType: 'image/jpeg', extension: 'jpg', size: 26 * 1024 * 1024 }), 'INVALID_SIZE');
+});
+
+test('media signature inspection recognizes real image bytes', () => {
+  assert.equal(inspectMediaMime(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0])), 'image/jpeg');
+  assert.equal(inspectMediaMime(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'image/png');
+  assert.equal(inspectMediaMime(Buffer.from('not an image')), null);
 });
 
 test('storage keys use random server-generated filenames', () => {

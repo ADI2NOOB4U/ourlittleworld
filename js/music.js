@@ -8,6 +8,9 @@ let muteButton;
 let statusLabel;
 let currentSrc = "";
 let activeTrackId = "";
+let currentTrackTitle = "";
+let userVolume = 1;
+let musicInitialized = false;
 let activeTab = "home";
 let shouldPlay = false;
 let firstInteractionHandled = false;
@@ -57,7 +60,7 @@ function fadeVolume(from, to, duration, onComplete) {
     if (localTransition !== transitionId) return;
 
     const progress = Math.min((now - startedAt) / duration, 1);
-    audio.volume = from + (to - from) * progress;
+    audio.volume = Math.min(1, Math.max(0, from + (to - from) * progress));
 
     if (progress < 1) {
       requestAnimationFrame(step);
@@ -113,11 +116,16 @@ function findTrackForRoute(route, fallbackTabId = null) {
 async function startPlayback(trackTitle = "") {
   if (!audio?.src || !currentSrc) return;
 
+  ++transitionId;
   shouldPlay = true;
+  if (trackTitle && trackTitle !== "Paused" && trackTitle !== "Ended" && trackTitle !== "Loading…") {
+    currentTrackTitle = trackTitle;
+  }
+  audio.volume = userVolume;
   try {
     setStatus("Loading…", "loading");
     await audio.play();
-    setStatus(trackTitle || "Music", "playing");
+    setStatus(currentTrackTitle || "Music", "playing");
   } catch {
     shouldPlay = false;
     setStatus("Select play to start music", "paused");
@@ -150,13 +158,15 @@ async function loadAndCrossfade(track, { forcePlay = false } = {}) {
 
   if (currentSrc === destinationSrc) {
     activeTrackId = track.id || activeTrackId;
-    if (forcePlay || shouldPlay) await startPlayback(track.title);
+    if (track.title) currentTrackTitle = track.title;
+    if (forcePlay || shouldPlay) await startPlayback(currentTrackTitle || "Music");
     else updateControls();
     return;
   }
 
   const wasPlaying = forcePlay || shouldPlay || !audio.paused;
   activeTrackId = track.id || "";
+  currentTrackTitle = track.title || "";
 
   fadeVolume(audio.volume, 0, CROSSFADE_MS, () => {
     audio.pause();
@@ -169,17 +179,18 @@ async function loadAndCrossfade(track, { forcePlay = false } = {}) {
       if (wasPlaying) {
         shouldPlay = true;
         audio.play().then(() => {
-          fadeVolume(0, 1, CROSSFADE_MS);
-          setStatus(track.title || "Music", "playing");
+          fadeVolume(0, userVolume, CROSSFADE_MS);
+          setStatus(currentTrackTitle || "Music", "playing");
           updateControls();
         }).catch(() => {
           shouldPlay = false;
+          audio.volume = userVolume;
           setStatus("Select play to start music", "paused");
           updateControls();
         });
       } else {
-        audio.volume = 1;
-        setStatus(track.title || "Music", "paused");
+        audio.volume = userVolume;
+        setStatus(currentTrackTitle || "Music", "paused");
         updateControls();
       }
     };
@@ -195,11 +206,22 @@ async function loadAndCrossfade(track, { forcePlay = false } = {}) {
 }
 
 export function setMusicTab(tabId, fallbackTabId = null) {
-  const candidate = findTrackForRoute(tabId, fallbackTabId);
-  if (!candidate) {
-    if (playlistConfig?.enabled === false) stopForMissingTrack("Music paused");
+  if (playlistConfig?.enabled === false) {
+    stopForMissingTrack("Music paused");
     return;
   }
+  const list = Array.isArray(playlistConfig?.tracks) ? playlistConfig.tracks : [];
+  const hasExplicitAssignment = list.some(
+    (t) => (t.src || t.mediaId) && Array.isArray(t.sectionAssignments)
+      && (t.sectionAssignments.includes(tabId) || (fallbackTabId && t.sectionAssignments.includes(fallbackTabId)))
+  );
+  // If user is already playing/paused on a valid playlist track and the destination has no explicit override, keep playing seamlessly.
+  if (!hasExplicitAssignment && currentSrc && activeTrackId && list.some((t) => t.id === activeTrackId && (t.src || t.mediaId))) {
+    activeTab = tabId || fallbackTabId || activeTab;
+    return;
+  }
+  const candidate = findTrackForRoute(tabId, fallbackTabId);
+  if (!candidate) return;
   activeTab = tabId || fallbackTabId || activeTab;
   loadAndCrossfade(candidate);
 }
@@ -220,13 +242,12 @@ export async function previewTrack(track) {
     return;
   }
   if (currentSrc === resolved && !audio.paused) {
+    ++transitionId;
     shouldPlay = false;
-    fadeVolume(audio.volume, 0, 120, () => {
-      audio.pause();
-      audio.volume = 1;
-      setStatus(track.title || "Paused", "paused");
-      updateControls();
-    });
+    audio.pause();
+    audio.volume = userVolume;
+    setStatus("Paused", "paused");
+    updateControls();
     return;
   }
   await loadAndCrossfade(track, { forcePlay: true });
@@ -279,7 +300,8 @@ export function restoreMusic() {
 export function setVolume(value) {
   if (!audio) return;
   const clamped = Math.min(1, Math.max(0, Number(value)));
-  audio.volume = Number.isFinite(clamped) ? clamped : 1;
+  userVolume = Number.isFinite(clamped) ? clamped : 1;
+  audio.volume = userVolume;
   emitState({ volume: audio.volume });
 }
 
@@ -288,8 +310,22 @@ export function seekTo(seconds) {
   audio.currentTime = Math.min(audio.duration, Math.max(0, Number(seconds) || 0));
 }
 
-export async function playNext() {
+export const MAX_TRACKS_PER_PAGE = 5;
+
+export function getTracksForPage(route, fallbackTabId = null) {
   const list = (playlistConfig?.tracks || []).filter((t) => t.src || t.mediaId);
+  if (!list.length) return [];
+  const exact = list.filter((t) => Array.isArray(t.sectionAssignments) && t.sectionAssignments.includes(route));
+  if (exact.length) return exact.slice(0, MAX_TRACKS_PER_PAGE);
+  if (fallbackTabId) {
+    const parent = list.filter((t) => Array.isArray(t.sectionAssignments) && t.sectionAssignments.includes(fallbackTabId));
+    if (parent.length) return parent.slice(0, MAX_TRACKS_PER_PAGE);
+  }
+  return list.slice(0, MAX_TRACKS_PER_PAGE);
+}
+
+export async function playNext() {
+  const list = getTracksForPage(activeTab);
   if (!list.length) return;
   const idx = list.findIndex((t) => t.id === activeTrackId);
   const next = list[(idx + 1) % list.length];
@@ -297,7 +333,7 @@ export async function playNext() {
 }
 
 export async function playPrev() {
-  const list = (playlistConfig?.tracks || []).filter((t) => t.src || t.mediaId);
+  const list = getTracksForPage(activeTab);
   if (!list.length) return;
   const idx = list.findIndex((t) => t.id === activeTrackId);
   const prev = list[(idx - 1 + list.length) % list.length];
@@ -329,6 +365,9 @@ export function initMusic(trackConfig = defaultTracks, initialPlaylist = null) {
   muteButton = document.querySelector("#music-mute");
   statusLabel = document.querySelector("#music-status");
 
+  if (musicInitialized) return;
+  musicInitialized = true;
+
   audio.addEventListener("error", () => {
     if (currentSrc) {
       stopForMissingTrack("Track unavailable");
@@ -357,21 +396,21 @@ export function initMusic(trackConfig = defaultTracks, initialPlaylist = null) {
   });
 
   playButton?.addEventListener("click", () => {
-    if (audio.paused) {
-      if (currentSrc) startPlayback(statusLabel?.textContent || "Music");
-      else {
+    if (audio.paused || audio.ended) {
+      if (currentSrc) {
+        startPlayback(currentTrackTitle || "Music");
+      } else {
         const track = findTrackForRoute(activeTab);
         if (track) loadAndCrossfade(track, { forcePlay: true });
         else setStatus("No track configured", "idle");
       }
     } else {
+      ++transitionId;
       shouldPlay = false;
-      fadeVolume(audio.volume, 0, 120, () => {
-        audio.pause();
-        audio.volume = 1;
-        setStatus("Paused", "paused");
-        updateControls();
-      });
+      audio.pause();
+      audio.volume = userVolume;
+      setStatus("Paused", "paused");
+      updateControls();
     }
   });
 

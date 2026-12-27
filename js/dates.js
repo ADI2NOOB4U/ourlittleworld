@@ -43,10 +43,27 @@ export function calculateRelationshipDuration(startDateStr, nowInput = new Date(
   if (!start) return null;
 
   const now = new Date(nowInput.getFullYear(), nowInput.getMonth(), nowInput.getDate());
+  const hours = nowInput.getHours();
+  const minutes = nowInput.getMinutes();
+  const seconds = nowInput.getSeconds();
+
   if (start > now) {
-    const msDiff = start.getTime() - now.getTime();
-    const totalDays = Math.round(msDiff / 86400000);
-    return { isFuture: true, years: 0, months: 0, days: totalDays, totalDays };
+    const msDiff = start.getTime() - nowInput.getTime();
+    const totalSeconds = Math.max(0, Math.floor(msDiff / 1000));
+    const totalDays = Math.floor(totalSeconds / 86400);
+    const remHours = Math.floor((totalSeconds % 86400) / 3600);
+    const remMinutes = Math.floor((totalSeconds % 3600) / 60);
+    const remSeconds = totalSeconds % 60;
+    return {
+      isFuture: true,
+      years: 0,
+      months: 0,
+      days: totalDays,
+      hours: remHours,
+      minutes: remMinutes,
+      seconds: remSeconds,
+      totalDays,
+    };
   }
 
   let years = now.getFullYear() - start.getFullYear();
@@ -68,7 +85,22 @@ export function calculateRelationshipDuration(startDateStr, nowInput = new Date(
   const utcNow = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const totalDays = Math.max(0, Math.round((utcNow - utcStart) / 86400000));
 
-  return { isFuture: false, years, months, days, totalDays };
+  return { isFuture: false, years, months, days, hours, minutes, seconds, totalDays };
+}
+
+export function formatLiveClock(nowInput = new Date()) {
+  const day = nowInput.getDate();
+  const monthNames = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ];
+  const dateText = `${day} ${monthNames[nowInput.getMonth()]} ${nowInput.getFullYear()}`;
+  let h = nowInput.getHours();
+  const period = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  const pad = (n) => String(n).padStart(2, "0");
+  const timeText = `${pad(h)}:${pad(nowInput.getMinutes())}:${pad(nowInput.getSeconds())} ${period}`;
+  return { dateText, timeText };
 }
 
 export function getEventCountdown(dateStr, nowInput = new Date()) {

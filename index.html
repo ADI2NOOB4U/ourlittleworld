@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0e080c">
   <meta name="api-base" content="http://127.0.0.1:3001">
+  <meta name="google-client-id" content="">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <title>Romantic Website Builder | Our Little World</title>
@@ -33,10 +36,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/layout.css">
-  <link rel="stylesheet" href="css/animations.css">
-  <link rel="stylesheet" href="css/platform.css">
+  <link rel="stylesheet" href="css/base.css?v=4">
+  <link rel="stylesheet" href="css/layout.css?v=4">
+  <link rel="stylesheet" href="css/animations.css?v=4">
+  <link rel="stylesheet" href="css/platform.css?v=4">
+  <link rel="stylesheet" href="css/public-pages.css?v=4">
 
   <script type="application/ld+json">
   {
@@ -79,15 +83,15 @@
             "name": "Can I add my own photographs and songs?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. You can upload JPG, PNG, or WEBP photographs into IndexedDB browser storage and add your own audio URLs or local audio files to the playlist."
+              "text": "Yes. You can upload JPG, PNG, or WEBP photographs with automatic responsive optimization and add up to five MP3 songs per page."
             }
           },
           {
             "@type": "Question",
-            "name": "Are my photographs and messages stored on a public server?",
+            "name": "Are my photographs and messages private?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "In the current local-first prototype, drafts and uploaded media stay inside your own browser using localStorage and IndexedDB rather than a cloud backend."
+              "text": "Yes. Private drafts, creator studio pages, and password-protected websites are never indexed by search engines. You choose when to publish and can enable a hashed secret passcode."
             }
           }
         ]
@@ -148,16 +152,30 @@
           <h1>Are you the one?</h1>
           <div class="entry-field">
             <label for="entry-answer">Our secret word</label>
-            <input id="entry-answer" name="answer" type="password" autocomplete="off" placeholder="Enter our secret word">
+            <div class="entry-password-wrap">
+              <input id="entry-answer" name="answer" type="password" autocomplete="off" placeholder="Enter our secret word">
+              <button class="entry-toggle-visibility" id="entry-answer-toggle" type="button" aria-label="Show secret word" aria-pressed="false">Show</button>
+            </div>
             <p class="entry-hint-text" id="entry-hint-text" hidden></p>
           </div>
+          <div class="turnstile-slot" id="entry-turnstile" hidden></div>
           <p class="entry-error" id="entry-error" role="alert"></p>
           <button class="entry-button" type="submit">Open our world</button>
+
+          <div class="entry-guest-card" id="entry-guest-card" hidden>
+            <p class="entry-guest-heading">Visiting as a guest?</p>
+            <p class="entry-guest-sub">Have a personal passcode? Enter it above.<br>Just visiting? Use the guest passcode below.</p>
+            <div class="entry-guest-code-row">
+              <code class="entry-guest-code" id="entry-guest-code"></code>
+              <button class="editor-reset entry-guest-copy" id="entry-guest-copy" type="button">Copy Guest Passcode</button>
+            </div>
+          </div>
         </form>
       </div>
     </section>
 
     <button class="return-platform-pill" id="return-platform" type="button" hidden>← Our Little World</button>
+    <button class="return-platform-pill back-to-editor-pill" id="back-to-editor-btn" type="button" hidden>← Back to Editor</button>
 
     <button class="make-copy-button" id="make-copy" type="button" hidden>
       <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -372,10 +390,13 @@
           <p class="placeholder-copy">Use the player in the top bar or choose a song below. Playback continues seamlessly across chapters.</p>
         </div>
         <div class="soundtrack-card jukebox-card">
-          <div class="soundtrack-disc" aria-hidden="true"></div>
+          <div class="soundtrack-disc" aria-hidden="true">
+            <img id="jukebox-cover" class="jukebox-cover" loading="lazy" alt="" hidden>
+          </div>
           <div class="soundtrack-copy">
             <p class="eyebrow">Our Little Music Corner</p>
             <h3 id="jukebox-track-title">Select a song</h3>
+            <p class="jukebox-artist" id="jukebox-track-artist" hidden></p>
             <p id="music-page-status">Ready to play.</p>
             <div class="jukebox-progress">
               <input id="jukebox-seek" type="range" min="0" max="100" value="0" aria-label="Track progress">
@@ -867,6 +888,9 @@
             <a href="#lp-templates">Templates</a>
             <a href="#lp-how">How it works</a>
             <a href="#lp-faq">FAQ</a>
+            <a href="#feedback" data-public-link>Feedback</a>
+            <a href="#support" data-public-link>Support</a>
+            <a href="#contact" data-public-link>Contact</a>
           </div>
           <div class="landing-nav-actions">
             <button class="platform-close" id="platform-close" type="button" hidden>Back to world</button>
@@ -885,6 +909,9 @@
           <a href="#lp-templates">Templates</a>
           <a href="#lp-how">How it works</a>
           <a href="#lp-faq">FAQ</a>
+          <a href="#feedback" data-public-link>Feedback</a>
+          <a href="#support" data-public-link>Support</a>
+          <a href="#contact" data-public-link>Contact</a>
           <div class="landing-mobile-menu-actions">
             <button class="editor-reset" type="button" id="landing-mobile-account-btn">Account</button>
             <button class="entry-button" type="button" data-action="create-world" data-template="love-letter">Create their world</button>
@@ -1326,7 +1353,7 @@
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </button>
             <div class="faq-panel" id="faq-p-6" hidden>
-              <p>No—because there is no backend yet, the secret-word screen is a romantic presentation gate rather than cryptographic server security, and creator login is a local demo session.</p>
+              <p>No—creator login is authenticated through the account server and Redis-backed sessions, while the secret-word screen remains a presentation gate for the recipient experience.</p>
             </div>
           </div>
 
@@ -1363,6 +1390,106 @@
         </div>
       </section>
 
+      <section class="public-feature-page" id="public-feedback" data-public-page aria-labelledby="feedback-heading" hidden>
+        <div class="public-feature-inner">
+          <p class="eyebrow">Share a little thought</p>
+          <h1 id="feedback-heading">Help us make this little world better.</h1>
+          <p class="public-feature-lead">Every suggestion, idea and little detail you share helps us make Our Little World more meaningful for everyone.</p>
+          <form class="feedback-form" id="feedback-form" novalidate>
+            <div class="feedback-form-grid">
+              <div class="form-field">
+                <label for="feedback-name">Name <span>(optional)</span></label>
+                <input id="feedback-name" name="name" type="text" maxlength="80" autocomplete="name">
+              </div>
+              <div class="form-field">
+                <label for="feedback-email">Email <span>(optional)</span></label>
+                <input id="feedback-email" name="email" type="email" maxlength="255" autocomplete="email">
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="feedback-category">Feedback category</label>
+              <select id="feedback-category" name="category" required>
+                <option value="General Feedback">General Feedback</option>
+                <option value="Feature Suggestion">Feature Suggestion</option>
+                <option value="Bug Report">Bug Report</option>
+                <option value="Design &amp; Experience">Design &amp; Experience</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <div class="feedback-message-label">
+                <label for="feedback-message">Message</label>
+                <span id="feedback-message-count" aria-live="polite">0 / 3000</span>
+              </div>
+              <textarea id="feedback-message" name="message" rows="7" minlength="10" maxlength="3000" required></textarea>
+            </div>
+            <label class="feedback-check">
+              <input type="checkbox" name="contactPermission">
+              <span>It's okay for the creator to contact me about this feedback.</span>
+            </label>
+            <div class="feedback-honeypot" aria-hidden="true">
+              <label for="feedback-website">Website</label>
+              <input id="feedback-website" name="website" type="text" tabindex="-1" autocomplete="off">
+            </div>
+            <div class="turnstile-slot" id="feedback-turnstile" hidden></div>
+            <div id="feedback-status" class="feedback-status" role="status" aria-live="polite"></div>
+            <button class="btn btn-primary feedback-submit" type="submit">Send feedback</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="public-feature-page" id="public-contact" data-public-page aria-labelledby="contact-heading" hidden>
+        <div class="public-feature-inner public-contact-inner">
+          <p class="eyebrow">Business &amp; collaborations</p>
+          <h1 id="contact-heading">Let's build something meaningful together.</h1>
+          <p class="public-feature-lead">For partnerships, business enquiries, collaborations or other opportunities, get in touch.</p>
+          <div class="business-email-card">
+            <span class="business-email-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            </span>
+            <div>
+              <span class="business-email-label">Email</span>
+              <a href="mailto:adityasam2007@gmail.com">adityasam2007@gmail.com</a>
+            </div>
+            <button class="btn btn-secondary" type="button" data-copy-email>Copy email</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="public-feature-page" id="public-support" data-public-page aria-labelledby="support-heading" hidden>
+        <div class="public-feature-inner public-support-inner">
+          <p class="eyebrow">Support the creator</p>
+          <h1 id="support-heading">Help keep a little world growing.</h1>
+          <p class="public-feature-lead">Our Little World is built with the hope of helping people turn their feelings into something they can keep. If this project has made you smile, you can help support its future.</p>
+          <div class="support-card">
+            <div class="support-card-copy">
+              <h2>A small contribution, with a lot of care</h2>
+              <p>You choose whether to contribute and how much. This is a manual UPI contribution; no payment is verified or processed on this website.</p>
+              <div id="support-coming-soon" class="support-placeholder" role="status">
+                <strong>Payment details coming soon</strong>
+                <span>UPI details will appear here once they are configured.</span>
+              </div>
+              <div id="support-configured" class="support-configured" hidden>
+                <span class="support-upi-label">UPI ID</span>
+                <div class="support-upi-row">
+                  <code id="support-upi-id"></code>
+                  <button class="btn btn-secondary" type="button" data-copy-upi>Copy UPI ID</button>
+                </div>
+                <a class="btn btn-primary support-pay-button" id="support-upi-link" href="#" aria-disabled="true">Open UPI app</a>
+                <p class="support-instruction">Payment must be completed in your UPI application. Our Little World cannot confirm or verify the payment.</p>
+              </div>
+              <p class="support-thanks">Thank you for being part of this little world.</p>
+            </div>
+            <div class="support-qr-area">
+              <img id="support-qr" loading="lazy" alt="UPI payment QR code" hidden>
+              <div id="support-qr-placeholder" class="support-qr-placeholder" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><path d="M15 15h3v3h-3zm6 0v6M15 21h3"/></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <footer class="site-footer">
         <div class="site-footer-inner">
           <div class="footer-col">
@@ -1376,7 +1503,7 @@
               </span>
               <span>Our Little World</span>
             </a>
-            <p style="color:var(--text-secondary);font-size:0.86rem;max-width:22rem;margin:0">A personal romantic website studio built with vanilla HTML, CSS, and JavaScript. Local-first prototype.</p>
+            <p style="color:var(--text-secondary);font-size:0.86rem;max-width:22rem;margin:0">A personal romantic website studio for preserving stories, memories, music, and moments.</p>
           </div>
           <div class="footer-col">
             <h3>Explore</h3>
@@ -1389,19 +1516,29 @@
             </ul>
           </div>
           <div class="footer-col">
-            <h3>Guides &amp; Ideas</h3>
+            <h3>Our World</h3>
             <ul class="footer-links">
+              <li><a href="#feedback" data-public-link>Feedback</a></li>
+              <li><a href="#support" data-public-link>Support the Creator</a></li>
+              <li><a href="#contact" data-public-link>Business Contact</a></li>
               <li><a href="romantic-website-builder.html">Romantic Website Builder</a></li>
+              <li><a href="website-for-girlfriend.html">Website for Girlfriend</a></li>
+              <li><a href="website-for-boyfriend.html">Website for Boyfriend</a></li>
+              <li><a href="long-distance-relationship-website.html">Long-Distance Ideas</a></li>
               <li><a href="digital-love-letters.html">Digital Love Letters</a></li>
-              <li><a href="anniversary-website-ideas.html">Anniversary Website Ideas</a></li>
-              <li><a href="romantic-website-templates.html">Romantic Website Templates</a></li>
-              <li><a href="couple-website-inspiration.html">Couple Website Inspiration</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <h3>Business</h3>
+            <ul class="footer-links">
+              <li><a href="mailto:adityasam2007@gmail.com">adityasam2007@gmail.com</a></li>
+              <li><button type="button" data-copy-email>Copy email</button></li>
             </ul>
           </div>
         </div>
         <div class="footer-bottom">
           <span>Our Little World · Crafted for personal keepsakes</span>
-          <span>Local browser prototype · No backend hosting connected yet</span>
+          <span>Creator studio · Secure account sessions</span>
         </div>
       </footer>
     </section>
@@ -1428,6 +1565,10 @@
           <button id="auth-signup-tab" type="button" role="tab" aria-selected="false">Sign up</button>
         </div>
 
+        <div class="google-signin-slot" id="google-login-slot"></div>
+        <div class="auth-divider" aria-hidden="true"><span>or</span></div>
+        <div class="turnstile-slot" id="auth-turnstile" hidden></div>
+
         <form id="auth-login-form" class="auth-form">
           <div class="form-field">
             <label for="auth-login-email">Email</label>
@@ -1435,12 +1576,18 @@
           </div>
           <div class="form-field">
             <label for="auth-login-password">Password</label>
-            <input id="auth-login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+            <div class="password-field">
+              <input id="auth-login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+              <button type="button" class="password-toggle" data-password-toggle="auth-login-password" aria-label="Show password">Show</button>
+            </div>
           </div>
-          <button class="entry-button" type="submit">Log in</button>
+          <button type="button" class="text-button" id="auth-forgot-password">Forgot password?</button>
+          <button class="entry-button" type="submit">Sign in</button>
         </form>
 
         <form id="auth-signup-form" class="auth-form" hidden>
+          <div class="google-signin-slot" id="google-signup-slot"></div>
+          <div class="auth-divider" aria-hidden="true"><span>or</span></div>
           <div class="form-field">
             <label for="auth-signup-name">Creator name</label>
             <input id="auth-signup-name" name="name" type="text" autocomplete="name" placeholder="Your name" required>
@@ -1451,9 +1598,65 @@
           </div>
           <div class="form-field">
             <label for="auth-signup-password">Password</label>
-            <input id="auth-signup-password" name="password" type="password" autocomplete="new-password" placeholder="Create a password" required>
+            <div class="password-field">
+              <input id="auth-signup-password" name="password" type="password" autocomplete="new-password" placeholder="Create a password" required>
+              <button type="button" class="password-toggle" data-password-toggle="auth-signup-password" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="auth-signup-confirm-password">Confirm password</label>
+            <div class="password-field">
+              <input id="auth-signup-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Repeat your password" required>
+              <button type="button" class="password-toggle" data-password-toggle="auth-signup-confirm-password" aria-label="Show password">Show</button>
+            </div>
           </div>
           <button class="entry-button" type="submit">Create account</button>
+        </form>
+
+        <form id="auth-verification-form" class="auth-form verification-form" hidden>
+          <p class="verification-copy">Enter the 6-digit code sent to <strong id="auth-verification-email"></strong>.</p>
+          <div class="otp-inputs" aria-label="Six-digit verification code">
+            <input class="otp-digit" inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Digit 1">
+            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 2">
+            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 3">
+            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 4">
+            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 5">
+            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 6">
+          </div>
+          <button class="entry-button" type="submit">Verify email</button>
+          <div class="verification-actions">
+            <button type="button" class="text-button" id="auth-resend-code">Resend code</button>
+            <button type="button" class="text-button" id="auth-correct-email">Correct email</button>
+          </div>
+        </form>
+
+        <form id="auth-recovery-form" class="auth-form" hidden>
+          <p class="verification-copy">Enter your email to receive a password recovery link.</p>
+          <div class="form-field">
+            <label for="auth-recovery-email">Email</label>
+            <input id="auth-recovery-email" name="email" type="email" autocomplete="email" required>
+          </div>
+          <button class="entry-button" type="submit">Send recovery link</button>
+          <button type="button" class="text-button" id="auth-recovery-back">Back to sign in</button>
+        </form>
+
+        <form id="auth-reset-form" class="auth-form" hidden>
+          <p class="verification-copy">Choose a new password for your account.</p>
+          <div class="form-field">
+            <label for="auth-reset-password">New password</label>
+            <div class="password-field">
+              <input id="auth-reset-password" name="password" type="password" autocomplete="new-password" required>
+              <button type="button" class="password-toggle" data-password-toggle="auth-reset-password" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="auth-reset-confirm-password">Confirm new password</label>
+            <div class="password-field">
+              <input id="auth-reset-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required>
+              <button type="button" class="password-toggle" data-password-toggle="auth-reset-confirm-password" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <button class="entry-button" type="submit">Reset password</button>
         </form>
       </div>
     </section>
@@ -1493,6 +1696,15 @@
       </div>
     </section>
 
+    <section class="public-unavailable" id="public-unavailable" aria-live="polite" hidden>
+      <div>
+        <p class="eyebrow">Our Little World</p>
+        <h1>This website is unavailable</h1>
+        <p>The creator may have unpublished it or the link may be incorrect.</p>
+        <a class="entry-button" href="/">Return home</a>
+      </div>
+    </section>
+
     <!-- Memories Lightbox -->
     <div class="lightbox-modal" id="lightbox-modal" role="dialog" aria-modal="true" aria-label="Memory photo viewer" hidden>
       <button class="lightbox-close" id="lightbox-close" type="button" aria-label="Close photo viewer">
@@ -1506,7 +1718,7 @@
         </svg>
       </button>
       <figure class="lightbox-figure">
-        <img id="lightbox-img" alt="">
+        <img id="lightbox-img" loading="lazy" alt="">
         <figcaption>
           <strong id="lightbox-title"></strong>
           <span id="lightbox-caption"></span>
@@ -1524,12 +1736,17 @@
     <aside class="editor-panel studio-panel" id="editor-panel" aria-label="Website creator studio" hidden>
       <div class="studio-shell">
         <div class="editor-heading studio-header">
-          <div>
-            <p class="eyebrow">Creator studio</p>
-            <h2 id="studio-active-title">Website Identity</h2>
+          <div class="studio-header-title-row">
+            <button class="editor-reset studio-back-btn" id="studio-back-btn" type="button" aria-label="Go back">← Back</button>
+            <div>
+              <p class="eyebrow">Creator studio</p>
+              <h2 id="studio-active-title">Website Identity</h2>
+            </div>
           </div>
           <div class="studio-header-actions">
             <span class="editor-save-badge" id="editor-status" role="status" aria-live="polite">Saved</span>
+            <button class="editor-reset" id="studio-preview-btn" type="button">Preview</button>
+            <button class="editor-reset" id="studio-save-btn" type="button">Save draft</button>
             <button class="entry-button studio-publish-btn" id="studio-publish-btn" type="button">Publish</button>
             <button class="editor-close" id="editor-close" type="button" aria-label="Close editor">
               <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1542,6 +1759,6 @@
       </div>
     </aside>
   </div>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=2"></script>
 </body>
 </html>

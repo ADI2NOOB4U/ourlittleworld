@@ -8,6 +8,10 @@ import { env, assertProductionSecrets } from './config/env.js';
 import { checkDatabase } from './config/database.js';
 import { checkRedis } from './config/redis.js';
 import { authRoutes } from './routes/authRoutes.js';
+import { feedbackRoutes } from './routes/feedbackRoutes.js';
+import { websiteRoutes, publicWebsiteRoutes } from './routes/websiteRoutes.js';
+import { mediaRoutes } from './routes/mediaRoutes.js';
+import { publicMediaRoutes } from './routes/mediaRoutes.js';
 import { verifyCsrf } from './middleware/csrf.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
@@ -18,17 +22,35 @@ const app = express();
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      baseUri: ["'self'"],
+      frameAncestors: ["'none'"],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https://*.googleusercontent.com'],
+      mediaSrc: ["'self'", 'blob:', 'https:'],
+      connectSrc: ["'self'", 'https://accounts.google.com', 'https://challenges.cloudflare.com'],
+      scriptSrc: ["'self'", 'https://accounts.google.com', 'https://challenges.cloudflare.com'],
+      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+      fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+    },
+  },
+}));
 app.use(cors({
   origin(origin, callback) {
     if (!origin || env.allowedOrigins.includes(origin)) return callback(null, true);
+    if (env.allowTryCloudflareTunnel && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin)) {
+      return callback(null, true);
+    }
     callback(new Error('Origin not allowed'));
   },
   credentials: true,
-  methods: ['GET', 'POST', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
 }));
-app.use(express.json({ limit: '64kb' }));
+app.use(express.json({ limit: '40mb' }));
 app.use(cookieParser());
 app.use(verifyCsrf);
 
@@ -40,11 +62,17 @@ app.get('/api/health', async (req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/websites', websiteRoutes);
+app.use('/api/media', mediaRoutes);
+app.use('/api/public/media', publicMediaRoutes);
+app.use('/api/public/websites', publicWebsiteRoutes);
+app.use('/api/feedback', feedbackRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-const server = app.listen(env.port, () => {
-  console.log(`Our Little World backend listening on http://127.0.0.1:${env.port}`);
+const listenHost = process.env.HOST || (env.nodeEnv === 'development' ? '0.0.0.0' : '127.0.0.1');
+const server = app.listen(env.port, listenHost, () => {
+  console.log(`Our Little World backend listening on http://${listenHost}:${env.port}`);
 });
 
 async function shutdown(signal) {

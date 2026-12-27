@@ -38,33 +38,81 @@ test('real registration, login, me and logout flow', { timeout: 20_000 }, async 
   assert.equal(csrf.response.ok, true);
   const csrfToken = csrf.data.csrfToken;
 
+  const TEST_TURNSTILE = 'XXXX.DUMMY.TOKEN.XXXX';
   const email = `test-${Date.now()}@example.com`;
   const password = 'A-Strong!Pass123';
-  const registered = await request('/api/auth/register', {
+
+  const missingCaptcha = await request('/api/auth/register', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
     body: JSON.stringify({ username: 'Test Creator', email, password }),
+  });
+  assert.equal(missingCaptcha.response.status, 400);
+
+  const registered = await request('/api/auth/register', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
+    body: JSON.stringify({ username: 'Test Creator', email, password, turnstileToken: TEST_TURNSTILE }),
   });
   assert.equal(registered.response.status, 201);
 
   const duplicate = await request('/api/auth/register', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
-    body: JSON.stringify({ username: 'Test Creator', email, password }),
+    body: JSON.stringify({ username: 'Test Creator', email, password, turnstileToken: TEST_TURNSTILE }),
   });
   assert.equal(duplicate.response.status, 409);
+
+  const unverifiedLogin = await request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
+    body: JSON.stringify({ email, password, turnstileToken: TEST_TURNSTILE }),
+  });
+  assert.equal(unverifiedLogin.response.status, 403);
+
+  const resendEarly = await request('/api/auth/resend-verification', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
+    body: JSON.stringify({ email, turnstileToken: TEST_TURNSTILE }),
+  });
+  assert.equal(resendEarly.response.status, 429);
+
+  const devCode = await request(`/api/auth/dev/verification/${encodeURIComponent(email)}`);
+  assert.equal(devCode.response.status, 200);
+  assert.match(devCode.data.code || '', /^\d{6}$/);
+
+  const incorrectOtp = await request('/api/auth/verify-email', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
+    body: JSON.stringify({ email, code: '000000' }),
+  });
+  assert.equal(incorrectOtp.response.status, 400);
+
+  const verified = await request('/api/auth/verify-email', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
+    body: JSON.stringify({ email, code: devCode.data.code }),
+  });
+  assert.equal(verified.response.status, 200);
+
+  const reused = await request('/api/auth/verify-email', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
+    body: JSON.stringify({ email, code: devCode.data.code }),
+  });
+  assert.equal(reused.response.status, 400);
 
   const incorrect = await request('/api/auth/login', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
-    body: JSON.stringify({ email, password: 'Wrong-Pass123!' }),
+    body: JSON.stringify({ email, password: 'Wrong-Pass123!', turnstileToken: TEST_TURNSTILE }),
   });
   assert.equal(incorrect.response.status, 401);
 
   const loggedIn = await request('/api/auth/login', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, turnstileToken: TEST_TURNSTILE }),
   });
   assert.equal(loggedIn.response.status, 200);
 
@@ -72,6 +120,22 @@ test('real registration, login, me and logout flow', { timeout: 20_000 }, async 
   assert.equal(me.response.status, 200);
   assert.equal(me.data.user.email, email);
   assert.equal('password_hash' in me.data.user, false);
+
+  const forgot = await request('/api/auth/forgot-password', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
+    body: JSON.stringify({ email, turnstileToken: TEST_TURNSTILE }),
+  });
+  assert.equal(forgot.response.status, 200);
+  const devReset = await request(`/api/auth/dev/password-reset/${encodeURIComponent(email)}`);
+  assert.equal(devReset.response.status, 200);
+  assert.ok(devReset.data.token);
+  const reset = await request('/api/auth/reset-password', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
+    body: JSON.stringify({ token: devReset.data.token, password: 'A-NewStrong!Pass123', turnstileToken: TEST_TURNSTILE }),
+  });
+  assert.equal(reset.response.status, 200);
 
   const logout = await request('/api/auth/logout', {
     method: 'POST',
@@ -82,4 +146,154 @@ test('real registration, login, me and logout flow', { timeout: 20_000 }, async 
 
   const unauthorized = await request('/api/auth/me');
   assert.equal(unauthorized.response.status, 401);
+});
+
+test('two creators can manage and publish separate owned websites', { timeout: 30_000 }, async (t) => {
+  if (!(await probe())) {
+    t.skip('MySQL and Redis services are not currently reachable');
+    return;
+  }
+
+  function createClient() {
+    const cookies = new Map();
+    return {
+      cookies,
+      async request(path, options = {}) {
+        const headers = new Headers(options?.headers || {});
+        if (cookies.size) headers.set('cookie', [...cookies].map(([key, value]) => `${key}=${value}`).join('; '));
+        const response = await fetch(`${baseUrl}${path}`, { ...options, headers });
+        for (const setCookie of response.headers.getSetCookie?.() || []) {
+          const pair = setCookie.split(';', 1)[0];
+          const [key, value] = pair.split('=', 2);
+          if (value) cookies.set(key, value); else cookies.delete(key);
+        }
+        const data = response.status === 204 ? null : await response.json().catch(() => null);
+        return { response, data };
+      },
+    };
+  }
+
+  async function registerCreator(client, suffix) {
+    const csrf = await client.request('/api/auth/csrf');
+    const token = csrf.data.csrfToken;
+    const password = 'A-Strong!Pass123';
+    const email = `phase3-${suffix}-${Date.now()}@example.com`;
+    const registered = await client.request('/api/auth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': token },
+      body: JSON.stringify({ username: `Creator ${suffix}`, email, password, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' }),
+    });
+    assert.equal(registered.response.status, 201);
+    const devCode = await client.request(`/api/auth/dev/verification/${encodeURIComponent(email)}`);
+    assert.match(devCode.data.code || '', /^\d{6}$/);
+    const verified = await client.request('/api/auth/verify-email', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': token },
+      body: JSON.stringify({ email, code: devCode.data.code }),
+    });
+    assert.equal(verified.response.status, 200);
+    return { token, email, password };
+  }
+
+  const creatorA = createClient();
+  const creatorB = createClient();
+  await registerCreator(creatorA, 'A');
+  await registerCreator(creatorB, 'B');
+
+  const csrfA = await creatorA.request('/api/auth/csrf');
+  const tokenA = csrfA.data.csrfToken;
+  const created = await creatorA.request('/api/websites', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': tokenA },
+    body: JSON.stringify({ title: 'Phase 3 Test World', draftConfig: { title: 'First live version', identity: { browserTitle: 'First live version' } } }),
+  });
+  assert.equal(created.response.status, 201);
+  const websiteId = created.data.website.id;
+
+  const saved = await creatorA.request(`/api/websites/${websiteId}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': tokenA },
+    body: JSON.stringify({ title: 'Edited Test World', draftConfig: { title: 'Draft only', identity: { browserTitle: 'Draft only' } } }),
+  });
+  assert.equal(saved.response.status, 200);
+
+  const refresh = await creatorA.request(`/api/websites/${websiteId}`);
+  assert.equal(refresh.response.status, 200);
+  assert.equal(refresh.data.website.draft_config.title, 'Draft only');
+
+  const bGet = await creatorB.request(`/api/websites/${websiteId}`);
+  assert.equal(bGet.response.status, 404);
+
+  const bUpdate = await creatorB.request(`/api/websites/${websiteId}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': (await creatorB.request('/api/auth/csrf')).data.csrfToken },
+    body: JSON.stringify({ title: 'Unauthorized edit' }),
+  });
+  assert.equal(bUpdate.response.status, 404);
+
+  const published = await creatorA.request(`/api/websites/${websiteId}/publish`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': tokenA },
+    body: '{}',
+  });
+  assert.equal(published.response.status, 200);
+  const slug = published.data.website.slug;
+  assert.ok(slug);
+
+  const publicBefore = await creatorA.request(`/api/public/websites/${encodeURIComponent(slug)}`);
+  assert.equal(publicBefore.response.status, 200);
+  assert.equal(publicBefore.data.website.config.title, 'Draft only');
+
+  await creatorA.request(`/api/websites/${websiteId}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': tokenA },
+    body: JSON.stringify({ draftConfig: { title: 'Republished version', identity: { browserTitle: 'Republished version' } } }),
+  });
+
+  const liveBeforeRepublish = await creatorA.request(`/api/public/websites/${encodeURIComponent(slug)}`);
+  assert.equal(liveBeforeRepublish.data.website.config.title, 'Draft only');
+
+  const republished = await creatorA.request(`/api/websites/${websiteId}/publish`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': tokenA },
+    body: '{}',
+  });
+  assert.equal(republished.response.status, 200);
+  const liveAfter = await creatorA.request(`/api/public/websites/${encodeURIComponent(slug)}`);
+  assert.equal(liveAfter.data.website.config.title, 'Republished version');
+
+  const duplicated = await creatorA.request(`/api/websites/${websiteId}/duplicate`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': tokenA },
+    body: '{}',
+  });
+  assert.equal(duplicated.response.status, 201);
+
+  const deletedDuplicate = await creatorA.request(`/api/websites/${duplicated.data.website.id}`, {
+    method: 'DELETE',
+    headers: { 'x-csrf-token': tokenA },
+  });
+  assert.equal(deletedDuplicate.response.status, 204);
+
+  const unpublished = await creatorA.request(`/api/websites/${websiteId}/unpublish`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': tokenA },
+    body: '{}',
+  });
+  assert.equal(unpublished.response.status, 200);
+
+  const publicAfter = await creatorA.request(`/api/public/websites/${encodeURIComponent(slug)}`);
+  assert.equal(publicAfter.response.status, 404);
+
+  const createdB = await creatorB.request('/api/websites', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': (await creatorB.request('/api/auth/csrf')).data.csrfToken },
+    body: JSON.stringify({ title: 'Creator B World', draftConfig: { title: 'Creator B' } }),
+  });
+  assert.equal(createdB.response.status, 201);
+
+  await creatorA.request(`/api/websites/${websiteId}`, {
+    method: 'DELETE',
+    headers: { 'x-csrf-token': tokenA },
+  });
 });

@@ -6,15 +6,19 @@ import {
 } from "../data/content.js";
 import {
   putMedia,
+  putImageWithVariants,
   deleteMedia,
   getMediaUrl,
+  getPreferredVariantId,
   pruneUnusedMediaUrls,
   buildPublishedShareUrl,
   isValidImageFile,
   isValidAudioFile,
   saveDraftToStorage,
 } from "./storage.js";
+import { getApiBase } from "./api-base.js";
 import { previewTrack, stopPreview, setPlaylistConfig } from "./music.js";
+import { renderQrToCanvas, downloadQrPng } from "./qr-code.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -126,24 +130,60 @@ export function initEditor({
   config,
   freshTemplate,
   draftKey,
+  serverUpdatedAt = null,
   canEdit = false,
   onEditRequest = () => {},
   onImportAsNew = null,
   onChange = () => {},
+  onSave = null,
+  onPublish = null,
+  onUnpublish = null,
+  onPreview = null,
 }) {
   const panel = document.querySelector("#editor-panel");
   const toggle = document.querySelector("#editor-toggle");
   const closeButton = document.querySelector("#editor-close");
+  const backButton = document.querySelector("#studio-back-btn");
   const bodyEl = document.querySelector("#studio-body");
   const titleEl = document.querySelector("#studio-active-title");
   const statusEl = document.querySelector("#editor-status");
+  const saveBtn = document.querySelector("#studio-save-btn");
+  const previewBtn = document.querySelector("#studio-preview-btn");
   const publishBtn = document.querySelector("#studio-publish-btn");
 
   if (!panel || !bodyEl) return;
 
-  let activeSection = "identity";
+  const VALID_SECTIONS = new Set(EDITOR_GROUPS.flatMap((g) => g.items.map((i) => i.id)));
+  const urlSection = new URLSearchParams(window.location.search).get("editorSection");
+  let activeSection = urlSection && VALID_SECTIONS.has(urlSection) ? urlSection : "identity";
+  const sectionHistory = [activeSection];
+
   let lastEditorFocus = null;
   let saveTimer = null;
+  let retryTimer = null;
+  let retryAttempts = 0;
+  let saveSeq = 0;
+  let completedSeq = 0;
+  let isDirty = false;
+  let activeUploads = 0;
+  let knownServerUpdatedAt = serverUpdatedAt || null;
+  let pendingRecoveryDraft = null;
+  let conflictServerWebsite = null;
+
+  // Check for a newer local recovery copy without overwriting a newer server draft
+  try {
+    const rawLocal = localStorage.getItem(draftKey);
+    if (rawLocal) {
+      const parsedLocal = JSON.parse(rawLocal);
+      const localMs = Date.parse(parsedLocal?.metadata?.updatedAt || "");
+      const serverMs = Date.parse(knownServerUpdatedAt || "");
+      if (Number.isFinite(localMs) && (!Number.isFinite(serverMs) || localMs > serverMs + 2000)) {
+        pendingRecoveryDraft = parsedLocal;
+      }
+    }
+  } catch {
+    pendingRecoveryDraft = null;
+  }
 
   function setStatus(text, tone = "saved") {
     if (!statusEl) return;
@@ -151,15 +191,157 @@ export function initEditor({
     statusEl.dataset.tone = tone;
   }
 
-  function persistNow(label = "Saved") {
+  function syncBackButtonLabel() {
+    if (!backButton) return;
+    if (sectionHistory.length > 1) {
+      const prevId = sectionHistory[sectionHistory.length - 2];
+      const prevTitle = RENDERERS[prevId]?.title || "Previous";
+      backButton.textContent = `← ${prevTitle}`;
+      backButton.setAttribute("aria-label", `Back to ${prevTitle}`);
+    } else {
+      backButton.textContent = "← Back";
+      backButton.setAttribute("aria-label", "Exit Creator Studio");
+    }
+  }
+
+  function pushSectionUrl(sectionId, replace = false) {
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("editorSection") === sectionId && !replace) return;
+      url.searchParams.set("editorSection", sectionId);
+      const fn = replace ? "replaceState" : "pushState";
+      window.history[fn]({ editorSection: sectionId }, "", url.toString());
+    } catch {
+      // Ignore history API restrictions
+    }
+  }
+
+  function goToSection(sectionId, { pushHistory = true } = {}) {
+    if (!VALID_SECTIONS.has(sectionId) || sectionId === activeSection) return;
+    activeSection = sectionId;
+    if (pushHistory) {
+      if (sectionHistory[sectionHistory.length - 1] !== sectionId) {
+        sectionHistory.push(sectionId);
+      }
+      pushSectionUrl(sectionId, false);
+    }
+    renderStudio();
+  }
+
+  function showUnsavedGuard() {
+    return new Promise((resolve) => {
+      const backdrop = el("div", { className: "unsaved-guard-backdrop", role: "dialog", "aria-modal": "true" });
+      const title = el("h3", { textContent: activeUploads > 0 ? "Upload still in progress" : "Unsaved changes" });
+      const desc = el("p", {
+        textContent: activeUploads > 0
+          ? "A media upload is still finishing. Leaving now may interrupt it."
+          : "Your latest changes have not been saved to the server yet. What would you like to do?",
+      });
+      const finish = (choice) => {
+        backdrop.remove();
+        resolve(choice);
+      };
+      const actions = el("div", { className: "unsaved-guard-actions" }, [
+        el("button", { type: "button", className: "btn-ghost", textContent: "Leave without saving", onClick: () => finish("leave") }),
+        el("button", { type: "button", className: "editor-reset", textContent: "Continue editing", onClick: () => finish("stay") }),
+        el("button", { type: "button", className: "entry-button", textContent: "Save and leave", onClick: () => finish("save") }),
+      ]);
+      const dialog = el("div", { className: "unsaved-guard-dialog" }, [title, desc, actions]);
+      backdrop.append(dialog);
+      document.body.append(backdrop);
+      dialog.querySelector(".entry-button")?.focus();
+    });
+  }
+
+  async function confirmCanLeave() {
+    if (!isDirty && activeUploads === 0) return true;
+    const choice = await showUnsavedGuard();
+    if (choice === "stay") return false;
+    if (choice === "save") {
+      const res = await persistNow("Saved");
+      return Boolean(res?.ok && !res?.conflict && !res?.failed);
+    }
+    return true;
+  }
+
+  async function persistNow(label = "Saved", { force = false } = {}) {
     if (saveTimer) {
       clearTimeout(saveTimer);
       saveTimer = null;
     }
-    const result = saveDraftToStorage(draftKey, config);
-    if (result.ok) setStatus(label, "saved");
-    else setStatus(result.error, "error");
-    return result;
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+    const seq = ++saveSeq;
+    const snapshot = cloneConfig(config);
+    const localResult = saveDraftToStorage(draftKey, snapshot);
+    if (!localResult.ok) {
+      setStatus(localResult.error, "error");
+      return { ...localResult, failed: true };
+    }
+    setStatus("Saving…", "saving");
+    try {
+      if (onSave) {
+        const savedWebsite = await onSave(snapshot, {
+          expectedUpdatedAt: force ? null : knownServerUpdatedAt,
+          force,
+        });
+        if (savedWebsite?.updated_at) {
+          knownServerUpdatedAt = savedWebsite.updated_at;
+        }
+      }
+      // Ignore stale responses if a newer save has already started
+      if (seq < completedSeq) return localResult;
+      completedSeq = seq;
+      if (seq === saveSeq) {
+        isDirty = false;
+        retryAttempts = 0;
+        conflictServerWebsite = null;
+        setStatus(label, "saved");
+      }
+      return localResult;
+    } catch (error) {
+      if (seq < saveSeq) return localResult;
+      if (error?.status === 409) {
+        conflictServerWebsite = error?.payload?.website || { updated_at: null };
+        setStatus("Conflict — reload needed", "error");
+        renderStudio();
+        return { ok: false, conflict: true, error: error.message };
+      }
+      retryAttempts += 1;
+      const delay = Math.min(15000, 2000 * Math.pow(2, Math.min(retryAttempts - 1, 3)));
+      setStatus("Save failed — retrying…", "error");
+      retryTimer = window.setTimeout(() => {
+        if (isDirty) void persistNow("Saved");
+      }, delay);
+      return { ok: false, failed: true, error: error.message || "Could not save" };
+    }
+  }
+
+  window.addEventListener("online", () => {
+    if (isDirty && !conflictServerWebsite) {
+      void persistNow("Saved");
+    }
+  });
+
+  window.addEventListener("beforeunload", (event) => {
+    if (!isDirty && activeUploads === 0) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
+
+  window.addEventListener("popstate", (event) => {
+    if (panel.hidden) return;
+    const nextSection = event.state?.editorSection || new URLSearchParams(window.location.search).get("editorSection");
+    if (nextSection && VALID_SECTIONS.has(nextSection) && nextSection !== activeSection) {
+      activeSection = nextSection;
+      renderStudio();
+    }
+  });
+
+  function cloneConfig(value) {
+    return JSON.parse(JSON.stringify(value));
   }
 
   function syncPublishHeaderBtn() {
@@ -169,7 +351,7 @@ export function initEditor({
     publishBtn.setAttribute("aria-pressed", String(isPub));
   }
 
-  function publishOnline({ copyToClipboard = true } = {}) {
+  async function publishOnline({ copyToClipboard = true } = {}) {
     config.publishing = {
       ...(config.publishing || {}),
       status: "published",
@@ -180,7 +362,17 @@ export function initEditor({
       customBaseUrl: config.publishing?.customBaseUrl || "",
     });
     config.publishing.publishedUrl = shareInfo.portableUrl;
-    persistNow("Published online!");
+    await persistNow("Published online!");
+    try {
+      const published = onPublish ? await onPublish(cloneConfig(config)) : null;
+      if (published?.publicUrl) {
+        shareInfo.portableUrl = published.publicUrl;
+        config.publishing.publishedUrl = published.publicUrl;
+      }
+      setStatus("Published online!", "saved");
+    } catch (error) {
+      setStatus(error.message || "Could not publish", "error");
+    }
     syncPublishHeaderBtn();
     onChange();
     if (copyToClipboard && navigator.clipboard?.writeText) {
@@ -192,12 +384,38 @@ export function initEditor({
   publishBtn?.addEventListener("click", () => {
     publishOnline({ copyToClipboard: true });
     if (activeSection !== "settings") {
-      activeSection = "settings";
+      goToSection("settings");
+    } else {
+      renderStudio();
     }
-    renderStudio();
+  });
+
+  saveBtn?.addEventListener("click", () => {
+    persistNow("Draft saved");
+  });
+
+  previewBtn?.addEventListener("click", async () => {
+    const ok = await confirmCanLeave();
+    if (!ok) return;
+    if (onPreview) onPreview(cloneConfig(config));
+  });
+
+  backButton?.addEventListener("click", async () => {
+    if (sectionHistory.length > 1) {
+      sectionHistory.pop();
+      const prev = sectionHistory[sectionHistory.length - 1];
+      activeSection = prev;
+      pushSectionUrl(prev, true);
+      renderStudio();
+      return;
+    }
+    const ok = await confirmCanLeave();
+    if (!ok) return;
+    closeEditor();
   });
 
   function scheduleUpdate({ immediateRender = true, immediateSave = false } = {}) {
+    isDirty = true;
     if (immediateRender) {
       setPlaylistConfig(config.playlist, config.tracks);
       onChange();
@@ -210,7 +428,7 @@ export function initEditor({
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
       persistNow("Saved");
-    }, 350);
+    }, 450);
   }
 
   function openEditor() {
@@ -218,11 +436,12 @@ export function initEditor({
     lastEditorFocus = document.activeElement;
     panel.hidden = false;
     toggle?.setAttribute("aria-expanded", "true");
+    pushSectionUrl(activeSection, true);
     renderStudio();
     closeButton?.focus();
   }
 
-  function closeEditor() {
+  async function closeEditor() {
     if (panel.hidden) return;
     panel.hidden = true;
     toggle?.setAttribute("aria-expanded", "false");
@@ -230,15 +449,21 @@ export function initEditor({
     lastEditorFocus = null;
   }
 
-  toggle?.addEventListener("click", () => {
+  toggle?.addEventListener("click", async () => {
     if (!canEdit) {
       onEditRequest();
       return;
     }
-    panel.hidden ? openEditor() : closeEditor();
+    if (panel.hidden) {
+      openEditor();
+    } else if (await confirmCanLeave()) {
+      closeEditor();
+    }
   });
 
-  closeButton?.addEventListener("click", closeEditor);
+  closeButton?.addEventListener("click", async () => {
+    if (await confirmCanLeave()) closeEditor();
+  });
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || panel.hidden) return;
@@ -269,8 +494,7 @@ export function initEditor({
           "aria-current": item.id === activeSection ? "page" : undefined,
           textContent: item.label,
           onClick: () => {
-            activeSection = item.id;
-            renderStudio();
+            goToSection(item.id);
           },
         });
         groupWrap.append(btn);
@@ -427,7 +651,6 @@ export function initEditor({
           }
           try {
             photoStatus.textContent = "Processing image…";
-            if (entry.photoId) await deleteMedia(entry.photoId);
             const saved = await putMedia(config.id, file, "image");
             entry.photoId = saved.id;
             entry.photoUrl = "";
@@ -505,7 +728,11 @@ export function initEditor({
       scheduleUpdate();
     });
 
-    const uploadMsg = el("small", { className: "field-hint", textContent: "JPG, PNG, or WEBP up to 10 MB. Stored locally in IndexedDB (not cloud storage)." });
+    const uploadTip = el("small", {
+      className: "field-hint",
+      textContent: "Tip: WebP images are recommended for faster loading. JPG and PNG work too — we'll optimise them automatically.",
+    });
+    const uploadMsg = el("small", { className: "field-hint", textContent: "Supports JPG, JPEG, PNG, and WEBP up to 25 MB. Optimised sizes are saved with your website." });
     const fileInput = el("input", {
       type: "file",
       id: "st-mem-upload",
@@ -517,23 +744,27 @@ export function initEditor({
     fileInput.addEventListener("change", async () => {
       const files = [...(fileInput.files || [])];
       if (!files.length) return;
-      uploadMsg.textContent = `Processing ${files.length} image${files.length === 1 ? "" : "s"}…`;
       let added = 0;
       const errors = [];
-      for (const file of files) {
+      for (let i = 0; i < files.length; i += 1) {
+        const file = files[i];
         const check = isValidImageFile(file);
         if (!check.valid) {
           errors.push(`${file.name}: ${check.error}`);
           continue;
         }
         try {
-          const saved = await putMedia(config.id, file, "image");
+          const saved = await putImageWithVariants(config.id, file, (step) => {
+            uploadMsg.textContent = `(${i + 1}/${files.length}) ${file.name}: ${step}`;
+          });
           memories.items.push({
             id: makeId("mem"),
             title: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
             caption: "",
             date: "",
             mediaId: saved.id,
+            originalMediaId: saved.originalMediaId,
+            variants: saved.variants,
             url: "",
             mimeType: saved.mimeType,
           });
@@ -546,22 +777,68 @@ export function initEditor({
       if (added) scheduleUpdate({ immediateSave: true });
       uploadMsg.textContent = errors.length
         ? `Added ${added}. Errors: ${errors.join(" ")}`
-        : `Uploaded ${added} image${added === 1 ? "" : "s"}.`;
+        : `Uploaded and optimised ${added} image${added === 1 ? "" : "s"}.`;
       if (added) renderStudio();
     });
 
     const listWrap = el("div", { className: "studio-item-list" });
     if (!memories.items.length) {
       listWrap.append(el("div", { className: "studio-empty" }, [
-        el("p", { textContent: "No memories uploaded yet. Upload your first photo above." }),
+        el("p", { textContent: "No photographs added yet. Upload your first favourite moment above." }),
       ]));
     } else {
       memories.items.forEach((item, index) => {
         const thumb = el("img", { className: "studio-thumb", alt: item.title || "Memory preview" });
+        const previewId = getPreferredVariantId(item, "thumb");
         if (item.url) thumb.src = item.url;
-        else if (item.mediaId) {
-          getMediaUrl(item.mediaId).then((url) => { if (url) thumb.src = url; });
+        else if (previewId) {
+          getMediaUrl(previewId).then((url) => { if (url) thumb.src = url; });
         }
+
+        const replaceInput = el("input", {
+          type: "file",
+          id: `st-mem-replace-${item.id}`,
+          accept: "image/jpeg,image/png,image/webp",
+          className: "sr-only",
+        });
+        replaceInput.addEventListener("change", async () => {
+          const file = replaceInput.files?.[0];
+          if (!file) return;
+          const check = isValidImageFile(file);
+          if (!check.valid) {
+            uploadMsg.textContent = `${file.name}: ${check.error}`;
+            replaceInput.value = "";
+            return;
+          }
+          try {
+            const oldIds = new Set([
+              item.mediaId,
+              item.originalMediaId,
+              item.variants?.thumb,
+              item.variants?.tablet,
+              item.variants?.desktop,
+            ].filter(Boolean));
+            const saved = await putImageWithVariants(config.id, file, (step) => {
+              uploadMsg.textContent = `Replacing "${item.title || `Memory ${index + 1}`}": ${step}`;
+            });
+            item.mediaId = saved.id;
+            item.originalMediaId = saved.originalMediaId;
+            item.variants = saved.variants;
+            item.url = "";
+            item.mimeType = saved.mimeType;
+            scheduleUpdate({ immediateSave: true });
+            const newIds = new Set([saved.id, saved.originalMediaId, ...Object.values(saved.variants || {})]);
+            for (const oldId of oldIds) {
+              if (!newIds.has(oldId)) await deleteMedia(oldId);
+            }
+            uploadMsg.textContent = `Replaced and optimised: ${saved.name}`;
+            renderStudio();
+          } catch (err) {
+            uploadMsg.textContent = err.message || "Could not replace photo.";
+          } finally {
+            replaceInput.value = "";
+          }
+        });
 
         const card = el("div", { className: "studio-item-card" }, [
           el("div", { className: "studio-item-head" }, [
@@ -570,9 +847,23 @@ export function initEditor({
               el("strong", { textContent: item.title || `Memory ${index + 1}` }),
             ]),
             el("div", { className: "studio-item-actions" }, [
+              el("label", { className: "mini-btn", for: `st-mem-replace-${item.id}`, textContent: "Replace" }),
+              replaceInput,
               el("button", { type: "button", className: "mini-btn", textContent: "↑", disabled: index === 0 ? "disabled" : undefined, onClick: () => { if (moveItem(memories.items, index, -1)) { scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
               el("button", { type: "button", className: "mini-btn", textContent: "↓", disabled: index === memories.items.length - 1 ? "disabled" : undefined, onClick: () => { if (moveItem(memories.items, index, 1)) { scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
-              el("button", { type: "button", className: "mini-btn is-danger", textContent: "Delete", onClick: async () => { if (item.mediaId) await deleteMedia(item.mediaId); memories.items.splice(index, 1); scheduleUpdate({ immediateSave: true }); renderStudio(); } }),
+              el("button", { type: "button", className: "mini-btn is-danger", textContent: "Delete", onClick: async () => {
+                const toDelete = new Set([
+                  item.mediaId,
+                  item.originalMediaId,
+                  item.variants?.thumb,
+                  item.variants?.tablet,
+                  item.variants?.desktop,
+                ].filter(Boolean));
+                for (const id of toDelete) await deleteMedia(id);
+                memories.items.splice(index, 1);
+                scheduleUpdate({ immediateSave: true });
+                renderStudio();
+              } }),
             ]),
           ]),
           el("div", { className: "editor-grid" }, [
@@ -591,6 +882,7 @@ export function initEditor({
       el("div", { className: "upload-drop-area" }, [
         el("label", { className: "entry-button full-width-btn", for: "st-mem-upload", textContent: "+ Upload photos" }),
         fileInput,
+        uploadTip,
         uploadMsg,
       ]),
       listWrap,
@@ -608,7 +900,7 @@ export function initEditor({
     } else {
       pl.tracks.forEach((track, index) => {
         const audioInput = el("input", { type: "file", accept: "audio/*,.mp3,.wav,.ogg,.m4a,.aac", className: "sr-only", id: `track-audio-${track.id}` });
-        const audioHint = el("small", { className: "field-hint", textContent: track.mediaId ? "Local audio file stored in IndexedDB" : "Use a direct HTTPS audio URL or upload a local file" });
+        const audioHint = el("small", { className: "field-hint", textContent: track.mediaId ? "Server-hosted audio file attached to this website" : "MP3, M4A, WAV, or OGG up to 25 MB, or a direct HTTPS audio URL" });
 
         audioInput.addEventListener("change", async () => {
           const file = audioInput.files?.[0];
@@ -619,39 +911,75 @@ export function initEditor({
             return;
           }
           try {
-            audioHint.textContent = "Processing audio…";
-            if (track.mediaId) await deleteMedia(track.mediaId);
+            audioHint.textContent = "Uploading audio to your website…";
+            const oldAudioId = track.mediaId;
             const saved = await putMedia(config.id, file, "audio");
             track.mediaId = saved.id;
-            if (!track.title) track.title = file.name.replace(/\.[^.]+$/, "");
+            if (!track.title || !track.title.trim()) {
+              track.title = file.name.replace(/\.[^.]+$/, "");
+            }
             track.src = "";
             audioHint.textContent = `Uploaded: ${saved.name}`;
             scheduleUpdate({ immediateSave: true });
+            if (oldAudioId && oldAudioId !== saved.id) await deleteMedia(oldAudioId);
             renderStudio();
           } catch (err) {
             audioHint.textContent = err.message || "Audio upload failed.";
+          } finally {
+            audioInput.value = "";
+          }
+        });
+
+        const coverThumb = el("img", { className: "studio-thumb", alt: track.title ? `${track.title} cover artwork` : "Track cover artwork" });
+        if (track.coverUrl) coverThumb.src = track.coverUrl;
+        else if (track.coverMediaId) {
+          getMediaUrl(track.coverMediaId).then((url) => { if (url) coverThumb.src = url; });
+        } else {
+          coverThumb.hidden = true;
+        }
+        const coverInput = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp", className: "sr-only", id: `track-cover-${track.id}` });
+        coverInput.addEventListener("change", async () => {
+          const file = coverInput.files?.[0];
+          if (!file) return;
+          const check = isValidImageFile(file);
+          if (!check.valid) {
+            audioHint.textContent = check.error;
+            coverInput.value = "";
+            return;
+          }
+          try {
+            audioHint.textContent = "Uploading cover artwork…";
+            const oldCoverId = track.coverMediaId;
+            const saved = await putMedia(config.id, file, "image");
+            track.coverMediaId = saved.id;
+            track.coverUrl = "";
+            scheduleUpdate({ immediateSave: true });
+            if (oldCoverId && oldCoverId !== saved.id) await deleteMedia(oldCoverId);
+            renderStudio();
+          } catch (err) {
+            audioHint.textContent = err.message || "Cover upload failed.";
+          } finally {
+            coverInput.value = "";
           }
         });
 
         const sectionChecks = el("div", { className: "section-chip-grid" });
         MUSIC_SECTIONS.forEach((sec) => {
           const active = Array.isArray(track.sectionAssignments) && track.sectionAssignments.includes(sec.id);
+          const countOnSec = pl.tracks.filter((t) => Array.isArray(t.sectionAssignments) && t.sectionAssignments.includes(sec.id)).length;
           sectionChecks.append(el("button", {
             type: "button",
             className: `chip-toggle${active ? " is-active" : ""}`,
             "aria-pressed": String(active),
-            textContent: sec.label,
+            disabled: (!active && countOnSec >= 5) ? "disabled" : undefined,
+            title: !active && countOnSec >= 5 ? "You've reached the 5-song limit for this page." : `${sec.label}: ${countOnSec}/5`,
+            textContent: `${sec.label} (${countOnSec}/5)`,
             onClick: () => {
               if (!Array.isArray(track.sectionAssignments)) track.sectionAssignments = [];
               if (active) {
                 track.sectionAssignments = track.sectionAssignments.filter((s) => s !== sec.id);
               } else {
-                // Keep one track assigned per section for clarity.
-                pl.tracks.forEach((other) => {
-                  if (other.id !== track.id && Array.isArray(other.sectionAssignments)) {
-                    other.sectionAssignments = other.sectionAssignments.filter((s) => s !== sec.id);
-                  }
-                });
+                if (countOnSec >= 5) return;
                 track.sectionAssignments.push(sec.id);
               }
               scheduleUpdate({ immediateSave: true });
@@ -668,7 +996,7 @@ export function initEditor({
               el("button", { type: "button", className: "mini-btn", textContent: "▶ Preview", onClick: () => previewTrack(track) }),
               el("button", { type: "button", className: "mini-btn", textContent: "↑", disabled: index === 0 ? "disabled" : undefined, onClick: () => { if (moveItem(pl.tracks, index, -1)) { scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
               el("button", { type: "button", className: "mini-btn", textContent: "↓", disabled: index === pl.tracks.length - 1 ? "disabled" : undefined, onClick: () => { if (moveItem(pl.tracks, index, 1)) { scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
-              el("button", { type: "button", className: "mini-btn is-danger", textContent: "Delete", onClick: async () => { stopPreview(); if (track.mediaId) await deleteMedia(track.mediaId); pl.tracks.splice(index, 1); if (pl.defaultTrackId === track.id) pl.defaultTrackId = pl.tracks[0]?.id || ""; scheduleUpdate({ immediateSave: true }); renderStudio(); } }),
+              el("button", { type: "button", className: "mini-btn is-danger", textContent: "Delete", onClick: async () => { stopPreview(); if (track.mediaId) await deleteMedia(track.mediaId); if (track.coverMediaId) await deleteMedia(track.coverMediaId); pl.tracks.splice(index, 1); if (pl.defaultTrackId === track.id) pl.defaultTrackId = pl.tracks[0]?.id || ""; scheduleUpdate({ immediateSave: true }); renderStudio(); } }),
             ]),
           ]),
           el("div", { className: "editor-grid" }, [
@@ -676,6 +1004,12 @@ export function initEditor({
             makeField("Artist", makeTextInput(`st-tr-a-${track.id}`, track.artist, "Artist name", (v) => { track.artist = v; scheduleUpdate(); })),
           ]),
           makeField("Audio URL", makeTextInput(`st-tr-u-${track.id}`, track.src, "https://…/song.mp3", (v) => { track.src = v; if (v) track.mediaId = ""; scheduleUpdate(); })),
+          el("div", { className: "inline-upload-row" }, [
+            coverThumb,
+            el("label", { className: "editor-reset mini-upload-btn", for: `track-cover-${track.id}`, textContent: (track.coverMediaId || track.coverUrl) ? "Replace cover" : "Add cover art" }),
+            coverInput,
+            (track.coverMediaId || track.coverUrl) ? el("button", { type: "button", className: "mini-btn is-danger", textContent: "Remove cover", onClick: async () => { if (track.coverMediaId) await deleteMedia(track.coverMediaId); track.coverMediaId = ""; track.coverUrl = ""; scheduleUpdate({ immediateSave: true }); renderStudio(); } }) : null,
+          ]),
           el("div", { className: "inline-upload-row" }, [
             el("label", { className: "editor-reset mini-upload-btn", for: `track-audio-${track.id}`, textContent: track.mediaId ? "Replace audio" : "Upload audio file" }),
             audioInput,
@@ -694,8 +1028,58 @@ export function initEditor({
       });
     }
 
+    const MAX_PER_PAGE = 5;
+    if (!config._editorMusicPage) config._editorMusicPage = "home";
+    const selectedPageId = config._editorMusicPage;
+    const assignedToPage = pl.tracks.filter(
+      (t) => Array.isArray(t.sectionAssignments) && t.sectionAssignments.includes(selectedPageId)
+    );
+    const pageCount = assignedToPage.length;
+    const pageAtLimit = pageCount >= MAX_PER_PAGE;
+
+    const pageSel = el("select", { id: "st-music-page-select" }, MUSIC_SECTIONS.map((s) => {
+      const cnt = pl.tracks.filter((t) => Array.isArray(t.sectionAssignments) && t.sectionAssignments.includes(s.id)).length;
+      return el("option", { value: s.id, textContent: `${s.label} (${cnt}/${MAX_PER_PAGE})` });
+    }));
+    pageSel.value = selectedPageId;
+    pageSel.addEventListener("change", () => {
+      config._editorMusicPage = pageSel.value;
+      renderStudio();
+    });
+
+    const reusableTracks = pl.tracks.filter(
+      (t) => !Array.isArray(t.sectionAssignments) || !t.sectionAssignments.includes(selectedPageId)
+    );
+    const reuseSel = el("select", { id: "st-music-reuse-select", disabled: (pageAtLimit || !reusableTracks.length) ? "disabled" : undefined }, [
+      el("option", { value: "", textContent: reusableTracks.length ? "Select an uploaded song to reuse…" : "No other songs available" }),
+      ...reusableTracks.map((t) => el("option", { value: t.id, textContent: `${t.title || "Untitled track"}${t.artist ? ` — ${t.artist}` : ""}` })),
+    ]);
+
+    const pageAssignmentsList = el("div", { className: "studio-item-list" });
+    if (!assignedToPage.length) {
+      pageAssignmentsList.append(el("div", { className: "studio-empty" }, [
+        el("p", { textContent: "No songs assigned to this page yet. Add a new track or reuse an uploaded song below." }),
+      ]));
+    } else {
+      assignedToPage.forEach((track) => {
+        pageAssignmentsList.append(el("div", { className: "inline-upload-row" }, [
+          el("strong", { textContent: `${track.title || "Untitled track"}${track.artist ? ` · ${track.artist}` : ""}` }),
+          el("button", {
+            type: "button",
+            className: "mini-btn is-danger",
+            textContent: "Remove from page",
+            onClick: () => {
+              track.sectionAssignments = (track.sectionAssignments || []).filter((s) => s !== selectedPageId);
+              scheduleUpdate({ immediateSave: true });
+              renderStudio();
+            },
+          }),
+        ]));
+      });
+    }
+
     return el("div", { className: "studio-section" }, [
-      el("p", { className: "editor-section-note", textContent: "Uses the single persistent audio player with smooth crossfade. Only use audio you have rights to share." }),
+      el("p", { className: "editor-section-note", textContent: "Assign up to 5 songs independently to each page. Uploaded songs can be reused across multiple pages without re-uploading." }),
       el("div", { className: "editor-grid" }, [
         makeCheckbox("Enable music", config.features.music && pl.enabled !== false, (v) => {
           config.features.music = v;
@@ -708,18 +1092,50 @@ export function initEditor({
           scheduleUpdate();
         }),
       ]),
+      el("fieldset", {}, [
+        el("legend", { textContent: `Music on this page: ${pageCount} / ${MAX_PER_PAGE}` }),
+        makeField("Select a page to manage its music", pageSel),
+        pageAtLimit
+          ? el("p", { className: "field-hint", textContent: "You've reached the 5-song limit for this page. Remove a song to add another." })
+          : null,
+        pageAssignmentsList,
+        el("div", { className: "inline-upload-row" }, [
+          reuseSel,
+          el("button", {
+            type: "button",
+            className: "mini-btn",
+            disabled: (pageAtLimit || !reusableTracks.length) ? "disabled" : undefined,
+            textContent: "+ Assign existing song",
+            onClick: () => {
+              if (pageAtLimit || !reuseSel.value) return;
+              const target = pl.tracks.find((t) => t.id === reuseSel.value);
+              if (!target) return;
+              if (!Array.isArray(target.sectionAssignments)) target.sectionAssignments = [];
+              if (!target.sectionAssignments.includes(selectedPageId)) {
+                target.sectionAssignments.push(selectedPageId);
+                scheduleUpdate({ immediateSave: true });
+                renderStudio();
+              }
+            },
+          }),
+        ]),
+      ]),
       el("button", {
         type: "button",
         className: "entry-button full-width-btn",
-        textContent: "+ Add track",
+        disabled: pageAtLimit ? "disabled" : undefined,
+        textContent: pageAtLimit ? "Page limit reached (5 / 5)" : "+ Add & assign track to this page",
         onClick: () => {
+          if (pageAtLimit) return;
           const newTrack = {
             id: makeId("track"),
             title: "",
             artist: "",
             src: "",
             mediaId: "",
-            sectionAssignments: [],
+            coverMediaId: "",
+            coverUrl: "",
+            sectionAssignments: [selectedPageId],
           };
           pl.tracks.push(newTrack);
           if (!pl.defaultTrackId) pl.defaultTrackId = newTrack.id;
@@ -1199,6 +1615,21 @@ export function initEditor({
         makeCheckbox("Secret Scratch Card", config.optionalSurprises?.scratchCardEnabled !== false, (v) => { config.optionalSurprises.scratchCardEnabled = v; scheduleUpdate(); }),
         makeField("Scratch card message", makeTextInput("st-sc-msg", config.optionalSurprises?.scratchCardMessage, "You are my favorite home.", (v) => { config.optionalSurprises.scratchCardMessage = v; scheduleUpdate(); })),
         makeCheckbox("Random Compliments", config.optionalSurprises?.complimentsEnabled !== false, (v) => { config.optionalSurprises.complimentsEnabled = v; scheduleUpdate(); }),
+        makeField(
+          "Your custom reminders (one per line)",
+          makeTextarea(
+            "st-custom-reminders",
+            Array.isArray(config.optionalSurprises?.compliments) ? config.optionalSurprises.compliments.join("\n") : "",
+            4,
+            "Write personal reminders saved to your website…",
+            (v) => {
+              config.optionalSurprises = config.optionalSurprises || {};
+              config.optionalSurprises.compliments = v.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+              scheduleUpdate();
+            },
+          ),
+          "Saved to your backend draft and available across devices. Visitors can also add private notes on their own device.",
+        ),
       ]),
       el("fieldset", {}, [
         el("legend", { textContent: "Relationship Museum Rooms" }),
@@ -1212,15 +1643,477 @@ export function initEditor({
   }
 
   function renderPrivacy() {
+    const apiBase = getApiBase();
+    const shareInfo = buildPublishedShareUrl(config, {
+      draftKey,
+      customBaseUrl: config.publishing?.customBaseUrl || "",
+    });
+    const previewUrl = (config.publishing?.status === "published" && config.publishing?.publishedUrl)
+      ? config.publishing.publishedUrl
+      : shareInfo.portableUrl;
+
+    let sessionPassword = "";
+    const pwStatusEl = el("small", {
+      className: "field-hint",
+      textContent: config.password.enabled
+        ? "Password protection is active (stored securely hashed on the server). Set a new secret word below to share or update it."
+        : "Password protection is currently off. Anyone with your published link can open this website.",
+    });
+
+    const pwInput = el("input", {
+      id: "st-en-pw",
+      type: "password",
+      value: "",
+      placeholder: config.password.enabled ? "Enter a new secret word to replace" : "Enter a secret word",
+      autocomplete: "new-password",
+    });
+
+    const togglePwBtn = el("button", {
+      type: "button",
+      className: "mini-btn",
+      textContent: "Show",
+      onClick: () => {
+        const nextType = pwInput.type === "password" ? "text" : "password";
+        pwInput.type = nextType;
+        togglePwBtn.textContent = nextType === "password" ? "Show" : "Hide";
+      },
+    });
+
+    function buildInvitation(link, secret) {
+      return [
+        "I made something special for you ❤️",
+        "",
+        "Open our little world here:",
+        link || "[PREVIEW LINK]",
+        "",
+        "Our secret word:",
+        secret || "[SECRET PASSWORD]",
+        "",
+        "Don't forget our little secret.",
+      ].join("\n");
+    }
+
+    const inviteBox = el("textarea", {
+      id: "st-share-invitation",
+      rows: 8,
+      value: buildInvitation(previewUrl, "[SECRET PASSWORD]"),
+    });
+
+    function syncInviteSecret(secret) {
+      sessionPassword = secret;
+      inviteBox.value = buildInvitation(previewUrl, secret || "[SECRET PASSWORD]");
+    }
+
+    async function updateServerPreviewPassword(enabled, password, hint) {
+      const csrfRes = await fetch(`${apiBase}/api/auth/csrf`, { credentials: "include" });
+      if (!csrfRes.ok) throw new Error("Security session unavailable.");
+      const { csrfToken } = await csrfRes.json();
+      const res = await fetch(`${apiBase}/api/websites/${encodeURIComponent(config.id)}/preview-password`, {
+        method: "PUT",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken,
+        },
+        body: JSON.stringify({ enabled, password, hint }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.message || "Could not update preview password.");
+      return data;
+    }
+
+    const generateBtn = el("button", {
+      type: "button",
+      className: "mini-btn",
+      textContent: "Generate",
+      onClick: () => {
+        const words = ["velvet", "moonlight", "keepsake", "lantern", "starlight", "meadow", "petals", "autumn"];
+        const w1 = words[Math.floor(Math.random() * words.length)];
+        const num = Math.floor(10 + Math.random() * 89);
+        const generated = `${w1}-${num}`;
+        pwInput.value = generated;
+        pwInput.type = "text";
+        togglePwBtn.textContent = "Hide";
+        syncInviteSecret(generated);
+      },
+    });
+
+    const savePwBtn = el("button", {
+      type: "button",
+      className: "entry-button",
+      textContent: "Save password",
+      onClick: async () => {
+        const nextPw = pwInput.value.trim();
+        if (!nextPw) {
+          pwStatusEl.textContent = "Enter or generate a secret word first.";
+          return;
+        }
+        try {
+          pwStatusEl.textContent = "Saving hashed password…";
+          await updateServerPreviewPassword(true, nextPw, config.entry.hint || "");
+          config.features.entryLock = true;
+          config.password.enabled = true;
+          delete config.password.placeholder;
+          syncInviteSecret(nextPw);
+          scheduleUpdate({ immediateSave: true });
+          pwStatusEl.textContent = "Password saved and hashed on the server. Copy your invitation below to share it.";
+        } catch (err) {
+          pwStatusEl.textContent = err.message || "Could not save password.";
+        }
+      },
+    });
+
+    const disablePwBtn = el("button", {
+      type: "button",
+      className: "editor-reset",
+      textContent: "Disable protection",
+      onClick: async () => {
+        try {
+          pwStatusEl.textContent = "Disabling password protection…";
+          await updateServerPreviewPassword(false, "", config.entry.hint || "");
+          config.password.enabled = false;
+          delete config.password.placeholder;
+          pwInput.value = "";
+          syncInviteSecret("");
+          scheduleUpdate({ immediateSave: true });
+          pwStatusEl.textContent = "Password protection disabled. Your published website opens directly.";
+        } catch (err) {
+          pwStatusEl.textContent = err.message || "Could not disable password protection.";
+        }
+      },
+    });
+
+    const copyLinkBtn = el("button", {
+      type: "button",
+      className: "mini-btn",
+      textContent: "Copy preview link",
+      onClick: async () => {
+        try {
+          await navigator.clipboard.writeText(previewUrl);
+          copyLinkBtn.textContent = "Copied!";
+          window.setTimeout(() => { copyLinkBtn.textContent = "Copy preview link"; }, 1800);
+        } catch {}
+      },
+    });
+
+    const copyPwBtn = el("button", {
+      type: "button",
+      className: "mini-btn",
+      textContent: "Copy password",
+      onClick: async () => {
+        const val = pwInput.value.trim() || sessionPassword;
+        if (!val) {
+          pwStatusEl.textContent = "Enter or generate a new secret word first to copy it.";
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(val);
+          copyPwBtn.textContent = "Copied!";
+          window.setTimeout(() => { copyPwBtn.textContent = "Copy password"; }, 1800);
+        } catch {}
+      },
+    });
+
+    const copyInviteBtn = el("button", {
+      type: "button",
+      className: "entry-button",
+      textContent: "Copy invitation",
+      onClick: async () => {
+        try {
+          await navigator.clipboard.writeText(inviteBox.value);
+          copyInviteBtn.textContent = "Invitation copied";
+          window.setTimeout(() => { copyInviteBtn.textContent = "Copy invitation"; }, 1800);
+        } catch {}
+      },
+    });
+
+    const shareInviteBtn = el("button", {
+      type: "button",
+      className: "editor-reset",
+      textContent: "Share invitation",
+      onClick: async () => {
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: config.title || "Our Little World", text: inviteBox.value });
+            return;
+          } catch {}
+        }
+        copyInviteBtn.click();
+      },
+    });
+
+    // Build the 3-tab "Share with Her" panel: Email | Link | QR Code
+    let activeShareTab = "link";
+    const sharePanelWrap = el("div", { className: "share-panel-wrap" });
+    const shareTabBar = el("div", { className: "share-tab-bar", role: "tablist", "aria-label": "Sharing methods" });
+    const shareTabBody = el("div", { className: "share-tab-body" });
+
+    const isPublished = config.publishing?.status === "published" && Boolean(previewUrl);
+    const pubBadge = el("span", {
+      className: `share-status-pill ${isPublished ? "is-published" : "is-draft"}`,
+      textContent: isPublished ? "Published" : "Unpublished draft",
+    });
+
+    const recipientEmailInput = el("input", {
+      id: "st-invite-email",
+      type: "email",
+      placeholder: "her@example.com",
+      autocomplete: "email",
+    });
+    const includePwCheck = el("input", { type: "checkbox" });
+    const includePwWrap = el("label", { className: "editor-check" }, [
+      includePwCheck,
+      document.createTextNode(" Include secret word in email body (less private than sending separately)"),
+    ]);
+    const emailStatusEl = el("small", { className: "field-hint", textContent: "" });
+    const mailtoLink = el("a", {
+      className: "editor-reset",
+      textContent: "Open in Mail App (Fallback)",
+      href: "#",
+      hidden: "hidden",
+    });
+
+    const updateMailto = () => {
+      const to = recipientEmailInput.value.trim();
+      const bodyText = inviteBox.value;
+      const subject = `${config.title || "Our Little World"} — A little world made for you`;
+      mailtoLink.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+    };
+
+    const sendEmailBtn = el("button", {
+      type: "button",
+      className: "entry-button",
+      textContent: "Send email invitation",
+      onClick: async () => {
+        const to = recipientEmailInput.value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+          emailStatusEl.textContent = "Enter a valid recipient email address first.";
+          return;
+        }
+        if (!isPublished) {
+          emailStatusEl.textContent = "Publish your website first so the link works for her.";
+          return;
+        }
+        sendEmailBtn.disabled = true;
+        sendEmailBtn.textContent = "Sending…";
+        emailStatusEl.textContent = "";
+        try {
+          const csrfRes = await fetch(`${apiBase}/api/auth/csrf`, { credentials: "include" });
+          if (!csrfRes.ok) throw new Error("Security session unavailable.");
+          const { csrfToken } = await csrfRes.json();
+          const currentPw = pwInput.value.trim() || sessionPassword;
+          const res = await fetch(`${apiBase}/api/websites/${encodeURIComponent(config.id)}/invite`, {
+            method: "POST",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": csrfToken,
+            },
+            body: JSON.stringify({
+              recipientEmail: to,
+              message: inviteBox.value,
+              includePasscode: Boolean(includePwCheck.checked && currentPw),
+              passcode: includePwCheck.checked ? currentPw : "",
+            }),
+          });
+          const data = await res.json().catch(() => null);
+          if (data?.development) {
+            emailStatusEl.textContent = data.message || "Email dev mode active. Use the mail app fallback below.";
+            updateMailto();
+            mailtoLink.hidden = false;
+          } else if (res.ok && data?.delivered) {
+            emailStatusEl.textContent = `Invitation sent to ${to}!`;
+            mailtoLink.hidden = true;
+          } else {
+            emailStatusEl.textContent = data?.message || "Could not send email. Use the mail app fallback below.";
+            updateMailto();
+            mailtoLink.hidden = false;
+          }
+        } catch (err) {
+          emailStatusEl.textContent = err.message || "Could not send email right now.";
+          updateMailto();
+          mailtoLink.hidden = false;
+        } finally {
+          sendEmailBtn.disabled = false;
+          sendEmailBtn.textContent = "Send email invitation";
+        }
+      },
+    });
+
+    const whatsappBtn = el("a", {
+      className: "entry-button",
+      href: `https://wa.me/?text=${encodeURIComponent(`${config.title || "Our Little World"} — I made something special for you ❤️\n${previewUrl}`)}`,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      textContent: "Share on WhatsApp",
+    });
+
+    function renderShareTab() {
+      shareTabBar.replaceChildren();
+      [
+        { id: "link", label: "Link" },
+        { id: "email", label: "Email" },
+        { id: "qr", label: "QR Code" },
+      ].forEach((tab) => {
+        const btn = el("button", {
+          type: "button",
+          role: "tab",
+          className: `share-tab-btn${activeShareTab === tab.id ? " is-active" : ""}`,
+          "aria-selected": String(activeShareTab === tab.id),
+          textContent: tab.label,
+          onClick: () => {
+            activeShareTab = tab.id;
+            renderShareTab();
+          },
+        });
+        shareTabBar.append(btn);
+      });
+
+      shareTabBody.replaceChildren();
+      if (activeShareTab === "link") {
+        shareTabBody.append(
+          makeField("Published recipient URL (no login needed)", el("input", { type: "text", readonly: "readonly", value: previewUrl })),
+          el("div", { className: "inline-upload-row" }, [copyLinkBtn, whatsappBtn, shareInviteBtn]),
+          el("small", { className: "field-hint", textContent: "The link never includes your passcode. Recipients enter it on the romantic entry gate." }),
+        );
+      } else if (activeShareTab === "email") {
+        updateMailto();
+        shareTabBody.append(
+          makeField("Recipient email address", recipientEmailInput),
+          makeField("Personal invitation message", inviteBox),
+          includePwWrap,
+          el("div", { className: "inline-upload-row" }, [sendEmailBtn, copyInviteBtn, mailtoLink]),
+          emailStatusEl,
+        );
+      } else {
+        const qrCanvas = el("canvas", { className: "share-qr-canvas", "aria-label": "QR code for published website" });
+        const dlBtn = el("button", {
+          type: "button",
+          className: "entry-button",
+          textContent: "Download Gift Card PNG",
+          onClick: () => downloadQrPng(previewUrl, `${config.publishing?.slug || "our-little-world"}-card.png`, config.title || "For Someone Special"),
+        });
+        const dlPlainBtn = el("button", {
+          type: "button",
+          className: "editor-reset",
+          textContent: "Download QR PNG",
+          onClick: () => {
+            const a = document.createElement("a");
+            a.download = `${config.publishing?.slug || "our-little-world"}-qr.png`;
+            a.href = qrCanvas.toDataURL("image/png");
+            a.click();
+          },
+        });
+        const qrWrap = el("div", { className: "share-qr-wrap" }, [qrCanvas]);
+        shareTabBody.append(
+          qrWrap,
+          el("div", { className: "inline-upload-row" }, [dlBtn, dlPlainBtn, copyLinkBtn]),
+          el("small", { className: "field-hint", textContent: "Encodes only the published website URL — never your passcode. Works as long as your site stays published." }),
+        );
+        requestAnimationFrame(() => {
+          renderQrToCanvas(qrCanvas, previewUrl, { size: 220, showHeart: true });
+        });
+      }
+    }
+
+    sharePanelWrap.append(shareTabBar, shareTabBody);
+    renderShareTab();
+
     return el("div", { className: "studio-section" }, [
-      el("div", { className: "demo-auth-note" }, [
-        el("strong", { textContent: "Saved on this device only: " }),
-        document.createTextNode("This secret word runs in the browser using localStorage and is NOT secure server-side protection. It is separate from your creator account login."),
+      el("fieldset", {}, [
+        el("legend", { textContent: "Share with Her" }),
+        el("div", { className: "inline-upload-row" }, [
+          pubBadge,
+          el("a", {
+            className: "editor-reset",
+            href: previewUrl,
+            target: "_blank",
+            rel: "noopener noreferrer",
+            textContent: "Preview website",
+          }),
+        ]),
+        sharePanelWrap,
+      ]),
+      el("fieldset", {}, [
+        el("legend", { textContent: "Secret Word / Passcode Protection" }),
+        pwStatusEl,
+        el("div", { className: "form-field" }, [
+          el("label", { for: "st-en-pw", textContent: "Secret word" }),
+          el("div", { className: "inline-upload-row" }, [pwInput, togglePwBtn, generateBtn, copyPwBtn]),
+        ]),
+        el("div", { className: "inline-upload-row" }, [savePwBtn, disablePwBtn]),
+      ]),
+      el("fieldset", {}, [
+        el("legend", { textContent: "Guest Access Passcode" }),
+        (() => {
+          const ga = config.guestAccess || { enabled: false, code: "" };
+          const guestStatus = el("small", {
+            className: "field-hint",
+            textContent: ga.enabled && ga.code
+              ? `Guest access is ON. Current guest code: ${ga.code}. Anyone who can open the entry page can see this guest passcode — keep your personal passcode private above.`
+              : "Guest access is OFF. Only someone with your personal passcode can unlock this website.",
+          });
+          const guestToggle = el("input", { type: "checkbox" });
+          guestToggle.checked = Boolean(ga.enabled);
+          const guestCodeReadout = el("input", {
+            type: "text",
+            readonly: "readonly",
+            value: ga.code || "(enable to generate)",
+            "aria-label": "Current guest passcode",
+          });
+
+          async function updateGuestAccess(enabled, regenerate = false) {
+            try {
+              guestStatus.textContent = "Updating guest access…";
+              const csrfRes = await fetch(`${apiBase}/api/auth/csrf`, { credentials: "include" });
+              if (!csrfRes.ok) throw new Error("Security session unavailable.");
+              const { csrfToken } = await csrfRes.json();
+              const res = await fetch(`${apiBase}/api/websites/${encodeURIComponent(config.id)}/guest-access`, {
+                method: "PUT",
+                credentials: "include",
+                headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+                body: JSON.stringify({ enabled, regenerate }),
+              });
+              const data = await res.json().catch(() => null);
+              if (!res.ok) throw new Error(data?.message || "Could not update guest access.");
+              config.guestAccess = data.guestAccess;
+              guestToggle.checked = Boolean(data.guestAccess.enabled);
+              guestCodeReadout.value = data.guestAccess.code || "(none)";
+              guestStatus.textContent = data.guestAccess.enabled
+                ? `Guest access is ON. Current guest code: ${data.guestAccess.code}. Anyone who opens the entry page can see this code.`
+                : "Guest access is OFF. Previous guest codes no longer work.";
+              onChange();
+            } catch (err) {
+              guestToggle.checked = Boolean(config.guestAccess?.enabled);
+              guestStatus.textContent = err.message || "Could not update guest access.";
+            }
+          }
+
+          guestToggle.addEventListener("change", () => {
+            void updateGuestAccess(guestToggle.checked, false);
+          });
+
+          const regenBtn = el("button", {
+            type: "button",
+            className: "editor-reset",
+            textContent: "Regenerate guest code",
+            onClick: () => void updateGuestAccess(true, true),
+          });
+
+          return el("div", { className: "studio-guest-access-wrap" }, [
+            el("label", { className: "editor-check" }, [
+              guestToggle,
+              document.createTextNode(" Allow guests to view using a public guest passcode"),
+            ]),
+            makeField("Guest passcode (displayed on entry page)", guestCodeReadout),
+            el("div", { className: "inline-upload-row" }, [regenBtn]),
+            guestStatus,
+          ]);
+        })(),
       ]),
       el("fieldset", {}, [
         el("legend", { textContent: "Recipient entry gate" }),
-        makeCheckbox("Enable entry lock screen", config.features.entryLock, (v) => { config.features.entryLock = v; scheduleUpdate(); }),
-        makeCheckbox("Require secret word", config.password.enabled, (v) => { config.password.enabled = v; scheduleUpdate(); }),
+        makeCheckbox("Enable welcome entry screen", config.features.entryLock, (v) => { config.features.entryLock = v; scheduleUpdate(); }),
         makeCheckbox("Show discreet 'Made with Our Little World' attribution", config.privacy?.showAttribution !== false, (v) => {
           config.privacy.showAttribution = v;
           scheduleUpdate();
@@ -1228,8 +2121,7 @@ export function initEditor({
       ]),
       makeField("Welcome heading", makeTextInput("st-en-title", config.entry.title, "Our Little World", (v) => { config.entry.title = v; scheduleUpdate(); })),
       makeField("Welcome text", makeTextInput("st-en-copy", config.entry.copy, "Somewhere only the two of us know.", (v) => { config.entry.copy = v; scheduleUpdate(); })),
-      makeField("Secret word", makeTextInput("st-en-pw", config.password.placeholder, "ourlittleworld", (v) => { config.password.placeholder = v; scheduleUpdate(); })),
-      makeField("Optional hint", makeTextInput("st-en-hint", config.entry.hint, "Where we met…", (v) => { config.entry.hint = v; scheduleUpdate(); })),
+      makeField("Optional password hint", makeTextInput("st-en-hint", config.entry.hint, "Where we met…", (v) => { config.entry.hint = v; scheduleUpdate(); })),
       makeField("Incorrect-entry message", makeTextInput("st-en-err", config.password.wrongMessage, "Try again…", (v) => { config.password.wrongMessage = v; scheduleUpdate(); })),
     ]);
   }
@@ -1297,7 +2189,7 @@ export function initEditor({
 
   function renderSettings() {
     const importInput = el("input", { type: "file", id: "st-import-json", accept: "application/json,.json", className: "sr-only" });
-    const importMsg = el("small", { className: "field-hint", textContent: "Note: JSON exports include website configuration only. Uploaded photos & audio files stay in your browser's IndexedDB." });
+    const importMsg = el("small", { className: "field-hint", textContent: "Note: JSON exports include website configuration only. Uploaded photos and audio files are stored server-side with the private website." });
 
     importInput.addEventListener("change", async () => {
       const file = importInput.files?.[0];
@@ -1340,6 +2232,9 @@ export function initEditor({
       draftKey,
       customBaseUrl: config.publishing?.customBaseUrl || "",
     });
+    if (isPublished && config.publishing?.publishedUrl) {
+      shareInfo.portableUrl = config.publishing.publishedUrl;
+    }
 
     const urlOutput = el("input", {
       id: "st-pub-share-url",
@@ -1360,7 +2255,7 @@ export function initEditor({
     const mediaNotice = shareInfo.hasLocalOnlyMedia
       ? el("small", {
         className: "field-hint",
-        textContent: "Note: Uploaded local photos/audio stay inside this browser's IndexedDB. For cross-device sharing via URL, paste HTTPS image/audio URLs.",
+        textContent: "Uploaded photos and audio are stored server-side and remain private until their website is published.",
       })
       : null;
 
@@ -1380,6 +2275,7 @@ export function initEditor({
               if (isPublished) {
                 config.publishing.status = "draft";
                 persistNow("Reverted to draft");
+                if (onUnpublish) onUnpublish().catch((error) => setStatus(error.message || "Could not unpublish", "error"));
                 syncPublishHeaderBtn();
                 renderStudio();
               } else {
@@ -1389,7 +2285,7 @@ export function initEditor({
             },
           }),
         ]),
-        makeField("Shareable published URL (?w=)", urlOutput),
+        makeField("Shareable published URL", urlOutput),
         el("div", { className: "editor-grid" }, [
           el("button", {
             type: "button",
@@ -1400,7 +2296,9 @@ export function initEditor({
                 draftKey,
                 customBaseUrl: config.publishing?.customBaseUrl || "",
               });
-              urlOutput.value = latest.portableUrl;
+              urlOutput.value = isPublished && config.publishing?.publishedUrl
+                ? config.publishing.publishedUrl
+                : latest.portableUrl;
               try {
                 await navigator.clipboard.writeText(latest.portableUrl);
                 setStatus("Share link copied!", "saved");
@@ -1416,7 +2314,8 @@ export function initEditor({
             textContent: "Open live site",
             onClick: () => {
               const latest = publishOnline({ copyToClipboard: false });
-              window.open(latest.localLiveUrl, "_blank", "noopener") || (window.location.href = latest.localLiveUrl);
+              const liveUrl = config.publishing?.publishedUrl || latest.localLiveUrl;
+              window.open(liveUrl, "_blank", "noopener") || (window.location.href = liveUrl);
             },
           }),
         ]),
@@ -1502,12 +2401,86 @@ export function initEditor({
     settings: { title: "Website Settings", render: renderSettings },
   };
 
+  function renderStatusBanners() {
+    const nodes = [];
+    if (pendingRecoveryDraft) {
+      const banner = el("div", { className: "studio-recovery-banner", role: "status" }, [
+        el("span", { textContent: "A newer local recovery draft was found on this device." }),
+        el("div", { className: "studio-recovery-actions" }, [
+          el("button", {
+            type: "button",
+            className: "entry-button",
+            textContent: "Restore local copy",
+            onClick: () => {
+              const keepId = config.id;
+              const restored = normalizeWebsiteConfig(pendingRecoveryDraft);
+              restored.id = keepId;
+              Object.keys(config).forEach((k) => delete config[k]);
+              Object.assign(config, restored);
+              pendingRecoveryDraft = null;
+              scheduleUpdate({ immediateSave: true });
+              renderStudio();
+            },
+          }),
+          el("button", {
+            type: "button",
+            className: "btn-ghost",
+            textContent: "Discard",
+            onClick: () => {
+              pendingRecoveryDraft = null;
+              saveDraftToStorage(draftKey, config);
+              renderStudio();
+            },
+          }),
+        ]),
+      ]);
+      nodes.push(banner);
+    }
+    if (conflictServerWebsite) {
+      const conflictBanner = el("div", { className: "studio-recovery-banner", role: "alert" }, [
+        el("span", { textContent: "This draft was updated in another tab or session." }),
+        el("div", { className: "studio-recovery-actions" }, [
+          el("button", {
+            type: "button",
+            className: "entry-button",
+            textContent: "Reload latest",
+            onClick: () => window.location.reload(),
+          }),
+          el("button", {
+            type: "button",
+            className: "btn-ghost",
+            textContent: "Overwrite with mine",
+            onClick: () => {
+              conflictServerWebsite = null;
+              void persistNow("Saved", { force: true });
+              renderStudio();
+            },
+          }),
+        ]),
+      ]);
+      nodes.push(conflictBanner);
+    }
+    return nodes;
+  }
+
   function renderStudio() {
     syncPublishHeaderBtn();
+    syncBackButtonLabel();
+    const prevContent = bodyEl.querySelector(".studio-content");
+    const prevNav = bodyEl.querySelector(".studio-nav");
+    const prevScrollTop = prevContent ? prevContent.scrollTop : 0;
+    const prevNavScrollTop = prevNav ? prevNav.scrollTop : 0;
+    const prevNavScrollLeft = prevNav ? prevNav.scrollLeft : 0;
+
     const active = RENDERERS[activeSection] || RENDERERS.identity;
     if (titleEl) titleEl.textContent = active.title;
-    const content = el("div", { className: "studio-content" }, [active.render()]);
-    bodyEl.replaceChildren(renderNav(), content);
+    const nav = renderNav();
+    const content = el("div", { className: "studio-content" }, [...renderStatusBanners(), active.render()]);
+    bodyEl.replaceChildren(nav, content);
+
+    if (prevScrollTop > 0) content.scrollTop = prevScrollTop;
+    if (prevNavScrollTop > 0) nav.scrollTop = prevNavScrollTop;
+    if (prevNavScrollLeft > 0) nav.scrollLeft = prevNavScrollLeft;
   }
 
   renderStudio();

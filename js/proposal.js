@@ -1,4 +1,4 @@
-import { playPaperRustle, playStampThud, playPrinterFeed, playSoftChime } from "./sfx.js";
+import { playPaperRustle, playStampThud, playPrinterFeed, playSoftChime, playPunchImpact as playPunchSfx } from "./sfx.js";
 
 const states = new Map();
 
@@ -26,6 +26,15 @@ function createButton(label, className, type = "button") {
 function createCertificate(config, names, dateValue) {
   const certificate = document.createElement("article");
   certificate.className = "proposal-certificate";
+
+  const crest = document.createElement("p");
+  crest.className = "certificate-eyebrow";
+  crest.textContent = "OUR LITTLE WORLD · OFFICIAL KEEPSAKE";
+
+  const divider = document.createElement("div");
+  divider.className = "certificate-ornament";
+  divider.setAttribute("aria-hidden", "true");
+  divider.innerHTML = '<span></span><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg><span></span>';
 
   const title = document.createElement("h2");
   title.textContent = config.certificateTitle || "Certificate of Bond — 2027";
@@ -125,7 +134,7 @@ function createCertificate(config, names, dateValue) {
   });
 
   actions.append(replay, print);
-  certificate.append(title, special, namesLine, dateLine, acceptance, verifyWrap, finalMsg, disclaimer, actions);
+  certificate.append(crest, divider, title, special, namesLine, dateLine, acceptance, verifyWrap, finalMsg, disclaimer, actions);
 
   return certificate;
 }
@@ -466,8 +475,9 @@ export function initProposal({ websiteKey, config, names, mount }) {
 
       actions.append(stage);
 
-      // Sync recoil + particle burst precisely with fist contact frame (~180ms).
+      // Sync recoil + particle burst + SFX precisely with fist contact frame (~180ms).
       schedule(() => {
+        playPunchSfx();
         if (config.burstEnabled !== false) {
           createBurst(btnCenterX, btnCenterY);
         }

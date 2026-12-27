@@ -11,6 +11,9 @@ export async function requireAuth(req, res, next) {
     if (!user || user.account_status !== 'active') {
       return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Authentication required' });
     }
+    if (!Boolean(user.email_verified) && req.method !== 'GET') {
+      return res.status(403).json({ error: 'EMAIL_NOT_VERIFIED', message: 'Verify your email before managing websites or media' });
+    }
     req.user = user;
     next();
   } catch (error) {

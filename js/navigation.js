@@ -6,6 +6,8 @@ let validTabs = [
   "love-letter",
 ];
 
+const publicRoutes = ["feedback", "contact", "support"];
+
 const activityRoutes = [
   "memories",
   "music",
@@ -38,14 +40,14 @@ const routeParents = {
 
 function getTabFromLocation() {
   const requestedRoute = window.location.hash.slice(1);
-  return [...validTabs, ...activityRoutes].includes(requestedRoute) ? requestedRoute : "home";
+  return [...validTabs, ...activityRoutes, ...publicRoutes].includes(requestedRoute) ? requestedRoute : "home";
 }
 
 let navigationPermission = () => true;
 let activityPermission = () => true;
 
 export function showTab(tabId, { updateHistory = false, replaceHistory = false } = {}) {
-  let requestedRoute = [...validTabs, ...activityRoutes].includes(tabId) ? tabId : "home";
+  let requestedRoute = [...validTabs, ...activityRoutes, ...publicRoutes].includes(tabId) ? tabId : "home";
   let redirected = false;
 
   if (activityRoutes.includes(requestedRoute) && !activityPermission(requestedRoute)) {
@@ -118,7 +120,8 @@ export function initNavigation({
   validTabs = tabs;
   navigationPermission = canNavigate;
   activityPermission = canAccessActivity;
-  if (!canNavigate()) {
+  const publicRoute = publicRoutes.includes(window.location.hash.slice(1));
+  if (!canNavigate() && !publicRoute) {
     window.history.replaceState({ tab: "home" }, "", "#home");
   }
 
@@ -140,7 +143,7 @@ export function initNavigation({
   });
 
   window.addEventListener("popstate", () => {
-    if (!canNavigate()) {
+    if (!canNavigate() && !publicRoutes.includes(window.location.hash.slice(1))) {
       window.history.replaceState({ tab: "home" }, "", "#home");
       return;
     }
@@ -148,7 +151,7 @@ export function initNavigation({
   });
 
   window.addEventListener("hashchange", () => {
-    if (!canNavigate()) {
+    if (!canNavigate() && !publicRoutes.includes(window.location.hash.slice(1))) {
       window.history.replaceState({ tab: "home" }, "", "#home");
       return;
     }

@@ -90,6 +90,12 @@ export function initPoseCamera({ mount, config }) {
   openBtn.className = "entry-button";
   openBtn.textContent = "Open camera";
 
+  const switchBtn = document.createElement("button");
+  switchBtn.type = "button";
+  switchBtn.className = "editor-reset";
+  switchBtn.textContent = "Switch camera";
+  switchBtn.hidden = true;
+
   const captureBtn = document.createElement("button");
   captureBtn.type = "button";
   captureBtn.className = "entry-button";
@@ -108,7 +114,7 @@ export function initPoseCamera({ mount, config }) {
   downloadBtn.textContent = "Download composition";
   downloadBtn.hidden = true;
 
-  controls.append(openBtn, captureBtn, retakeBtn, downloadBtn);
+  controls.append(openBtn, switchBtn, captureBtn, retakeBtn, downloadBtn);
 
   // Result composition & before/after slider
   const resultWrap = document.createElement("div");
@@ -161,32 +167,49 @@ export function initPoseCamera({ mount, config }) {
 
   captionInput.addEventListener("input", renderComposition);
 
-  openBtn.addEventListener("click", async () => {
+  let currentFacing = "user";
+
+  async function startCameraStream(facing = "user") {
     if (!navigator.mediaDevices?.getUserMedia) {
-      status.textContent = "Camera access is not supported in this browser or requires HTTPS / localhost.";
+      status.textContent = window.isSecureContext
+        ? "Camera access is not supported in this browser."
+        : "Camera access requires HTTPS or localhost. Open this site over HTTPS to use the camera on your phone.";
       return;
     }
     try {
+      stopPoseCamera();
       stage.classList.add("is-loading");
-      status.textContent = "Requesting front camera permission…";
+      status.textContent = `Requesting ${facing === "user" ? "front" : "rear"} camera permission…`;
       activeStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user" },
+        video: { facingMode: { ideal: facing } },
         audio: false,
       });
+      currentFacing = facing;
       stage.classList.remove("is-loading");
       video.srcObject = activeStream;
+      video.style.transform = facing === "user" ? "scaleX(-1)" : "none";
       video.hidden = false;
       placeholder.hidden = true;
       openBtn.hidden = true;
+      switchBtn.hidden = false;
       captureBtn.hidden = false;
       status.textContent = "Align your pose and tap Capture.";
       captureBtn.focus();
     } catch (err) {
       stage.classList.remove("is-loading");
-      status.textContent = err?.name === "NotAllowedError"
-        ? "Camera permission denied. Allow camera access in your browser settings to try again."
-        : "No camera available on this device.";
+      if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
+        status.textContent = "Camera permission denied. Allow camera access in your browser settings to try again.";
+      } else if (err?.name === "NotFoundError" || err?.name === "DevicesNotFoundError") {
+        status.textContent = "No camera was found on this device.";
+      } else {
+        status.textContent = "Could not start the camera on this device.";
+      }
     }
+  }
+
+  openBtn.addEventListener("click", () => startCameraStream(currentFacing));
+  switchBtn.addEventListener("click", () => {
+    startCameraStream(currentFacing === "user" ? "environment" : "user");
   });
 
   captureBtn.addEventListener("click", () => {
@@ -195,14 +218,17 @@ export function initPoseCamera({ mount, config }) {
     cap.width = 480;
     cap.height = Math.round((video.videoHeight / video.videoWidth) * 480);
     const ctx = cap.getContext("2d");
-    // Mirror front camera for natural selfie feel
-    ctx.translate(cap.width, 0);
-    ctx.scale(-1, 1);
+    // Mirror front camera only for natural selfie feel
+    if (currentFacing === "user") {
+      ctx.translate(cap.width, 0);
+      ctx.scale(-1, 1);
+    }
     ctx.drawImage(video, 0, 0, cap.width, cap.height);
     lastCapturedCanvas = cap;
 
     stopPoseCamera();
     video.hidden = true;
+    switchBtn.hidden = true;
     captureBtn.hidden = true;
     retakeBtn.hidden = false;
     downloadBtn.hidden = false;

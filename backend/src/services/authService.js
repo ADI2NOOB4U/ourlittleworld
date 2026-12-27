@@ -37,6 +37,13 @@ export async function authenticateUser({ email, password }) {
     throw error;
   }
 
+  if (!Boolean(user.email_verified)) {
+    const error = new Error('Verify your email before signing in');
+    error.status = 403;
+    error.code = 'EMAIL_NOT_VERIFIED';
+    throw error;
+  }
+
   if (user.account_status !== 'active') {
     const error = new Error('This account is unavailable');
     error.status = 403;
