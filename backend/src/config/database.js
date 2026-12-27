@@ -13,6 +13,7 @@ export const dbPool = mysql.createPool({
   namedPlaceholders: true,
   timezone: 'Z',
   decimalNumbers: true,
+  allowPublicKeyRetrieval: true,
 });
 
 export async function checkDatabase() {

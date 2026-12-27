@@ -14,6 +14,7 @@ const connection = await mysql.createConnection({
   user: process.env.MYSQL_USER || 'our_little_world',
   password: process.env.MYSQL_PASSWORD || '',
   multipleStatements: true,
+  allowPublicKeyRetrieval: true,
 });
 
 try {
