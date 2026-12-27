@@ -1,0 +1,932 @@
+/* =========================================================
+   MICRO-INTERACTIONS, FOCUS & MOTION SYSTEM
+   ========================================================= */
+.tab-panel {
+  animation: panel-enter var(--motion-panel) var(--ease-silk) both;
+}
+
+.tab-panel > * {
+  transform-origin: center bottom;
+}
+
+button:active,
+.tab-link:active,
+.editorial-tile:active {
+  transform: scale(0.975);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+@keyframes entry-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.85rem) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.entry-card {
+  animation: entry-enter 440ms var(--ease-cinematic) both;
+}
+
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.45rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Home Hero layered staggered entrance */
+.panel-home .home-ornament {
+  animation: fade-rise 460ms var(--ease-cinematic) 40ms both;
+}
+
+.panel-home .eyebrow {
+  animation: fade-rise 460ms var(--ease-cinematic) 100ms both;
+}
+
+.panel-home h1 {
+  animation: fade-rise 560ms var(--ease-cinematic) 160ms both;
+}
+
+.panel-home .home-subtitle {
+  animation: fade-rise 520ms var(--ease-cinematic) 220ms both;
+}
+
+.panel-home .placeholder-copy {
+  animation: fade-rise 520ms var(--ease-cinematic) 270ms both;
+}
+
+.panel-home .relationship-counter {
+  animation: fade-rise 520ms var(--ease-cinematic) 320ms both;
+}
+
+.panel-home .home-cta-wrap,
+.panel-home .home-signature {
+  animation: fade-rise 520ms var(--ease-cinematic) 380ms both;
+}
+
+.panel-home .editorial-tile {
+  animation: fade-rise 480ms var(--ease-cinematic) both;
+}
+
+.panel-home .editorial-tile:nth-child(1) { animation-delay: 260ms; }
+.panel-home .editorial-tile:nth-child(2) { animation-delay: 335ms; }
+.panel-home .editorial-tile:nth-child(3) { animation-delay: 410ms; }
+
+@keyframes fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Timeline & Gallery staggered reveals */
+.timeline-item {
+  animation: fade-rise 480ms var(--ease-cinematic) both;
+}
+.timeline-item:nth-child(1) { animation-delay: 40ms; }
+.timeline-item:nth-child(2) { animation-delay: 115ms; }
+.timeline-item:nth-child(3) { animation-delay: 190ms; }
+.timeline-item:nth-child(4) { animation-delay: 265ms; }
+.timeline-item:nth-child(n+5) { animation-delay: 320ms; }
+
+.photo-frame {
+  animation: fade-rise 460ms var(--ease-cinematic) both;
+}
+.photo-frame:nth-child(1) { animation-delay: 40ms; }
+.photo-frame:nth-child(2) { animation-delay: 100ms; }
+.photo-frame:nth-child(3) { animation-delay: 160ms; }
+.photo-frame:nth-child(4) { animation-delay: 220ms; }
+.photo-frame:nth-child(n+5) { animation-delay: 280ms; }
+
+/* Subtle ambient vinyl rotation only while music is playing */
+@keyframes vinyl-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.soundtrack-disc {
+  animation: vinyl-spin 14s linear infinite;
+  animation-play-state: paused;
+}
+
+[data-music-playing="true"] .soundtrack-disc {
+  animation-play-state: running;
+}
+
+/* Music equalizer pulse in header while playing */
+@keyframes eq-pulse {
+  0%, 100% { transform: scaleY(0.45); opacity: 0.55; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+[data-music-playing="true"] .music-indicator i {
+  transform-origin: bottom;
+  animation: eq-pulse 900ms var(--ease-soft) infinite;
+}
+
+[data-music-playing="true"] .music-indicator i:nth-child(2) { animation-delay: 180ms; }
+[data-music-playing="true"] .music-indicator i:nth-child(3) { animation-delay: 340ms; }
+
+/* Dialog & Lightbox entrances */
+.auth-card,
+.lightbox-figure {
+  animation: entry-enter 320ms var(--ease-silk) both;
+}
+
+.entry-flow.is-cinematic {
+  transform-origin: center 58%;
+}
+
+.entry-card.is-heartbeat {
+  animation: heart-anticipation 620ms var(--ease-soft) both;
+}
+
+.entry-password.is-envelope-open {
+  animation: envelope-open var(--motion-cinematic) var(--ease-out) both;
+}
+
+.romantic-panel > * {
+  will-change: transform, opacity;
+}
+
+.romantic-panel[data-romantic="love-letter"] {
+  isolation: isolate;
+}
+
+@keyframes heart-anticipation {
+  0% { transform: scale(1); }
+  38% { transform: scale(0.95, 1.03); }
+  68% { transform: scale(1.025, 0.985); }
+  100% { transform: scale(1); }
+}
+
+@keyframes envelope-open {
+  0% { opacity: 0; transform: perspective(700px) rotateX(12deg) scale(0.95); }
+  58% { opacity: 1; transform: perspective(700px) rotateX(-2deg) scale(1.012); }
+  100% { opacity: 1; transform: perspective(700px) rotateX(0) scale(1); }
+}
+
+/* =========================================================
+   PHYSICALLY BELIEVABLE 6-SCENE LOVE LETTER OPENING
+   ========================================================= */
+.letter-envelope-stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-4);
+  animation: fade-rise 520ms var(--ease-cinematic) both;
+}
+
+.letter-stage-eyebrow {
+  margin: 0;
+  text-align: center;
+}
+
+.letter-stage-instruction {
+  margin: 0;
+  min-height: 1.5rem;
+  color: var(--text-secondary);
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-style: italic;
+  text-align: center;
+}
+
+.letter-ambient-halo {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: min(86vw, 28rem);
+  height: 18rem;
+  transform: translate(-50%, -50%) scale(0.86);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(232, 196, 162, 0.2) 0%,
+    rgba(214, 69, 96, 0.12) 40%,
+    transparent 72%
+  );
+  opacity: 0.55;
+  pointer-events: none;
+  transition: transform 950ms var(--ease-cinematic), opacity 950ms var(--ease-cinematic);
+}
+
+.letter-envelope-stage.is-opening .letter-ambient-halo {
+  transform: translate(-50%, -50%) scale(1.22);
+  opacity: 1;
+}
+
+.physical-envelope {
+  position: relative;
+  width: min(88vw, 25rem);
+  margin: var(--space-4) auto;
+}
+
+.env-surface-shadow {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: -0.65rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.44), transparent 72%);
+  pointer-events: none;
+  transition: transform 820ms var(--ease-cinematic), opacity 820ms ease;
+}
+
+.env-3d-shell {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.58;
+  perspective: 980px;
+  transform-style: preserve-3d;
+}
+
+.env-back-wall {
+  position: absolute;
+  inset: 0;
+  border-radius: 0.45rem;
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(155deg, var(--bg-elevated), var(--bg-secondary));
+  box-shadow: var(--shadow-lg);
+}
+
+.env-interior-lining {
+  position: absolute;
+  inset: 0.3rem;
+  border-radius: 0.35rem;
+  background: radial-gradient(ellipse at 50% 25%, rgba(232, 196, 162, 0.12), rgba(10, 5, 9, 0.55) 75%);
+  z-index: 1;
+}
+
+.env-paper-slip {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  bottom: 9%;
+  height: 80%;
+  padding: 1.4rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  border-radius: 0.25rem;
+  border: 1px solid var(--surface-paper-edge);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 36%),
+    var(--surface-paper);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  opacity: 0;
+  transform: translateY(0) scale(0.96);
+  pointer-events: none;
+  z-index: 2;
+  transition:
+    opacity 320ms var(--ease-cinematic),
+    transform 920ms var(--ease-cinematic) 180ms,
+    box-shadow 920ms var(--ease-cinematic) 180ms;
+}
+
+.env-slip-fold {
+  display: block;
+  width: 100%;
+  height: 1px;
+  margin-bottom: 0.35rem;
+  background: linear-gradient(90deg, transparent, var(--border-subtle), transparent);
+}
+
+.env-slip-line {
+  display: block;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent-secondary);
+  opacity: 0.24;
+}
+.env-slip-line.w-60 { width: 58%; }
+.env-slip-line.w-85 { width: 84%; }
+.env-slip-line.w-70 { width: 68%; }
+
+.env-pocket {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 0.45rem;
+  background:
+    linear-gradient(33deg, transparent 49.4%, var(--border-strong) 49.8%, transparent 50.4%),
+    linear-gradient(-33deg, transparent 49.4%, var(--border-strong) 49.8%, transparent 50.4%),
+    linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-secondary) 100%);
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 0 -10px 24px rgba(0, 0, 0, 0.18);
+}
+
+.env-flap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 60%;
+  z-index: 4;
+  transform-origin: 50% 0%;
+  transform-style: preserve-3d;
+  background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-secondary) 100%);
+  border-top: 1px solid var(--border-strong);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.28));
+  transition: transform 780ms var(--ease-cinematic) 60ms, z-index 0ms linear 340ms;
+}
+
+/* Scene 2: Melted Wax Pool */
+.letter-wax-pool {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 3.15rem;
+  height: 3.15rem;
+  z-index: 5;
+  border-radius: 47% 53% 49% 51%;
+  background: radial-gradient(circle at 38% 35%, #e2536e, #9f203a 58%, #5e0f21 100%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35), inset 0 2px 4px rgba(255, 220, 225, 0.28);
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.letter-envelope-stage.is-sealing .letter-wax-pool {
+  animation: wax-pool-form 1.25s var(--ease-cinematic) both;
+}
+
+.letter-envelope-stage.has-residue .letter-wax-pool {
+  opacity: 0.28;
+  transform: translate(-50%, -50%) scale(0.92);
+  background: radial-gradient(circle, transparent 48%, rgba(159, 32, 58, 0.55) 68%, rgba(232, 196, 162, 0.25) 100%);
+  box-shadow: none;
+  transition: opacity 420ms ease;
+}
+
+@keyframes wax-pool-form {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+  35% { transform: translate(-50%, -50%) scale(0.84); opacity: 1; }
+  58% { transform: translate(-50%, -50%) scale(1.06, 0.96); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+
+/* Scene 2: Brass / Champagne Seal Stamp */
+.letter-brass-stamp {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  z-index: 8;
+  display: grid;
+  justify-items: center;
+  transform: translate(-50%, -145%) scale(0.95);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stamp-handle {
+  width: 1.5rem;
+  height: 2.2rem;
+  border-radius: 0.75rem 0.75rem 0.3rem 0.3rem;
+  background: linear-gradient(90deg, #5e2a35, #8b3f4e, #4a1e27);
+  border: 1px solid rgba(232, 196, 162, 0.35);
+}
+
+.stamp-neck {
+  width: 0.85rem;
+  height: 0.45rem;
+  background: linear-gradient(90deg, #b88f64, #f0d3b3, #b88f64);
+}
+
+.stamp-head {
+  width: 2.9rem;
+  height: 0.7rem;
+  border-radius: 0.2rem 0.2rem 50% 50%;
+  background: linear-gradient(90deg, #b88f64, #f5dec3, #b88f64);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+}
+
+.letter-envelope-stage.is-sealing .letter-brass-stamp {
+  animation: stamp-press-lift 1.25s var(--ease-cinematic) both;
+}
+
+@keyframes stamp-press-lift {
+  0%, 30% { transform: translate(-50%, -155%) scale(0.95); opacity: 0; }
+  46% { transform: translate(-50%, -120%) scale(1); opacity: 1; }
+  58%, 72% { transform: translate(-50%, -74%) scale(1.03, 0.97); opacity: 1; }
+  92% { transform: translate(-50%, -140%) scale(0.96); opacity: 0.85; }
+  100% { transform: translate(-50%, -165%) scale(0.92); opacity: 0; }
+}
+
+/* Scene 3: Draggable Embossed Wax Seal */
+.letter-wax-seal {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  z-index: 6;
+  width: 3.35rem;
+  height: 3.35rem;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 48% 52% 49% 51%;
+  background: radial-gradient(circle at 35% 32%, var(--accent-primary-hover), var(--accent-primary) 58%, #5e1123 100%);
+  color: var(--accent-secondary);
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.42),
+    inset 0 2px 4px rgba(255, 225, 225, 0.25),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.35);
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+  transition: box-shadow 220ms ease;
+}
+
+.letter-envelope-stage.is-sealed .letter-wax-seal {
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 1;
+  transition: transform 280ms var(--ease-cinematic), opacity 220ms ease;
+}
+
+.letter-wax-seal.is-dragging {
+  cursor: grabbing;
+  transition: none;
+  box-shadow: 0 14px 26px rgba(0, 0, 0, 0.5);
+}
+
+.wax-rim {
+  position: absolute;
+  inset: 0.38rem;
+  border-radius: 50%;
+  border: 1.5px solid rgba(232, 196, 162, 0.55);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.wax-monogram {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+/* Scene 4: Wax Break + Peel Detachment + Shards */
+.letter-envelope-stage.is-breaking .letter-wax-seal {
+  animation: wax-peel-detach 460ms var(--ease-cinematic) both;
+  pointer-events: none;
+}
+
+@keyframes wax-peel-detach {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.04) rotate(0deg);
+  }
+  45% {
+    opacity: 0.92;
+    transform: translate(calc(-50% + var(--wax-peel-x, 18px) * 0.55), calc(-50% + var(--wax-peel-y, -36px) * 0.55)) scale(0.96, 1.06) rotate(12deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--wax-peel-x, 18px)), calc(-50% + var(--wax-peel-y, -36px))) scale(0.62) rotate(26deg);
+  }
+}
+
+.letter-wax-shards {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 0;
+  height: 0;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.wax-shard {
+  position: absolute;
+  width: 7px;
+  height: 6px;
+  border-radius: 2px 4px;
+  background: var(--accent-primary);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+  animation: wax-shard-fall 680ms var(--ease-cinematic) both;
+}
+
+@keyframes wax-shard-fall {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--wx)), calc(-50% + var(--wy))) scale(0.5) rotate(var(--wr)); }
+}
+
+/* Scene 5: Flap lifts behind pocket & opaque paper slides out */
+.letter-envelope-stage.is-opening .env-flap {
+  transform: rotateX(172deg);
+  z-index: 1;
+}
+
+.letter-envelope-stage.is-opening .env-paper-slip {
+  opacity: 1;
+  transform: translateY(-28%) scale(1.01);
+  z-index: 4;
+}
+
+.letter-envelope-stage.is-withdrawing .env-paper-slip {
+  opacity: 1;
+  transform: translateY(-72%) scale(1.04);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
+  z-index: 5;
+}
+
+.letter-envelope-stage.is-fading {
+  opacity: 0;
+  transform: translateY(-12px) scale(0.97);
+  transition: opacity 460ms var(--ease-cinematic), transform 460ms var(--ease-cinematic);
+}
+
+.letter-stage-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.letter-skip-btn,
+.letter-sound-btn {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* Unfolded letter sheet progressive reveal (Scene 6) */
+.letter-sheet.is-unfolding {
+  animation: letter-unfold 820ms var(--ease-cinematic) both;
+  transform-origin: 50% 0%;
+}
+
+@keyframes letter-unfold {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateX(-14deg) translateY(30px) scale(0.94);
+  }
+  60% {
+    opacity: 1;
+    transform: perspective(900px) rotateX(2deg) translateY(-2px) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateX(0deg) translateY(0) scale(1);
+  }
+}
+
+.letter-sheet.is-unfolding .letter-reveal-item {
+  opacity: 0;
+  animation: fade-rise 640ms var(--ease-cinematic) both;
+  animation-delay: calc(220ms + var(--reveal-i, 0) * 140ms);
+}
+
+.letter-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Ornamental marks */
+.heart-mark {
+  position: relative;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-bottom: var(--space-2);
+  transform: rotate(-45deg);
+  border-left: 1px solid var(--accent-secondary);
+  border-bottom: 1px solid var(--accent-secondary);
+  background: var(--accent-soft-bg);
+}
+
+.heart-mark::before,
+.heart-mark::after {
+  content: "";
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--accent-secondary);
+  border-radius: 50%;
+  background: inherit;
+}
+
+.heart-mark::before {
+  top: -0.625rem;
+  left: -0.625rem;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.heart-mark::after {
+  right: -0.625rem;
+  bottom: -0.625rem;
+  border-left: 0;
+  border-top: 0;
+}
+
+.envelope-mark {
+  width: 3.5rem;
+  height: 2.25rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background:
+    linear-gradient(35deg, transparent 49%, var(--border-strong) 50%, transparent 51%),
+    linear-gradient(-35deg, transparent 49%, var(--border-strong) 50%, transparent 51%),
+    var(--surface-paper);
+}
+
+.rose-mark {
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0 auto var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: 58% 42% 55% 45%;
+  background: radial-gradient(
+    circle at 55% 45%,
+    var(--accent-secondary) 0 10%,
+    var(--accent-soft) 11% 42%,
+    var(--accent-primary) 43% 62%,
+    transparent 63%
+  );
+  transform: rotate(18deg);
+}
+
+.letter-mark {
+  display: block;
+  width: 3.25rem;
+  height: 2.15rem;
+  margin: 0 auto var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background:
+    linear-gradient(35deg, transparent 49%, var(--border-strong) 50%, transparent 51%),
+    linear-gradient(-35deg, transparent 49%, var(--border-strong) 50%, transparent 51%),
+    var(--surface-paper);
+}
+
+/* Memory Match animations */
+.memory-card {
+  animation: memory-card-enter 340ms var(--ease-cinematic) both;
+  animation-delay: calc(var(--card-index, 0) * 32ms);
+}
+
+.memory-card.is-matched {
+  animation: memory-match 420ms var(--ease-soft) both;
+}
+
+.memory-reveal {
+  animation: memory-reveal 520ms var(--ease-cinematic) both;
+}
+
+/* =========================================================
+   PROPOSAL — PUNCH IMPACT (anticipation + hitstop + recoil)
+   ========================================================= */
+.proposal-no.is-playful {
+  animation: playful-no 380ms var(--ease-soft) both;
+}
+
+@keyframes playful-no {
+  0% { scale: 1; }
+  35% { scale: 0.96; rotate: -2deg; }
+  70% { scale: 1.03; rotate: 2deg; }
+  100% { scale: 1; rotate: 0deg; }
+}
+
+@keyframes proposal-burst-piece {
+  0% { transform: translate(-50%, -50%) scale(0.2) rotate(0deg); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--burst-x)), calc(-50% + var(--burst-y))) scale(0.2) rotate(var(--burst-r)); opacity: 0; }
+}
+
+@keyframes proposal-punch-from-right {
+  0% {
+    transform: translateX(175px) scale(0.92) rotate(7deg);
+    opacity: 0;
+  }
+  12% {
+    transform: translateX(122px) scale(0.98) rotate(10deg);
+    opacity: 1;
+  }
+  24% {
+    transform: translateX(-14px) scale(1.1, 0.94) rotate(-2deg);
+    opacity: 1;
+  }
+  34% {
+    /* Subtle impact hitstop */
+    transform: translateX(-10px) scale(1.06, 0.96) rotate(-1deg);
+    opacity: 1;
+  }
+  48% {
+    transform: translateX(22px) scale(1) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(195px) scale(0.9) rotate(9deg);
+    opacity: 0;
+  }
+}
+
+@keyframes proposal-punch-from-left {
+  0% {
+    transform: scaleX(-1) translateX(175px) scale(0.92) rotate(7deg);
+    opacity: 0;
+  }
+  12% {
+    transform: scaleX(-1) translateX(122px) scale(0.98) rotate(10deg);
+    opacity: 1;
+  }
+  24% {
+    transform: scaleX(-1) translateX(-14px) scale(1.1, 0.94) rotate(-2deg);
+    opacity: 1;
+  }
+  34% {
+    transform: scaleX(-1) translateX(-10px) scale(1.06, 0.96) rotate(-1deg);
+    opacity: 1;
+  }
+  48% {
+    transform: scaleX(-1) translateX(22px) scale(1) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(-1) translateX(195px) scale(0.9) rotate(9deg);
+    opacity: 0;
+  }
+}
+
+@keyframes proposal-impact-flash {
+  0% { transform: translate(-50%, -50%) scale(0.15); opacity: 0; }
+  30% { transform: translate(-50%, -50%) scale(1.1); opacity: 0.92; }
+  100% { transform: translate(-50%, -50%) scale(1.45); opacity: 0; }
+}
+
+@keyframes proposal-shockwave {
+  0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(4.2); opacity: 0; }
+}
+
+@keyframes proposal-button-punched {
+  0% { transform: scale(1) rotate(0deg); }
+  22% { transform: scale(0.78, 1.16) rotate(-8deg); }
+  52% { transform: scale(1.1, 0.92) rotate(5deg); }
+  78% { transform: scale(0.97, 1.02) rotate(-2deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.proposal-no.is-punched {
+  animation: proposal-button-punched 340ms var(--ease-silk) both;
+}
+
+.proposal-burst-piece[data-kind="heart"] {
+  border-radius: 2px;
+  background: transparent;
+  width: 12px;
+  height: 12px;
+}
+
+.proposal-burst-piece[data-kind="sparkle"] {
+  clip-path: polygon(50% 0, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 38%);
+}
+
+/* Proposal acceptance glow + staggered certificate reveal */
+.proposal-envelope-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+}
+
+.proposal-envelope-glow {
+  position: absolute;
+  inset: -1.5rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(232, 196, 162, 0.28), rgba(214, 69, 96, 0.1) 45%, transparent 72%);
+  animation: fade-rise 850ms var(--ease-cinematic) both;
+  pointer-events: none;
+}
+
+.proposal-certificate > * {
+  animation: fade-rise 520ms var(--ease-cinematic) both;
+}
+.proposal-certificate > *:nth-child(1) { animation-delay: 40ms; }
+.proposal-certificate > *:nth-child(2) { animation-delay: 140ms; }
+.proposal-certificate > *:nth-child(3) { animation-delay: 240ms; }
+.proposal-certificate > *:nth-child(4) { animation-delay: 340ms; }
+.proposal-certificate > *:nth-child(5) { animation-delay: 440ms; }
+.proposal-certificate > *:nth-child(6) { animation-delay: 520ms; }
+.proposal-certificate > *:nth-child(7) { animation-delay: 600ms; }
+
+@keyframes memory-card-enter {
+  from { opacity: 0; transform: translateY(8px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes memory-match {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.07) rotate(-2deg); }
+  72% { transform: scale(0.98) rotate(1deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+@keyframes memory-reveal {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* View transitions */
+::view-transition-old(app-panel) {
+  animation: 180ms var(--ease-soft) both panel-share-out;
+}
+
+::view-transition-new(app-panel) {
+  animation: 280ms var(--ease-silk) both panel-share-in;
+}
+
+@keyframes panel-share-out {
+  to { opacity: 0; transform: translateX(-0.3rem) scale(0.99); }
+}
+
+@keyframes panel-share-in {
+  from { opacity: 0; transform: translateX(0.3rem) scale(0.99); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@media print {
+  .app-header,
+  .tab-navigation,
+  .make-copy-button,
+  .editor-toggle,
+  .platform-browse,
+  .platform-create,
+  .creator-account,
+  .proposal-actions,
+  .thumbprint-label,
+  .back-to-zone,
+  .letter-envelope-stage,
+  .letter-actions-row,
+  .platform-view,
+  .dashboard-view,
+  .auth-view,
+  .entry-flow,
+  .network-banner,
+  .app-loader,
+  .return-platform-pill,
+  .editor-panel,
+  .lightbox-modal {
+    display: none !important;
+  }
+
+  .app-main,
+  .proposal-mount,
+  .proposal-certificate {
+    min-height: 0;
+    padding: 0;
+  }
+
+  body,
+  .proposal-certificate {
+    background: white;
+    color: #2b1e1c;
+  }
+
+  .proposal-certificate {
+    max-width: 7.5in;
+    margin: 0.75in auto;
+    border-color: #b55d6e;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

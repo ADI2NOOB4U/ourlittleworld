@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <radialGradient id="glow1" cx="22%" cy="22%" r="60%">
+      <stop offset="0%" stop-color="#d64560" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#0e080c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="84%" cy="76%" r="55%">
+      <stop offset="0%" stop-color="#e8c4a2" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#0e080c" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#0e080c"/>
+  <rect width="1200" height="630" fill="url(#glow1)"/>
+  <rect width="1200" height="630" fill="url(#glow2)"/>
+  <rect x="36" y="36" width="1128" height="558" rx="20" fill="none" stroke="#e8c4a2" stroke-opacity="0.22" stroke-width="1.5"/>
+
+  <!-- Left editorial copy -->
+  <g transform="translate(84, 88)" stroke="#e8c4a2" fill="none" stroke-width="1.5">
+    <circle cx="24" cy="24" r="20" stroke-opacity="0.45"/>
+    <ellipse cx="24" cy="24" rx="20" ry="8" transform="rotate(-28 24 24)"/>
+    <circle cx="24" cy="24" r="3.5" fill="#e8c4a2" stroke="none"/>
+  </g>
+  <text x="148" y="118" fill="#e8c4a2" font-family="Georgia, serif" font-size="24" letter-spacing="1.5">Our Little World</text>
+
+  <text x="84" y="252" fill="#f8f0ec" font-family="Georgia, serif" font-size="60" font-weight="500">Make a little world</text>
+  <text x="84" y="324" fill="#f8f0ec" font-family="Georgia, serif" font-size="60" font-weight="500">for someone you love.</text>
+
+  <text x="84" y="394" fill="#b9a8ae" font-family="sans-serif" font-size="24">Memories, favourite songs, handwritten letters,</text>
+  <text x="84" y="428" fill="#b9a8ae" font-family="sans-serif" font-size="24">and quiet surprises—kept in one personal space.</text>
+
+  <rect x="84" y="476" width="248" height="52" rx="8" fill="#d64560"/>
+  <text x="208" y="509" text-anchor="middle" fill="#fff9f7" font-family="sans-serif" font-size="18" font-weight="600">Create Your Little World</text>
+
+  <!-- Right cohesive keepsake envelope & vinyl -->
+  <g transform="translate(755, 130)">
+    <rect x="0" y="0" width="356" height="370" rx="18" fill="#160e14" stroke="#e8c4a2" stroke-opacity="0.28" stroke-width="1.5"/>
+    <!-- Mini Polaroid -->
+    <rect x="34" y="34" width="160" height="142" rx="6" fill="#1d131b" stroke="#ffffff" stroke-opacity="0.14"/>
+    <rect x="46" y="46" width="136" height="92" rx="3" fill="#2a1622"/>
+    <circle cx="145" cy="76" r="18" fill="#e8c4a2" fill-opacity="0.35"/>
+    <text x="48" y="160" fill="#e8c4a2" font-family="Georgia, serif" font-style="italic" font-size="14">Oct 14 · Us</text>
+
+    <!-- Mini Vinyl -->
+    <circle cx="272" cy="105" r="46" fill="#1d131b" stroke="#e8c4a2" stroke-opacity="0.45" stroke-width="1.5"/>
+    <circle cx="272" cy="105" r="16" fill="#d64560"/>
+    <circle cx="272" cy="105" r="5" fill="#e8c4a2"/>
+
+    <!-- Sealed Envelope -->
+    <rect x="34" y="206" width="288" height="130" rx="8" fill="#191017" stroke="#e8c4a2" stroke-opacity="0.35" stroke-width="1.5"/>
+    <polygon points="34,206 322,206 178,286" fill="#1d131b" stroke="#e8c4a2" stroke-opacity="0.3"/>
+    <circle cx="178" cy="272" r="20" fill="#d64560" stroke="#e8c4a2" stroke-width="1.5"/>
+  </g>
+</svg>

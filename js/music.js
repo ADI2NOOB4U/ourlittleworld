@@ -1,0 +1,407 @@
+import { tracks as defaultTracks } from "../data/tracks.js";
+import { getMediaUrl } from "./storage.js";
+
+const CROSSFADE_MS = 180;
+let audio;
+let playButton;
+let muteButton;
+let statusLabel;
+let currentSrc = "";
+let activeTrackId = "";
+let activeTab = "home";
+let shouldPlay = false;
+let firstInteractionHandled = false;
+let transitionId = 0;
+let tracks = defaultTracks;
+let playlistConfig = { enabled: true, autoplay: false, defaultTrackId: "", tracks: [] };
+let playbackState = "idle"; // idle | loading | playing | paused | error
+
+function emitState(extra = {}) {
+  window.dispatchEvent(new CustomEvent("our-world:musicstate", {
+    detail: {
+      state: playbackState,
+      trackId: activeTrackId,
+      src: currentSrc,
+      muted: Boolean(audio?.muted),
+      ...extra,
+    },
+  }));
+}
+
+function setStatus(message, nextState = playbackState) {
+  playbackState = nextState;
+  if (statusLabel) statusLabel.textContent = message;
+  emitState({ message });
+}
+
+function updateControls() {
+  if (!playButton || !audio) return;
+
+  const isPlaying = !audio.paused && !audio.ended;
+  playButton.textContent = isPlaying ? "Pause" : "Play";
+  playButton.setAttribute("aria-label", isPlaying ? "Pause music" : "Play music");
+
+  if (muteButton) {
+    muteButton.textContent = audio.muted ? "Unmute" : "Mute";
+    muteButton.setAttribute("aria-label", audio.muted ? "Unmute music" : "Mute music");
+    muteButton.setAttribute("aria-pressed", String(audio.muted));
+  }
+  emitState();
+}
+
+function fadeVolume(from, to, duration, onComplete) {
+  const startedAt = performance.now();
+  const localTransition = ++transitionId;
+
+  function step(now) {
+    if (localTransition !== transitionId) return;
+
+    const progress = Math.min((now - startedAt) / duration, 1);
+    audio.volume = from + (to - from) * progress;
+
+    if (progress < 1) {
+      requestAnimationFrame(step);
+    } else if (onComplete) {
+      onComplete();
+    }
+  }
+
+  requestAnimationFrame(step);
+}
+
+async function resolveTrackSource(track) {
+  if (!track) return "";
+  if (track.mediaId) {
+    const blobUrl = await getMediaUrl(track.mediaId);
+    if (blobUrl) return blobUrl;
+  }
+  return (track.src || "").trim();
+}
+
+function findTrackForRoute(route, fallbackTabId = null) {
+  if (playlistConfig?.enabled === false) return null;
+
+  const list = Array.isArray(playlistConfig?.tracks) ? playlistConfig.tracks : [];
+  if (list.length) {
+    // 1. Exact route assignment
+    const byRoute = list.find((t) => Array.isArray(t.sectionAssignments) && t.sectionAssignments.includes(route));
+    if (byRoute && (byRoute.src || byRoute.mediaId)) return byRoute;
+
+    // 2. Parent tab assignment
+    if (fallbackTabId) {
+      const byParent = list.find((t) => Array.isArray(t.sectionAssignments) && t.sectionAssignments.includes(fallbackTabId));
+      if (byParent && (byParent.src || byParent.mediaId)) return byParent;
+    }
+
+    // 3. Default track
+    if (playlistConfig.defaultTrackId) {
+      const def = list.find((t) => t.id === playlistConfig.defaultTrackId);
+      if (def && (def.src || def.mediaId)) return def;
+    }
+
+    // 4. First valid track in playlist
+    const firstValid = list.find((t) => t.src || t.mediaId);
+    if (firstValid) return firstValid;
+  }
+
+  // Fallback to legacy per-tab track map
+  if (tracks[route]?.src) return { id: route, ...tracks[route] };
+  if (fallbackTabId && tracks[fallbackTabId]?.src) return { id: fallbackTabId, ...tracks[fallbackTabId] };
+  return tracks[route] || (fallbackTabId ? tracks[fallbackTabId] : null);
+}
+
+async function startPlayback(trackTitle = "") {
+  if (!audio?.src || !currentSrc) return;
+
+  shouldPlay = true;
+  try {
+    setStatus("Loading…", "loading");
+    await audio.play();
+    setStatus(trackTitle || "Music", "playing");
+  } catch {
+    shouldPlay = false;
+    setStatus("Select play to start music", "paused");
+  }
+  updateControls();
+}
+
+function stopForMissingTrack(message = "Soundtrack") {
+  ++transitionId;
+  shouldPlay = false;
+  currentSrc = "";
+  activeTrackId = "";
+  if (audio) {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+    audio.volume = 1;
+  }
+  setStatus(message, "idle");
+  updateControls();
+}
+
+async function loadAndCrossfade(track, { forcePlay = false } = {}) {
+  if (!audio) return;
+  const destinationSrc = await resolveTrackSource(track);
+  if (!destinationSrc) {
+    stopForMissingTrack();
+    return;
+  }
+
+  if (currentSrc === destinationSrc) {
+    activeTrackId = track.id || activeTrackId;
+    if (forcePlay || shouldPlay) await startPlayback(track.title);
+    else updateControls();
+    return;
+  }
+
+  const wasPlaying = forcePlay || shouldPlay || !audio.paused;
+  activeTrackId = track.id || "";
+
+  fadeVolume(audio.volume, 0, CROSSFADE_MS, () => {
+    audio.pause();
+    audio.src = destinationSrc;
+    audio.preload = "none";
+    currentSrc = destinationSrc;
+
+    const beginDestination = () => {
+      audio.volume = 0;
+      if (wasPlaying) {
+        shouldPlay = true;
+        audio.play().then(() => {
+          fadeVolume(0, 1, CROSSFADE_MS);
+          setStatus(track.title || "Music", "playing");
+          updateControls();
+        }).catch(() => {
+          shouldPlay = false;
+          setStatus("Select play to start music", "paused");
+          updateControls();
+        });
+      } else {
+        audio.volume = 1;
+        setStatus(track.title || "Music", "paused");
+        updateControls();
+      }
+    };
+
+    if (wasPlaying) {
+      setStatus("Loading…", "loading");
+      audio.addEventListener("canplay", beginDestination, { once: true });
+      audio.load();
+    } else {
+      beginDestination();
+    }
+  });
+}
+
+export function setMusicTab(tabId, fallbackTabId = null) {
+  const candidate = findTrackForRoute(tabId, fallbackTabId);
+  if (!candidate) {
+    if (playlistConfig?.enabled === false) stopForMissingTrack("Music paused");
+    return;
+  }
+  activeTab = tabId || fallbackTabId || activeTab;
+  loadAndCrossfade(candidate);
+}
+
+export function setPlaylistConfig(nextPlaylist, nextTracks = tracks) {
+  playlistConfig = nextPlaylist || playlistConfig;
+  tracks = nextTracks || tracks;
+  if (playlistConfig?.enabled === false) {
+    stopForMissingTrack("Music disabled");
+  }
+}
+
+export async function previewTrack(track) {
+  if (!audio || !track) return;
+  const resolved = await resolveTrackSource(track);
+  if (!resolved) {
+    setStatus("No audio source", "error");
+    return;
+  }
+  if (currentSrc === resolved && !audio.paused) {
+    shouldPlay = false;
+    fadeVolume(audio.volume, 0, 120, () => {
+      audio.pause();
+      audio.volume = 1;
+      setStatus(track.title || "Paused", "paused");
+      updateControls();
+    });
+    return;
+  }
+  await loadAndCrossfade(track, { forcePlay: true });
+}
+
+export function stopPreview() {
+  if (!audio) return;
+  shouldPlay = false;
+  audio.pause();
+  audio.volume = 1;
+  setStatus("Paused", "paused");
+  updateControls();
+}
+
+export function getPlaybackState() {
+  return {
+    state: playbackState,
+    trackId: activeTrackId,
+    isPlaying: Boolean(audio && !audio.paused && !audio.ended),
+    muted: Boolean(audio?.muted),
+    volume: audio ? audio.volume : 1,
+    currentTime: audio ? audio.currentTime : 0,
+    duration: audio && Number.isFinite(audio.duration) ? audio.duration : 0,
+  };
+}
+
+let preDuckPaused = false;
+let preDuckVolume = 1;
+
+export function duckMusic() {
+  if (!audio) return;
+  preDuckPaused = audio.paused;
+  preDuckVolume = audio.volume;
+  if (!audio.paused) {
+    fadeVolume(audio.volume, 0, 180, () => {
+      audio.pause();
+    });
+  }
+}
+
+export function restoreMusic() {
+  if (!audio) return;
+  if (!preDuckPaused) {
+    audio.play().then(() => {
+      fadeVolume(audio.volume, preDuckVolume || 1, 220);
+    }).catch(() => {});
+  }
+}
+
+export function setVolume(value) {
+  if (!audio) return;
+  const clamped = Math.min(1, Math.max(0, Number(value)));
+  audio.volume = Number.isFinite(clamped) ? clamped : 1;
+  emitState({ volume: audio.volume });
+}
+
+export function seekTo(seconds) {
+  if (!audio || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+  audio.currentTime = Math.min(audio.duration, Math.max(0, Number(seconds) || 0));
+}
+
+export async function playNext() {
+  const list = (playlistConfig?.tracks || []).filter((t) => t.src || t.mediaId);
+  if (!list.length) return;
+  const idx = list.findIndex((t) => t.id === activeTrackId);
+  const next = list[(idx + 1) % list.length];
+  await loadAndCrossfade(next, { forcePlay: true });
+}
+
+export async function playPrev() {
+  const list = (playlistConfig?.tracks || []).filter((t) => t.src || t.mediaId);
+  if (!list.length) return;
+  const idx = list.findIndex((t) => t.id === activeTrackId);
+  const prev = list[(idx - 1 + list.length) % list.length];
+  await loadAndCrossfade(prev, { forcePlay: true });
+}
+
+export async function startMusic() {
+  const track = findTrackForRoute(activeTab);
+  if (!track) {
+    setStatus("No songs yet", "idle");
+    return;
+  }
+  shouldPlay = true;
+  await loadAndCrossfade(track, { forcePlay: true });
+}
+
+export function initMusic(trackConfig = defaultTracks, initialPlaylist = null) {
+  tracks = trackConfig;
+  if (initialPlaylist) playlistConfig = initialPlaylist;
+
+  audio = document.querySelector("#world-audio") || document.createElement("audio");
+  if (!audio.id) {
+    audio.id = "world-audio";
+    audio.preload = "none";
+    document.body.append(audio);
+  }
+
+  playButton = document.querySelector("#music-play");
+  muteButton = document.querySelector("#music-mute");
+  statusLabel = document.querySelector("#music-status");
+
+  audio.addEventListener("error", () => {
+    if (currentSrc) {
+      stopForMissingTrack("Track unavailable");
+      playbackState = "error";
+      emitState({ message: "Track unavailable" });
+    }
+  });
+  audio.addEventListener("ended", () => {
+    shouldPlay = false;
+    setStatus("Ended", "paused");
+    updateControls();
+  });
+  audio.addEventListener("play", () => {
+    playbackState = "playing";
+    updateControls();
+  });
+  audio.addEventListener("pause", () => {
+    if (playbackState === "playing") playbackState = "paused";
+    updateControls();
+  });
+  audio.addEventListener("timeupdate", () => {
+    emitState({
+      currentTime: audio.currentTime,
+      duration: Number.isFinite(audio.duration) ? audio.duration : 0,
+    });
+  });
+
+  playButton?.addEventListener("click", () => {
+    if (audio.paused) {
+      if (currentSrc) startPlayback(statusLabel?.textContent || "Music");
+      else {
+        const track = findTrackForRoute(activeTab);
+        if (track) loadAndCrossfade(track, { forcePlay: true });
+        else setStatus("No track configured", "idle");
+      }
+    } else {
+      shouldPlay = false;
+      fadeVolume(audio.volume, 0, 120, () => {
+        audio.pause();
+        audio.volume = 1;
+        setStatus("Paused", "paused");
+        updateControls();
+      });
+    }
+  });
+
+  muteButton?.addEventListener("click", () => {
+    audio.muted = !audio.muted;
+    updateControls();
+  });
+
+  const handleFirstInteraction = () => {
+    if (firstInteractionHandled) return;
+    firstInteractionHandled = true;
+    if (!playlistConfig?.autoplay) return;
+    const track = findTrackForRoute(activeTab);
+    if (track) {
+      shouldPlay = true;
+      loadAndCrossfade(track, { forcePlay: true });
+    }
+  };
+
+  document.addEventListener("pointerdown", handleFirstInteraction, { once: true });
+  document.addEventListener("keydown", handleFirstInteraction, { once: true });
+
+  window.addEventListener("our-world:tabchange", (event) => {
+    const route = event.detail?.route || event.detail?.tab || "home";
+    const parentTab = event.detail?.tab || "home";
+    setMusicTab(route, parentTab);
+  });
+
+  const initialHash = window.location.hash.slice(1);
+  activeTab = initialHash || "home";
+  setStatus("Music", "idle");
+  updateControls();
+}
