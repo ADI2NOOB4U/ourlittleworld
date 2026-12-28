@@ -812,9 +812,9 @@ Built with Express, Zod, ioredis, mysql2, bcryptjs and Helmet. Fonts served by G
 
 **Developer / Creator:** `AMIGO` · [GitHub](https://github.com/ADI2NOOB4U)
 
-`[Website](https://ourlittleworld.adityasam2007.workers.dev)` · `[ PROJECT DEMO VIDEO URL ]`
+[Website](https://ourlittleworld.adityasam2007.workers.dev) · `[ PROJECT DEMO VIDEO URL ]`
 
-**Contact:** `[Email](adityasam2007@gmail.com)`
+**Contact:** [Email](adityasam2007@gmail.com)
 
 *Make something they will open twice.*
 
