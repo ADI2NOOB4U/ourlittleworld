@@ -82,6 +82,9 @@ const fx = (type, enabled = true, intensity = 0.65, speed = 1, trigger = "scroll
 
 export const DEFAULT_CINEMATIC_CONFIG = {
   profile: "balanced",
+  dimensionMode: "3d",
+  depthIntensity: 0.65,
+  perspectiveStrength: 1000,
   pages: {
     home: [
       fx("sunset-scroll", true, 0.7, 1, "scroll"),
@@ -156,6 +159,9 @@ function clamp(num, min, max, fallback) {
 export function normalizeCinematicConfig(raw) {
   const input = raw && typeof raw === "object" ? raw : {};
   const profile = VALID_PROFILES.has(input.profile) ? input.profile : "balanced";
+  const dimensionMode = input.dimensionMode === "2d" ? "2d" : "3d";
+  const depthIntensity = clamp(input.depthIntensity, 0, 1, 0.65);
+  const perspectiveStrength = Math.round(clamp(input.perspectiveStrength, 600, 1600, 1000));
   const pages = {};
   const sourcePages = input.pages && typeof input.pages === "object" ? input.pages : {};
 
@@ -180,7 +186,7 @@ export function normalizeCinematicConfig(raw) {
     pages[page.id] = cleaned;
   }
 
-  return { profile, pages };
+  return { profile, dimensionMode, depthIntensity, perspectiveStrength, pages };
 }
 
 export function getPageEffect(config, pageId, effectType) {
@@ -564,6 +570,11 @@ export function createCinematicEngine({ getConfig } = {}) {
     const prevPage = activePage;
     activePage = pageId || "home";
     const fxMap = getEffectsMap(activePage);
+    const use3d = config.dimensionMode === "3d" && config.profile !== "low" && !reducedMotion();
+
+    document.body.classList.toggle("fx-3d-enabled", use3d);
+    document.body.style.setProperty("--fx-perspective", `${config.perspectiveStrength}px`);
+    document.body.style.setProperty("--fx-depth", String(use3d ? config.depthIntensity : 0));
 
     document.body.classList.toggle("fx-liquid-glass", fxMap.has("liquid-glass"));
     document.body.classList.toggle("fx-logo-menu", fxMap.has("logo-menu"));

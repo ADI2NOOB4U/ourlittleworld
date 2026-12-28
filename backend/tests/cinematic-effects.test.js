@@ -167,3 +167,37 @@ test('login modal pauses background effects, eliminates ripple reflow, and drops
   assert.ok(authViewBlock.length > 0);
   assert.doesNotMatch(authViewBlock, /backdrop-filter/);
 });
+
+test('editor.js scopes savedWebsite outside if(onSave) and bounds retries without retrying permanent HTTP errors', async () => {
+  const editorSrc = await fs.readFile(new URL('../../js/editor.js', import.meta.url), 'utf8');
+  assert.match(editorSrc, /let savedWebsite = null;\s*try\s*\{\s*if \(onSave\)\s*\{\s*savedWebsite = await onSave/);
+  assert.match(editorSrc, /const isPermanent = \[400, 401, 403, 404, 413, 422\]\.includes\(status\)/);
+  assert.match(editorSrc, /const MAX_RETRY_ATTEMPTS = 3;/);
+});
+
+test('app.js excludes previewMode from inLandingMode, rejects missing preview ID, and caches CSRF', async () => {
+  const appSrc = await fs.readFile(new URL('../../js/app.js', import.meta.url), 'utf8');
+  assert.match(appSrc, /const previewMode = params\.get\("mode"\) === "preview";/);
+  assert.match(appSrc, /!previewMode/);
+  assert.match(appSrc, /if \(previewMode && !websiteId && !requestedDraftKey && !publicSlug\)/);
+  assert.match(appSrc, /async function fetchWebsiteCsrf/);
+  assert.match(appSrc, /return websiteApi\(path, options, true\)/);
+});
+
+test('3D depth mode settings normalize safely and CSS defines fx-3d-enabled rules', async () => {
+  const norm = normalizeCinematicConfig({
+    dimensionMode: '3d',
+    depthIntensity: 2.5,
+    perspectiveStrength: 9999,
+  });
+  assert.equal(norm.dimensionMode, '3d');
+  assert.equal(norm.depthIntensity, 1);
+  assert.equal(norm.perspectiveStrength, 1600);
+
+  const flat = normalizeCinematicConfig({ dimensionMode: '2d' });
+  assert.equal(flat.dimensionMode, '2d');
+
+  const fxCssSrc = await fs.readFile(new URL('../../css/cinematic-effects.css', import.meta.url), 'utf8');
+  assert.match(fxCssSrc, /body\.fx-3d-enabled/);
+  assert.match(fxCssSrc, /translateZ\(/);
+});

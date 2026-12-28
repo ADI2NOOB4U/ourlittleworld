@@ -589,6 +589,57 @@ body.fx-origin-menu .studio-panel {
   .fx-flashlight-exit { top: 12px; right: 12px; padding: 8px 14px; font-size: 12px; }
 }
 
+/* --- Real CSS 3D Depth Mode (disabled automatically in Low profile & reduced motion) --- */
+body.fx-3d-enabled [data-fx-portal="true"],
+body.fx-3d-enabled [data-fx-grid-collage="true"],
+body.fx-3d-enabled [data-fx-record-wall="true"],
+body.fx-3d-enabled [data-fx-walkthrough="true"] {
+  perspective: var(--fx-perspective, 1000px);
+  transform-style: preserve-3d;
+}
+body.fx-3d-enabled [data-fx-portal="true"] img {
+  transform: perspective(var(--fx-perspective, 1000px))
+    translateZ(calc(var(--portal-p, 0) * var(--fx-depth, 0.65) * 42px))
+    scale(calc(1 + var(--portal-p, 0) * var(--portal-scale, 0.16)));
+}
+body.fx-3d-enabled [data-fx-record-wall="true"]:hover {
+  transform: perspective(var(--fx-perspective, 1000px))
+    translateY(-6px)
+    translateZ(calc(var(--fx-depth, 0.65) * 28px))
+    rotateY(-6deg)
+    rotateX(3deg);
+}
+body.fx-3d-enabled [data-fx-grid-collage="true"]:nth-child(odd):hover {
+  transform: perspective(var(--fx-perspective, 1000px))
+    translateY(-5px)
+    translateZ(calc(var(--fx-depth, 0.65) * 24px))
+    rotateY(4deg);
+}
+body.fx-3d-enabled [data-fx-grid-collage="true"]:nth-child(even):hover {
+  transform: perspective(var(--fx-perspective, 1000px))
+    translateY(-5px)
+    translateZ(calc(var(--fx-depth, 0.65) * 18px))
+    rotateY(-4deg);
+}
+body.fx-3d-enabled [data-fx-warped-grid="true"] {
+  transform: perspective(var(--fx-perspective, 1000px))
+    rotateX(calc(var(--warp-rx, 0deg) * var(--fx-depth, 0.65)))
+    rotateY(calc(var(--warp-ry, 0deg) * var(--fx-depth, 0.65)));
+}
+body.fx-3d-enabled [data-fx-walkthrough="true"].is-revealed {
+  transform: perspective(var(--fx-perspective, 1000px)) translateZ(calc(var(--fx-depth, 0.65) * 16px));
+}
+body.fx-3d-enabled [data-fx-parallax="true"] {
+  transform: perspective(var(--fx-perspective, 1000px))
+    translate3d(0, var(--parallax-y, 0px), calc(var(--fx-depth, 0.65) * 14px));
+}
+body.fx-3d-enabled .fx-book-flip-enter {
+  animation-name: fx-book-flip-in;
+}
+body.fx-3d-enabled .fx-rift-overlay {
+  transform: perspective(var(--fx-perspective, 1000px)) translateZ(20px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cinematic-ripple,
   .fx-paper-burn-overlay,

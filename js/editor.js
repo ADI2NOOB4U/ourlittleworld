@@ -292,9 +292,10 @@ export function initEditor({
       return { ...localResult, failed: true };
     }
     setStatus("Saving…", "saving");
+    let savedWebsite = null;
     try {
       if (onSave) {
-        const savedWebsite = await onSave(snapshot, {
+        savedWebsite = await onSave(snapshot, {
           expectedUpdatedAt: force ? null : knownServerUpdatedAt,
           force,
         });
@@ -311,7 +312,7 @@ export function initEditor({
         conflictServerWebsite = null;
         setStatus(savedWebsite?.localOnly ? "Saved on this device" : label, "saved");
       }
-      return localResult;
+      return { ...localResult, savedWebsite };
     } catch (error) {
       if (seq < saveSeq) return localResult;
       if (error?.status === 409) {
@@ -320,9 +321,21 @@ export function initEditor({
         renderStudio();
         return { ok: false, conflict: true, error: error.message };
       }
+      const status = Number(error?.status || 0);
+      const isPermanent = [400, 401, 403, 404, 413, 422].includes(status);
+      if (isPermanent) {
+        retryAttempts = 0;
+        setStatus(error?.message ? `Save failed: ${error.message}` : `Save failed (HTTP ${status})`, "error");
+        return { ok: false, failed: true, permanent: true, error: error.message || "Could not save" };
+      }
+      const MAX_RETRY_ATTEMPTS = 3;
       retryAttempts += 1;
+      if (retryAttempts > MAX_RETRY_ATTEMPTS) {
+        setStatus("Save failed — click Save to retry", "error");
+        return { ok: false, failed: true, error: error.message || "Could not save" };
+      }
       const delay = Math.min(15000, 2000 * Math.pow(2, Math.min(retryAttempts - 1, 3)));
-      setStatus("Save failed — retrying…", "error");
+      setStatus(`Save failed — retrying (${retryAttempts}/${MAX_RETRY_ATTEMPTS})…`, "error");
       retryTimer = window.setTimeout(() => {
         if (isDirty) void persistNow("Saved");
       }, delay);
@@ -2481,11 +2494,54 @@ export function initEditor({
     });
 
     const activeProfObj = PERFORMANCE_PROFILES.find((p) => p.id === fxConfig.profile) || PERFORMANCE_PROFILES[1];
+    const modeRow = el("div", { className: "studio-fx-profile-row" }, [
+      { id: "2d", label: "2D Flat" },
+      { id: "3d", label: "3D Depth" },
+    ].map((m) => el("button", {
+      type: "button",
+      className: `studio-fx-profile-btn${(fxConfig.dimensionMode || "3d") === m.id ? " is-active" : ""}`,
+      textContent: m.label,
+      onClick: () => {
+        config.cinematic = { ...fxConfig, dimensionMode: m.id };
+        scheduleUpdate({ immediateSave: false });
+        renderStudio();
+      },
+    })));
+    const depthInput = el("input", {
+      type: "range", min: "0", max: "1", step: "0.05",
+      value: String(fxConfig.depthIntensity ?? 0.65),
+      "aria-label": "3D depth intensity",
+      onInput: (ev) => {
+        config.cinematic = { ...fxConfig, depthIntensity: Number(ev.target.value) };
+        scheduleUpdate({ immediateSave: false });
+      },
+    });
+    const perspectiveInput = el("input", {
+      type: "range", min: "600", max: "1600", step: "50",
+      value: String(fxConfig.perspectiveStrength ?? 1000),
+      "aria-label": "3D perspective strength",
+      onInput: (ev) => {
+        config.cinematic = { ...fxConfig, perspectiveStrength: Number(ev.target.value) };
+        scheduleUpdate({ immediateSave: false });
+      },
+    });
+
     const blocks = [
       el("fieldset", {}, [
         el("legend", { textContent: "Performance Profile" }),
         profileRow,
         el("p", { className: "studio-fx-desc", textContent: activeProfObj.description }),
+      ]),
+      el("fieldset", {}, [
+        el("legend", { textContent: "2D / 3D Depth Mode" }),
+        modeRow,
+        fxConfig.dimensionMode !== "2d"
+          ? el("div", { className: "studio-fx-controls" }, [
+            makeField(`Depth (${fxConfig.depthIntensity ?? 0.65})`, depthInput),
+            makeField(`Perspective (${fxConfig.perspectiveStrength ?? 1000}px)`, perspectiveInput),
+          ])
+          : null,
+        el("p", { className: "studio-fx-desc", textContent: "Low performance profile and reduced-motion automatically stay in smooth 2D mode." }),
       ]),
       el("fieldset", {}, [
         el("legend", { textContent: "Select Page or Section" }),

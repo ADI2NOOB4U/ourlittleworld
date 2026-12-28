@@ -65,9 +65,10 @@ initMotion({ cinematic: !editorMode || isPublishedView });
 const creatorSession = creatorAuth.getSession();
 const requestedDraftKey = params.get("draftKey");
 const creatorId = params.get("creator") || creatorSession?.id;
+const previewMode = params.get("mode") === "preview";
 const hasRomanticHash = /^#(our-story|memories|music|game-zone|memory-match|love-quiz|catch-hearts|unscramble-love|surprises|heart-rose|flower-garden|pose-camera|roblox-surprise|optional-surprises|surprise|love-letter)$/.test(window.location.hash);
 const hasPublicHash = /^#(feedback|contact|support)$/.test(window.location.hash);
-let inLandingMode = !isPublishedView && !editorMode && !requestedDraftKey && !params.get("creator") && viewParam !== "world" && (!hasRomanticHash || hasPublicHash);
+let inLandingMode = !isPublishedView && !editorMode && !previewMode && !requestedDraftKey && !params.get("creator") && viewParam !== "world" && (!hasRomanticHash || hasPublicHash);
 const draftKey = requestedDraftKey || (creatorId
   ? `our-little-world:draft:creator:${creatorId}:${websiteId || demoWebsite.publishing.slug}`
   : `our-little-world:draft:public-template:${websiteId || demoWebsite.publishing.slug}`);
@@ -75,6 +76,9 @@ const draftKey = requestedDraftKey || (creatorId
 let savedDraft = decodedPublished || null;
 let serverDraftUpdatedAt = null;
 let publicUnavailable = false;
+if (previewMode && !websiteId && !requestedDraftKey && !publicSlug) {
+  publicUnavailable = true;
+}
 let publicPasswordRequired = false;
 let publicCaptchaRequired = false;
 let publicGuestAccess = { enabled: false, code: "" };
@@ -1519,13 +1523,28 @@ if (editorMode && !creatorAuth.isAuthenticated()) {
   creatorAuth.openDashboard();
 }
 
-async function websiteApi(path, options = {}) {
+let cachedWebsiteCsrf = null;
+
+async function fetchWebsiteCsrf({ force = false } = {}) {
+  if (!force && cachedWebsiteCsrf) return cachedWebsiteCsrf;
+  const csrfResponse = await fetch(`${apiBase}/api/auth/csrf`, { credentials: "include" });
+  if (!csrfResponse.ok) {
+    const err = new Error(`Security session unavailable (HTTP ${csrfResponse.status}).`);
+    err.status = csrfResponse.status;
+    err.code = "CSRF_FETCH_FAILED";
+    throw err;
+  }
+  const { csrfToken } = await csrfResponse.json();
+  cachedWebsiteCsrf = csrfToken;
+  return csrfToken;
+}
+
+async function websiteApi(path, options = {}, _retried = false) {
   const method = options.method || "GET";
   const headers = new Headers(options.headers || {});
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
-    const csrfResponse = await fetch(`${apiBase}/api/auth/csrf`, { credentials: "include" });
-    if (!csrfResponse.ok) throw new Error("Security session unavailable");
-    const { csrfToken } = await csrfResponse.json();
+  const needsCsrf = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
+  if (needsCsrf) {
+    const csrfToken = await fetchWebsiteCsrf();
     headers.set("X-CSRF-Token", csrfToken);
   }
   if (options.body) headers.set("Content-Type", "application/json");
@@ -1536,8 +1555,13 @@ async function websiteApi(path, options = {}) {
     body: options.body,
   });
   const data = response.status === 204 ? null : await response.json().catch(() => null);
+  if (needsCsrf && !_retried && response.status === 403 && data?.error === "CSRF_INVALID") {
+    cachedWebsiteCsrf = null;
+    await fetchWebsiteCsrf({ force: true });
+    return websiteApi(path, options, true);
+  }
   if (!response.ok) {
-    const err = new Error(data?.message || "The website could not be updated.");
+    const err = new Error(data?.message || `The website could not be updated (HTTP ${response.status}).`);
     err.status = response.status;
     err.code = data?.error || null;
     err.payload = data;
