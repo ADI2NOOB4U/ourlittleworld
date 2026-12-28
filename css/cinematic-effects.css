@@ -327,6 +327,21 @@ body.fx-liquid-glass .nav-link:hover {
   line-height: 1.4;
 }
 
+@media (max-width: 640px) {
+  .studio-fx-controls {
+    grid-template-columns: 1fr;
+  }
+  .studio-fx-card-head {
+    flex-wrap: wrap;
+  }
+  .fx-flashlight-exit {
+    top: 12px;
+    right: 12px;
+    padding: 8px 14px;
+    font-size: 12px;
+  }
+}
+
 /* --- Reduced motion accessibility fallback --- */
 @media (prefers-reduced-motion: reduce) {
   .cinematic-ripple,
