@@ -11,5 +11,6 @@ export function getApiBase() {
       return `http://${hostname}:3001`;
     }
   }
+  if (typeof document === "undefined") return "";
   return document.querySelector('meta[name="api-base"]')?.content?.trim().replace(/\/$/, "") || "";
 }

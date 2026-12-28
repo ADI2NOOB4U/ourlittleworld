@@ -30,7 +30,7 @@ app.use(helmet({
       defaultSrc: ["'self'"],
       baseUri: ["'self'"],
       frameAncestors: ["'none'"],
-      imgSrc: ["'self'", 'data:', 'blob:', 'https://*.googleusercontent.com'],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
       mediaSrc: ["'self'", 'blob:', 'https:'],
       connectSrc: ["'self'", 'https://accounts.google.com', 'https://challenges.cloudflare.com'],
       scriptSrc: ["'self'", 'https://accounts.google.com', 'https://challenges.cloudflare.com'],
@@ -54,7 +54,14 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
 }));
-app.use(express.json({ limit: '100kb' }));
+const defaultJsonParser = express.json({ limit: '100kb' });
+function isScopedLargeJsonRoute(req) {
+  if (req.method === 'POST' && req.path === '/api/websites') return true;
+  if (req.method === 'PUT' && /^\/api\/websites\/[^/]+$/.test(req.path)) return true;
+  if (req.method === 'POST' && /^\/api\/websites\/[^/]+\/media$/.test(req.path)) return true;
+  return false;
+}
+app.use((req, res, next) => (isScopedLargeJsonRoute(req) ? next() : defaultJsonParser(req, res, next)));
 app.use(cookieParser());
 app.use(verifyCsrf);
 
@@ -137,4 +144,8 @@ async function startServer() {
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
-await startServer();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await startServer();
+}
+
+export { app };

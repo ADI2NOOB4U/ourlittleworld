@@ -575,6 +575,26 @@ export function decodePublishedWorld(token) {
   }
 }
 
+export function sanitizeSafeImageUrl(rawUrl) {
+  const value = String(rawUrl || "").trim();
+  if (!value) return "";
+  const lower = value.toLowerCase();
+  if (lower.startsWith("javascript:") || lower.startsWith("vbscript:") || lower.startsWith("http://")) {
+    return "";
+  }
+  if (lower.startsWith("blob:") || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(value)) {
+    return value;
+  }
+  if (value.startsWith("/") && !value.startsWith("//")) return value;
+  if (/^assets\/[a-z0-9._/-]+$/i.test(value)) return value;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" ? parsed.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
 export function buildPublishedShareUrl(config, { draftKey = "", customBaseUrl = "" } = {}) {
   const { token, hasLocalOnlyMedia, tooLargeForUrl } = encodePublishedWorld(config);
   const cleanCustom = String(customBaseUrl || "").trim();
