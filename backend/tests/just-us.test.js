@@ -8,12 +8,12 @@ import {
   DEFAULT_JUST_US_CONFIG,
   normalizeJustUsConfig,
   sanitizeJustUsForPublic,
-} from '../../js/just-us.js';
+} from '../../frontend/js/just-us.js';
 import { sanitizePublishedConfig } from '../src/models/websiteModel.js';
-import { demoWebsite, normalizeWebsiteConfig } from '../../data/content.js';
+import { demoWebsite, normalizeWebsiteConfig } from '../../frontend/data/content.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, '../..');
+const ROOT = path.resolve(__dirname, '../../frontend');
 
 test('Just Us is disabled by default on demoWebsite and legacy configs', () => {
   assert.equal(demoWebsite.features.justUs, false);

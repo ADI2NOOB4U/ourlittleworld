@@ -22,7 +22,7 @@ import { initAppLoader, initNetworkStatus } from "./loader.js";
 import { initPublicPages } from "./public-pages.js?v=3";
 import { getApiBase } from "./api-base.js";
 import { createTurnstileWidget } from "./turnstile.js";
-import { getPreferredVariantId } from "./storage.js";
+import { getPreferredVariantId, sanitizeSafeImageUrl } from "./storage.js";
 
 const appLoader = initAppLoader({ slowAfterMs: 550, verySlowAfterMs: 3000 });
 initNetworkStatus();
@@ -529,7 +529,9 @@ function renderStoryTimeline() {
       img.className = "timeline-photo";
       img.alt = entry.title || "Story chapter photo";
       img.loading = "lazy";
-      if (entry.photoUrl) img.src = entry.photoUrl;
+      const safePhotoUrl = entry.photoUrl ? sanitizeSafeImageUrl(entry.photoUrl) : "";
+      if (safePhotoUrl) img.src = safePhotoUrl;
+      else if (entry.photoUrl) img.remove();
       else getMediaUrl(entry.photoId).then((url) => {
         if (url) img.src = url;
         else img.remove();
@@ -1357,7 +1359,8 @@ function refreshEntryState({ showPlatformClose = false } = {}) {
     return;
   }
 
-  const requiresEntry = config.features.entryLock && config.password.enabled;
+  const isSampleDemo = !isPublishedView && !websiteId && !editorMode && !previewMode && !requestedDraftKey;
+  const requiresEntry = !isSampleDemo && config.features.entryLock && config.password.enabled;
   if (!requiresEntry) {
     entered = true;
     appShell.classList.remove("entry-locked");
@@ -1662,7 +1665,8 @@ initEditor({
   },
 });
 
-const requiresEntry = config.features.entryLock && config.password.enabled;
+const isSampleDemoBoot = !isPublishedView && !websiteId && !editorMode && !previewMode && !requestedDraftKey;
+const requiresEntry = !isSampleDemoBoot && config.features.entryLock && config.password.enabled;
 // Enforce noindex on Creator Studio, private previews, and password-protected or unpublished views
 if (editorMode || params.get("mode") === "preview" || publicPasswordRequired || (!isPublishedView && !inLandingMode)) {
   let robotsMeta = document.querySelector('meta[name="robots"]');

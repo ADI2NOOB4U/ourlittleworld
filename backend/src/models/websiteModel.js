@@ -231,13 +231,10 @@ export function sanitizePublishedConfig(rawConfig, { passwordEnabled = false, pa
       parsed.password.enabled = Boolean(passwordEnabled);
     }
     if (parsed.guestAccess && typeof parsed.guestAccess === 'object') {
-      const displayAllowed = Boolean(parsed.guestAccess.enabled && parsed.guestAccess.showToVisitors === true);
       parsed.guestAccess = {
         enabled: Boolean(parsed.guestAccess.enabled && parsed.guestAccess.code),
-        showToVisitors: displayAllowed,
-        code: displayAllowed && typeof parsed.guestAccess.code === 'string'
-          ? parsed.guestAccess.code.trim().toUpperCase()
-          : '',
+        showToVisitors: false,
+        code: '',
       };
     }
     if (parsed.entry && typeof parsed.entry === 'object' && passwordHint) {

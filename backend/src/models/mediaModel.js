@@ -73,7 +73,8 @@ export async function findOwnedMediaForWebsite(id, websiteId, ownerId) {
 
 export async function findPublishedMedia(id) {
   const [rows] = await dbPool.execute(
-    `SELECT m.id, m.category, m.mime_type, m.size_bytes, m.storage_key, m.visibility
+    `SELECT m.id, m.website_id, m.category, m.mime_type, m.size_bytes, m.storage_key, m.visibility,
+            w.preview_password_enabled, w.preview_password_hash
      FROM website_media m
      JOIN websites w ON w.id = m.website_id
      WHERE m.id = ?
@@ -103,6 +104,22 @@ export async function revokeWebsiteMediaVisibility(websiteId, ownerId) {
     `UPDATE website_media SET visibility = 'private' WHERE website_id = ? AND owner_id = ?`,
     [websiteId, ownerId],
   );
+}
+
+export async function getUserStorageUsageBytes(ownerId) {
+  const [rows] = await dbPool.execute(
+    'SELECT COALESCE(SUM(size_bytes), 0) AS totalBytes FROM website_media WHERE owner_id = ?',
+    [ownerId],
+  );
+  return Number(rows[0]?.totalBytes || 0);
+}
+
+export async function listWebsiteMediaKeysByOwner(websiteId, ownerId) {
+  const [rows] = await dbPool.execute(
+    'SELECT storage_key FROM website_media WHERE website_id = ? AND owner_id = ?',
+    [websiteId, ownerId],
+  );
+  return rows.map((r) => r.storage_key).filter(Boolean);
 }
 
 export async function deleteWebsiteMediaByOwner(id, ownerId) {

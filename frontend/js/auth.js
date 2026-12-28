@@ -223,10 +223,12 @@ export function initCreatorAuth() {
     if (pending) sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
     lastAuthFocus = document.activeElement;
     authView.hidden = false;
-    setAuthMode("login");
+    const initialMode = pending?.intent === "create" ? "signup" : "login";
+    setAuthMode(initialMode);
     authTurnstile.mount();
     ensureGoogleButtonsRendered();
-    const firstInput = loginForm.querySelector("input");
+    const activeForm = initialMode === "signup" ? signupForm : loginForm;
+    const firstInput = activeForm.querySelector("input");
     (firstInput || getFocusableElements(authView)[0])?.focus();
   }
 

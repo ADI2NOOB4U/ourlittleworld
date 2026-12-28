@@ -11,7 +11,7 @@ import {
   getPageEffect,
   setPageEffect,
   createCinematicEngine,
-} from '../../js/cinematic-effects.js';
+} from '../../frontend/js/cinematic-effects.js';
 
 test('catalog includes all 40 required effects across 4 categories (10 each)', () => {
   assert.equal(EFFECT_CATEGORIES.length, 4);
@@ -97,9 +97,9 @@ test('createCinematicEngine is safe in non-DOM environments', () => {
 
 test('editor and index.html wire Animation Studio and cinematic stylesheet', async () => {
   const [editorSrc, htmlSrc, cssSrc] = await Promise.all([
-    fs.readFile(new URL('../../js/editor.js', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../../index.html', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../../css/cinematic-effects.css', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/js/editor.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/index.html', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/css/cinematic-effects.css', import.meta.url), 'utf8'),
   ]);
   assert.match(editorSrc, /id:\s*"animations",\s*label:\s*"Animation Studio"/);
   assert.match(editorSrc, /renderAnimations/);
@@ -108,7 +108,7 @@ test('editor and index.html wire Animation Studio and cinematic stylesheet', asy
 });
 
 test('normalizeWebsiteConfig always attaches valid cinematic defaults and preserves overrides', async () => {
-  const { normalizeWebsiteConfig } = await import('../../data/content.js');
+  const { normalizeWebsiteConfig } = await import('../../frontend/data/content.js');
   const legacy = normalizeWebsiteConfig({ title: 'Legacy Site' });
   assert.equal(legacy.cinematic.profile, 'balanced');
   assert.ok(Array.isArray(legacy.cinematic.pages.home));
@@ -133,8 +133,8 @@ test('normalizeWebsiteConfig always attaches valid cinematic defaults and preser
 
 test('paper-burn defines @property --burn-r and engine cleans element listeners on page re-apply', async () => {
   const [cssSrc, engineSrc] = await Promise.all([
-    fs.readFile(new URL('../../css/cinematic-effects.css', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../../js/cinematic-effects.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/css/cinematic-effects.css', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/js/cinematic-effects.js', import.meta.url), 'utf8'),
   ]);
   assert.match(cssSrc, /@property\s+--burn-r/);
   assert.match(engineSrc, /function clearElementEffects\(\)/);
@@ -145,7 +145,7 @@ test('paper-burn defines @property --burn-r and engine cleans element listeners 
 });
 
 test('auth.js caches CSRF token, retries once on CSRF_INVALID, and surfaces HTTP status', async () => {
-  const authSrc = await fs.readFile(new URL('../../js/auth.js', import.meta.url), 'utf8');
+  const authSrc = await fs.readFile(new URL('../../frontend/js/auth.js', import.meta.url), 'utf8');
   assert.match(authSrc, /async function fetchCsrfToken/);
   assert.match(authSrc, /Security session unavailable \(HTTP \$\{csrfResponse\.status\}\)/);
   assert.match(authSrc, /data\?\.error === "CSRF_INVALID"/);
@@ -154,9 +154,9 @@ test('auth.js caches CSRF token, retries once on CSRF_INVALID, and surfaces HTTP
 
 test('login modal pauses background effects, eliminates ripple reflow, and drops .auth-view backdrop-filter', async () => {
   const [engineSrc, fxCssSrc, layoutCssSrc] = await Promise.all([
-    fs.readFile(new URL('../../js/cinematic-effects.js', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../../css/cinematic-effects.css', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../../css/layout.css', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/js/cinematic-effects.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/css/cinematic-effects.css', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/css/layout.css', import.meta.url), 'utf8'),
   ]);
   assert.match(engineSrc, /function isAuthModalOpen\(\)/);
   assert.match(engineSrc, /if \(isAuthModalOpen\(\)\) return;/);
@@ -169,14 +169,14 @@ test('login modal pauses background effects, eliminates ripple reflow, and drops
 });
 
 test('editor.js scopes savedWebsite outside if(onSave) and bounds retries without retrying permanent HTTP errors', async () => {
-  const editorSrc = await fs.readFile(new URL('../../js/editor.js', import.meta.url), 'utf8');
+  const editorSrc = await fs.readFile(new URL('../../frontend/js/editor.js', import.meta.url), 'utf8');
   assert.match(editorSrc, /let savedWebsite = null;\s*try\s*\{\s*if \(onSave\)\s*\{\s*savedWebsite = await onSave/);
   assert.match(editorSrc, /const isPermanent = \[400, 401, 403, 404, 413, 422\]\.includes\(status\)/);
   assert.match(editorSrc, /const MAX_RETRY_ATTEMPTS = 3;/);
 });
 
 test('app.js excludes previewMode from inLandingMode, rejects missing preview ID, and caches CSRF', async () => {
-  const appSrc = await fs.readFile(new URL('../../js/app.js', import.meta.url), 'utf8');
+  const appSrc = await fs.readFile(new URL('../../frontend/js/app.js', import.meta.url), 'utf8');
   assert.match(appSrc, /const previewMode = params\.get\("mode"\) === "preview";/);
   assert.match(appSrc, /!previewMode/);
   assert.match(appSrc, /if \(previewMode && !websiteId && !requestedDraftKey && !publicSlug\)/);
@@ -197,21 +197,21 @@ test('3D depth mode settings normalize safely and CSS defines fx-3d-enabled rule
   const flat = normalizeCinematicConfig({ dimensionMode: '2d' });
   assert.equal(flat.dimensionMode, '2d');
 
-  const fxCssSrc = await fs.readFile(new URL('../../css/cinematic-effects.css', import.meta.url), 'utf8');
+  const fxCssSrc = await fs.readFile(new URL('../../frontend/css/cinematic-effects.css', import.meta.url), 'utf8');
   assert.match(fxCssSrc, /body\.fx-3d-enabled/);
   assert.match(fxCssSrc, /translateZ\(/);
 });
 
 test('GitHub Repository link, DEVELOPMENT.md, guest passcode warning, and idle overlay pauses are wired', async () => {
   const [indexHtml, readmeMd, devMd, editorSrc, appSrc, landingSrc, scrollFilmSrc, fxCssSrc] = await Promise.all([
-    fs.readFile(new URL('../../index.html', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/index.html', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../README.md', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../DEVELOPMENT.md', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../../js/editor.js', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../../js/app.js', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../../js/landing.js', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../../js/scroll-film.js', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../../css/cinematic-effects.css', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/js/editor.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/js/app.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/js/landing.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/js/scroll-film.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/css/cinematic-effects.css', import.meta.url), 'utf8'),
   ]);
 
   // 1. GitHub link in platform footer with safe external attributes

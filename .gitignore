@@ -13,3 +13,4 @@ logs/
 tmp/
 coverage/
 .DS_Store
+.wrangler/

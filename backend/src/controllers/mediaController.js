@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env } from '../config/env.js';
+import { unlockCookieName, verifyPreviewUnlock } from '../services/previewUnlockService.js';
 import { findWebsiteByOwner } from '../models/websiteModel.js';
 import {
   createWebsiteMedia,
@@ -8,6 +9,7 @@ import {
   findOwnedMediaForWebsite,
   findPrivateMedia,
   findPublishedMedia,
+  getUserStorageUsageBytes,
   publicMediaMetadata,
 } from '../models/mediaModel.js';
 import {
@@ -145,6 +147,15 @@ export async function upload(req, res, next) {
     const category = categoryForMime(canonicalMime) || categoryForMime(mimeType);
     if (!category) return res.status(400).json({ error: 'INVALID_TYPE', message: 'Unsupported media type' });
 
+    const USER_STORAGE_QUOTA_BYTES = 100 * 1024 * 1024;
+    const usedBytes = await getUserStorageUsageBytes(req.user.id);
+    if (usedBytes + bytes.length > USER_STORAGE_QUOTA_BYTES) {
+      return res.status(413).json({
+        error: 'STORAGE_QUOTA_EXCEEDED',
+        message: 'Account storage quota (100 MB) exceeded. Delete unused media or websites to free space.',
+      });
+    }
+
     let cleanParentMediaId = null;
     if (typeof parentMediaId === 'string' && parentMediaId.trim()) {
       const ownedParent = await findOwnedMediaForWebsite(parentMediaId.trim(), website.id, req.user.id);
@@ -206,6 +217,20 @@ export async function getPublic(req, res, next) {
   try {
     const media = await findPublishedMedia(req.params.mediaId);
     if (!media) return res.status(404).json({ error: 'MEDIA_NOT_FOUND', message: 'Media not found' });
+    const isLocked = Boolean(media.preview_password_enabled && media.preview_password_hash);
+    if (isLocked) {
+      const token = req.cookies?.[unlockCookieName(media.website_id)];
+      const authorized = await verifyPreviewUnlock(media.website_id, token);
+      if (!authorized) {
+        res.set('Cache-Control', 'private, no-store');
+        return res.status(403).json({
+          error: 'MEDIA_LOCKED',
+          message: 'Unlock this website to view its media',
+        });
+      }
+      await streamMediaWithRange(req, res, media, 'private, no-store');
+      return;
+    }
     await streamMediaWithRange(req, res, media, 'private, max-age=300, must-revalidate');
   } catch (error) { next(error); }
 }

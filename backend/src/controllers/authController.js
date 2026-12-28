@@ -2,10 +2,18 @@ import crypto from 'node:crypto';
 import { env } from '../config/env.js';
 import { authenticateUser, registerUser } from '../services/authService.js';
 import { createSession, destroySession, sessionCookieOptions, csrfCookieOptions, newCsrfToken } from '../services/sessionService.js';
-import { consumeLoginAttempt, consumeOtpAttempt, consumePasswordResetAttempt } from '../services/rateLimitService.js';
+import {
+  isLoginBlocked,
+  consumeLoginAttempt,
+  clearLoginFailures,
+  consumeRegisterAttempt,
+  consumeOtpAttempt,
+  consumePasswordResetAttempt,
+} from '../services/rateLimitService.js';
 import { getTurnstilePublicConfig } from '../services/turnstileService.js';
 import { sendVerification, verifyCode, requestPasswordReset, resetPassword as applyPasswordReset } from '../services/verificationService.js';
 import { findUserByEmail, findUserById, updateUserEmail } from '../models/userModel.js';
+import { deleteUserAccount } from '../services/accountDeletionService.js';
 import { verifyGoogleCredential } from '../services/googleAuthService.js';
 import { resolveGoogleIdentity, linkGoogleToAuthenticatedUser } from '../services/googleAccountService.js';
 
@@ -27,12 +35,22 @@ export async function csrfToken(req, res) {
 
 export async function register(req, res, next) {
   try {
-    const user = await registerUser(req.validatedBody);
-    await sendVerification(user);
+    const ipKey = (req.ip || '').replace(/[^a-zA-Z0-9:.]/g, '_');
+    const regLimit = await consumeRegisterAttempt(ipKey);
+    if (!regLimit.allowed) {
+      res.set('Retry-After', String(regLimit.retryAfter));
+      return res.status(429).json({ error: 'RATE_LIMITED', message: 'Too many signup attempts. Try again later.' });
+    }
+    try {
+      const user = await registerUser(req.validatedBody);
+      await sendVerification(user);
+    } catch (err) {
+      if (err?.code !== 'EMAIL_IN_USE') throw err;
+    }
     res.status(201).json({
       verificationRequired: true,
-      email: user.email,
-      message: 'Verification code sent',
+      email: req.validatedBody.email,
+      message: 'If this email can be registered, a verification code has been sent.',
     });
   } catch (error) {
     next(error);
@@ -40,22 +58,39 @@ export async function register(req, res, next) {
 }
 
 export async function login(req, res, next) {
+  const { email, password } = req.validatedBody;
+  const ipKey = (req.ip || '').replace(/[^a-zA-Z0-9:.]/g, '_');
+  const emailIpKey = `${email}:${ipKey}`;
   try {
-    const { email, password } = req.validatedBody;
-    const ipKey = req.ip.replace(/[^a-zA-Z0-9:.]/g, '_');
-    const ipLimit = await consumeLoginAttempt(`ip:${ipKey}`);
-    if (!ipLimit.allowed) {
-      res.set('Retry-After', String(ipLimit.retryAfter));
+    const ipCheck = await isLoginBlocked(`ip:${ipKey}`);
+    if (!ipCheck.allowed) {
+      res.set('Retry-After', String(ipCheck.retryAfter));
       return res.status(429).json({ error: 'RATE_LIMITED', message: 'Too many login attempts. Try again later.' });
     }
 
-    const emailLimit = await consumeLoginAttempt(`email:${email}`);
-    if (!emailLimit.allowed) {
-      res.set('Retry-After', String(emailLimit.retryAfter));
+    const emailCheck = await isLoginBlocked(`email:${emailIpKey}`);
+    if (!emailCheck.allowed) {
+      res.set('Retry-After', String(emailCheck.retryAfter));
       return res.status(429).json({ error: 'RATE_LIMITED', message: 'Too many login attempts. Try again later.' });
     }
 
-    const user = await authenticateUser({ email, password });
+    let user;
+    try {
+      user = await authenticateUser({ email, password });
+    } catch (authError) {
+      if (authError?.status === 401 || authError?.status === 403) {
+        await Promise.all([
+          consumeLoginAttempt(`ip:${ipKey}`),
+          consumeLoginAttempt(`email:${emailIpKey}`),
+        ]);
+      }
+      throw authError;
+    }
+
+    await Promise.all([
+      clearLoginFailures(`ip:${ipKey}`),
+      clearLoginFailures(`email:${emailIpKey}`),
+    ]);
     const sessionId = await createSession(user);
     res.cookie(env.sessionCookieName, sessionId, sessionCookieOptions());
     res.json({ user: safeUser(user) });
@@ -203,4 +238,28 @@ export async function devPasswordReset(req, res) {
 
 export function me(req, res) {
   res.json({ user: safeUser(req.user) });
+}
+
+export async function deleteAccount(req, res, next) {
+  try {
+    if (req.body?.confirm !== 'DELETE') {
+      return res.status(400).json({
+        error: 'CONFIRMATION_REQUIRED',
+        message: 'Send confirm: "DELETE" to permanently delete your account.',
+      });
+    }
+    const result = await deleteUserAccount(req.user.id);
+    res.clearCookie(env.sessionCookieName, {
+      path: '/',
+      httpOnly: true,
+      secure: env.nodeEnv === 'production',
+      sameSite: env.nodeEnv === 'production' ? 'strict' : 'lax',
+    });
+    res.clearCookie(env.csrfCookieName, {
+      path: '/',
+      secure: env.nodeEnv === 'production',
+      sameSite: env.nodeEnv === 'production' ? 'strict' : 'lax',
+    });
+    res.json(result);
+  } catch (error) { next(error); }
 }

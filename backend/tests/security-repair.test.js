@@ -46,8 +46,8 @@ test('server enforces 100kb global JSON limit and scopes larger limits after req
 
 test('404.html uses root-relative paths and _headers defines security headers preserving Turnstile/Google', async () => {
   const [notFoundHtml, headersTxt, ciYaml, buildScript] = await Promise.all([
-    fs.readFile(new URL('../../404.html', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../../_headers', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/404.html', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/_headers', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../scripts/build-dist.mjs', import.meta.url), 'utf8'),
   ]);

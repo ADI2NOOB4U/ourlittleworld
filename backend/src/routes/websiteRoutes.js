@@ -26,9 +26,9 @@ export const publicWebsiteRoutes = Router();
 
 websiteRoutes.use(requireAuth);
 websiteRoutes.get('/', listWebsites);
-websiteRoutes.post('/', express.json({ limit: '2mb' }), validateBody(createWebsiteSchema), create);
+websiteRoutes.post('/', express.json({ limit: '4mb' }), validateBody(createWebsiteSchema), create);
 websiteRoutes.get('/:id', getOne);
-websiteRoutes.put('/:id', express.json({ limit: '2mb' }), validateBody(updateWebsiteSchema), update);
+websiteRoutes.put('/:id', express.json({ limit: '4mb' }), validateBody(updateWebsiteSchema), update);
 websiteRoutes.put('/:id/preview-password', setPreviewPassword);
 websiteRoutes.put('/:id/guest-access', setGuestAccess);
 websiteRoutes.post('/:id/invite', sendInvitation);

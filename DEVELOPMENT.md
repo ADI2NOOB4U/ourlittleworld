@@ -17,14 +17,14 @@ Our Little World is a romantic website creation platform where creators build, c
   - `js/app.js` — Main website renderer, public/preview/editor routing, save API helper, and guest passcode card display.
   - `js/auth.js` — Registration, OTP verification, login, logout, password reset, Google Sign-In, CSRF caching/retry, and creator dashboard.
   - `js/editor.js` — Website creator studio (identity, home, story, memories, music, love letter, dates, appearance, Animation Studio, games, surprises, privacy/guest access, settings).
-  - `js/cinematic-effects.js` & `css/cinematic-effects.css` — 40 reusable effects across 4 categories, 3 performance profiles (`low`, `balanced`, `cinematic`), and 2D/3D depth controls.
-  - `js/turnstile.js` — Cloudflare Turnstile widget loader with retry and visible fallback errors.
-  - `js/storage.js` — Media upload/retrieval helpers and local recovery drafts.
-  - `js/scroll-film.js` & `js/landing.js` — Scroll-controlled hero film and landing page interactions.
-  - `data/content.js` — Default website schema, themes, templates, and `normalizeWebsiteConfig()`.
-  - `scripts/build-dist.mjs` — Repeatable static frontend builder outputting `dist/`.
-  - `scripts/dev-proxy.mjs` — Local same-origin dev proxy serving frontend on `127.0.0.1:8765` and forwarding `/api/*` to `127.0.0.1:3001`.
-  - `worker.mjs` & `wrangler.jsonc` — Cloudflare Worker serving `dist/` and proxying `/api/*` to `env.API_ORIGIN`.
+  - `frontend/js/cinematic-effects.js` & `frontend/css/cinematic-effects.css` — 40 reusable effects across 4 categories, 3 performance profiles (`low`, `balanced`, `cinematic`), and 2D/3D depth controls.
+  - `frontend/js/turnstile.js` — Cloudflare Turnstile widget loader with retry and visible fallback errors.
+  - `frontend/js/storage.js` — Media upload/retrieval helpers and local recovery drafts.
+  - `frontend/js/scroll-film.js` & `frontend/js/landing.js` — Scroll-controlled hero film and landing page interactions.
+  - `frontend/data/content.js` — Default website schema, themes, templates, and `normalizeWebsiteConfig()`.
+  - `scripts/build-dist.mjs` — Repeatable static frontend builder reading from `frontend/` and outputting `dist/`.
+  - `scripts/dev-proxy.mjs` — Local same-origin dev proxy serving `frontend/` on `127.0.0.1:8765` and forwarding `/api/*` to `127.0.0.1:3001`.
+  - `worker/worker.mjs` & `wrangler.jsonc` — Cloudflare Worker serving `dist/` and proxying `/api/*` to `env.API_ORIGIN`.
 - **Backend (`backend/`, Node.js + Express 5)**:
   - `backend/src/server.js` — Express server, Helmet CSP, CORS, CSRF, `/api/health`, `/api/health/ready`, and graceful shutdown.
   - `backend/src/config/` — `env.js`, `database.js`, `mysqlTls.js`, `redis.js`.

@@ -63,8 +63,7 @@ export function frameUrl(index) {
   const clamped = Math.max(1, Math.min(TOTAL_FRAMES, Math.round(index)));
   const name = `ezgif-frame-${String(clamped).padStart(3, "0")}`;
   if (ANIMATION_TIER === "mobile") return `${FRAME_DIR}/mobile/${name}.webp`;
-  if (ANIMATION_TIER === "compact") return `${FRAME_DIR}/compact/${name}.webp`;
-  return `${FRAME_DIR}/${name}.jpg`;
+  return `${FRAME_DIR}/compact/${name}.webp`;
 }
 
 function shouldUseStillFallback() {

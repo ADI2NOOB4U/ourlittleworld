@@ -15,10 +15,24 @@ import {
   unpublishWebsiteByOwner,
   updateWebsiteByOwner,
 } from '../models/websiteModel.js';
-import { consumeInviteAttempt, consumePreviewUnlockAttempt, getPreviewUnlockCount, resetPreviewUnlockCount } from '../services/rateLimitService.js';
+import {
+  consumeInviteAttempt,
+  consumeDailyInviteAttempt,
+  consumePreviewUnlockAttempt,
+  getPreviewUnlockCount,
+  resetPreviewUnlockCount,
+} from '../services/rateLimitService.js';
+import { listWebsiteMediaKeysByOwner } from '../models/mediaModel.js';
+import { createMediaStorageAdapter } from '../services/mediaStorageService.js';
 import { verifyTurnstileToken } from '../services/turnstileService.js';
 import { sendEmail, recipientInvitationEmail } from '../services/emailService.js';
 import { env } from '../config/env.js';
+import {
+  issuePreviewUnlock,
+  previewUnlockCookieOptions,
+  revokeWebsiteUnlocks,
+  unlockCookieName,
+} from '../services/previewUnlockService.js';
 
 function websiteNotFound(res) {
   return res.status(404).json({ error: 'WEBSITE_NOT_FOUND', message: 'Website not found' });
@@ -78,8 +92,14 @@ export async function duplicate(req, res, next) {
 
 export async function remove(req, res, next) {
   try {
+    const mediaKeys = await listWebsiteMediaKeysByOwner(req.params.id, req.user.id);
     const deleted = await deleteWebsiteByOwner(req.params.id, req.user.id);
     if (!deleted) return websiteNotFound(res);
+    const storage = createMediaStorageAdapter();
+    for (const key of mediaKeys) {
+      await storage.remove(key).catch(() => {});
+    }
+    await revokeWebsiteUnlocks(req.params.id).catch(() => {});
     res.status(204).end();
   } catch (error) { next(error); }
 }
@@ -111,6 +131,15 @@ export async function sendInvitation(req, res, next) {
       return res.status(429).json({
         error: 'RATE_LIMITED',
         message: 'Too many invitations sent recently. Please wait a few minutes before trying again.',
+      });
+    }
+
+    const dailyRate = await consumeDailyInviteAttempt(req.user.id);
+    if (!dailyRate.allowed) {
+      res.set('Retry-After', String(dailyRate.retryAfter));
+      return res.status(429).json({
+        error: 'DAILY_INVITE_LIMIT',
+        message: 'Daily invitation limit reached (20 per day). Please try again tomorrow.',
       });
     }
 
@@ -166,17 +195,17 @@ export async function unpublish(req, res, next) {
   try {
     const website = await unpublishWebsiteByOwner(req.params.id, req.user.id);
     if (!website) return websiteNotFound(res);
+    await revokeWebsiteUnlocks(req.params.id).catch(() => {});
     res.json({ website });
   } catch (error) { next(error); }
 }
 
 function publicGuestPayload(guestAccess) {
   const enabled = Boolean(guestAccess?.enabled && guestAccess?.code);
-  const showToVisitors = Boolean(enabled && guestAccess?.showToVisitors === true);
   return {
     enabled,
-    showToVisitors,
-    code: showToVisitors ? guestAccess.code : '',
+    showToVisitors: false,
+    code: '',
   };
 }
 
@@ -213,6 +242,7 @@ export async function setGuestAccess(req, res, next) {
       showToVisitors: showToVisitors === undefined ? undefined : Boolean(showToVisitors),
     });
     if (!result) return websiteNotFound(res);
+    await revokeWebsiteUnlocks(req.params.id).catch(() => {});
     return res.json({ website: result.website, guestAccess: result.guestAccess });
   } catch (error) { next(error); }
 }
@@ -239,6 +269,7 @@ export async function setPreviewPassword(req, res, next) {
     if (enabled && !website.has_preview_password) {
       return res.status(400).json({ error: 'PASSWORD_REQUIRED', message: 'Enter a secret word to enable password protection.' });
     }
+    await revokeWebsiteUnlocks(req.params.id).catch(() => {});
     res.json({
       website,
       passwordProtected: Boolean(website.preview_password_enabled && website.has_preview_password),
@@ -327,6 +358,8 @@ export async function unlockPublic(req, res, next) {
     }
 
     await resetPreviewUnlockCount(website.slug, ipKey);
+    const unlockToken = await issuePreviewUnlock(website.id);
+    res.cookie(unlockCookieName(website.id), unlockToken, previewUnlockCookieOptions());
     const cleanConfig = sanitizePublishedConfig(website.published_config, {
       passwordEnabled: true,
       passwordHint: website.preview_password_hint || '',
