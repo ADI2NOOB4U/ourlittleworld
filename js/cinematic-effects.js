@@ -260,8 +260,14 @@ export function createCinematicEngine({ getConfig } = {}) {
     filmGrainLayer.style.setProperty("--grain-opacity", String(0.02 + intensity * 0.06));
   }
 
+  function isAuthModalOpen() {
+    const authEl = document.getElementById("auth-view");
+    return Boolean(authEl && !authEl.hidden);
+  }
+
   function updateScrollEffects() {
     rafScroll = 0;
+    if (isAuthModalOpen()) return;
     const fxMap = getEffectsMap(activePage);
     const scrollY = window.scrollY || 0;
     const velocity = Math.max(-12, Math.min(12, scrollY - lastScrollY));
@@ -320,12 +326,12 @@ export function createCinematicEngine({ getConfig } = {}) {
   }
 
   function spawnRipple(x, y, intensity = 0.45, speed = 1) {
-    if (reducedMotion() || config.profile === "low") return;
+    if (reducedMotion() || config.profile === "low" || isAuthModalOpen()) return;
     const now = performance.now();
     if (now - lastRippleAt < (config.profile === "cinematic" ? 120 : 180)) return;
     lastRippleAt = now;
 
-    // Reuse a bounded pool of DOM nodes to avoid continuous allocate/GC churn
+    // Reuse a bounded pool of DOM nodes without forced synchronous reflow
     let ring = ripplePool[rippleIndex];
     if (!ring) {
       ring = document.createElement("div");
@@ -333,19 +339,20 @@ export function createCinematicEngine({ getConfig } = {}) {
       ring.setAttribute("aria-hidden", "true");
       ripplePool.push(ring);
       document.body.appendChild(ring);
-    } else {
-      ring.style.animation = "none";
-      void ring.offsetWidth;
-      ring.style.animation = "";
     }
     rippleIndex = (rippleIndex + 1) % MAX_RIPPLES;
+    ring.classList.remove("is-pulsing");
     ring.style.left = `${x}px`;
     ring.style.top = `${y}px`;
     ring.style.setProperty("--ripple-opacity", String(0.22 + intensity * 0.45));
     ring.style.setProperty("--ripple-duration", `${Math.round(900 / Math.max(0.4, speed))}ms`);
+    window.requestAnimationFrame(() => {
+      if (ring.isConnected) ring.classList.add("is-pulsing");
+    });
   }
 
   function onPointerMove(e) {
+    if (isAuthModalOpen()) return;
     const fxMap = getEffectsMap(activePage);
     if (flashlightOverlay) {
       flashlightOverlay.style.setProperty("--torch-x", `${e.clientX}px`);
@@ -358,6 +365,7 @@ export function createCinematicEngine({ getConfig } = {}) {
   }
 
   function onPointerDown(e) {
+    if (isAuthModalOpen()) return;
     const fxMap = getEffectsMap(activePage);
     const ripple = fxMap.get("pond-ripple");
     if (ripple) spawnRipple(e.clientX, e.clientY, ripple.intensity, ripple.speed);

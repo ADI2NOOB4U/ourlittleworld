@@ -151,3 +151,19 @@ test('auth.js caches CSRF token, retries once on CSRF_INVALID, and surfaces HTTP
   assert.match(authSrc, /data\?\.error === "CSRF_INVALID"/);
   assert.match(authSrc, /return apiRequest\(path, options, true\)/);
 });
+
+test('login modal pauses background effects, eliminates ripple reflow, and drops .auth-view backdrop-filter', async () => {
+  const [engineSrc, fxCssSrc, layoutCssSrc] = await Promise.all([
+    fs.readFile(new URL('../../js/cinematic-effects.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../css/cinematic-effects.css', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../css/layout.css', import.meta.url), 'utf8'),
+  ]);
+  assert.match(engineSrc, /function isAuthModalOpen\(\)/);
+  assert.match(engineSrc, /if \(isAuthModalOpen\(\)\) return;/);
+  assert.doesNotMatch(engineSrc, /void ring\.offsetWidth/);
+  assert.match(engineSrc, /requestAnimationFrame\(\(\) => \{\s*if \(ring\.isConnected\) ring\.classList\.add\("is-pulsing"\)/);
+  assert.match(fxCssSrc, /\.cinematic-ripple\.is-pulsing/);
+  const authViewBlock = layoutCssSrc.match(/\.auth-view\s*\{[^}]*\}/)?.[0] || '';
+  assert.ok(authViewBlock.length > 0);
+  assert.doesNotMatch(authViewBlock, /backdrop-filter/);
+});
