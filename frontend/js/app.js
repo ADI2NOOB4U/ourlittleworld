@@ -1357,7 +1357,8 @@ function refreshEntryState({ showPlatformClose = false } = {}) {
     return;
   }
 
-  const requiresEntry = config.features.entryLock && config.password.enabled;
+  const isSampleDemo = !isPublishedView && !websiteId && !editorMode && !previewMode && !requestedDraftKey;
+  const requiresEntry = !isSampleDemo && config.features.entryLock && config.password.enabled;
   if (!requiresEntry) {
     entered = true;
     appShell.classList.remove("entry-locked");
@@ -1662,7 +1663,8 @@ initEditor({
   },
 });
 
-const requiresEntry = config.features.entryLock && config.password.enabled;
+const isSampleDemoBoot = !isPublishedView && !websiteId && !editorMode && !previewMode && !requestedDraftKey;
+const requiresEntry = !isSampleDemoBoot && config.features.entryLock && config.password.enabled;
 // Enforce noindex on Creator Studio, private previews, and password-protected or unpublished views
 if (editorMode || params.get("mode") === "preview" || publicPasswordRequired || (!isPublishedView && !inLandingMode)) {
   let robotsMeta = document.querySelector('meta[name="robots"]');
