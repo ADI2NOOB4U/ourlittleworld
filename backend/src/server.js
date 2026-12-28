@@ -22,7 +22,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+app.set('trust proxy', 2);
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
   contentSecurityPolicy: {
@@ -73,7 +73,7 @@ async function buildHealthStatus() {
 
 app.get('/api/health', async (req, res) => {
   const health = await buildHealthStatus();
-  res.status(health.status === 'ok' ? 200 : 503).json(health);
+  res.status(health.status === 'ok' ? 200 : 503).json({ status: health.status });
 });
 
 app.get('/api/health/ready', async (req, res) => {
