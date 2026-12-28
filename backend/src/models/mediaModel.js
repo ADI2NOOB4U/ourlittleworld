@@ -106,6 +106,22 @@ export async function revokeWebsiteMediaVisibility(websiteId, ownerId) {
   );
 }
 
+export async function getUserStorageUsageBytes(ownerId) {
+  const [rows] = await dbPool.execute(
+    'SELECT COALESCE(SUM(size_bytes), 0) AS totalBytes FROM website_media WHERE owner_id = ?',
+    [ownerId],
+  );
+  return Number(rows[0]?.totalBytes || 0);
+}
+
+export async function listWebsiteMediaKeysByOwner(websiteId, ownerId) {
+  const [rows] = await dbPool.execute(
+    'SELECT storage_key FROM website_media WHERE website_id = ? AND owner_id = ?',
+    [websiteId, ownerId],
+  );
+  return rows.map((r) => r.storage_key).filter(Boolean);
+}
+
 export async function deleteWebsiteMediaByOwner(id, ownerId) {
   const media = await findPrivateMedia(id, ownerId);
   if (!media) return null;

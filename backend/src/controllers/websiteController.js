@@ -15,7 +15,15 @@ import {
   unpublishWebsiteByOwner,
   updateWebsiteByOwner,
 } from '../models/websiteModel.js';
-import { consumeInviteAttempt, consumePreviewUnlockAttempt, getPreviewUnlockCount, resetPreviewUnlockCount } from '../services/rateLimitService.js';
+import {
+  consumeInviteAttempt,
+  consumeDailyInviteAttempt,
+  consumePreviewUnlockAttempt,
+  getPreviewUnlockCount,
+  resetPreviewUnlockCount,
+} from '../services/rateLimitService.js';
+import { listWebsiteMediaKeysByOwner } from '../models/mediaModel.js';
+import { createMediaStorageAdapter } from '../services/mediaStorageService.js';
 import { verifyTurnstileToken } from '../services/turnstileService.js';
 import { sendEmail, recipientInvitationEmail } from '../services/emailService.js';
 import { env } from '../config/env.js';
@@ -84,8 +92,14 @@ export async function duplicate(req, res, next) {
 
 export async function remove(req, res, next) {
   try {
+    const mediaKeys = await listWebsiteMediaKeysByOwner(req.params.id, req.user.id);
     const deleted = await deleteWebsiteByOwner(req.params.id, req.user.id);
     if (!deleted) return websiteNotFound(res);
+    const storage = createMediaStorageAdapter();
+    for (const key of mediaKeys) {
+      await storage.remove(key).catch(() => {});
+    }
+    await revokeWebsiteUnlocks(req.params.id).catch(() => {});
     res.status(204).end();
   } catch (error) { next(error); }
 }
@@ -117,6 +131,15 @@ export async function sendInvitation(req, res, next) {
       return res.status(429).json({
         error: 'RATE_LIMITED',
         message: 'Too many invitations sent recently. Please wait a few minutes before trying again.',
+      });
+    }
+
+    const dailyRate = await consumeDailyInviteAttempt(req.user.id);
+    if (!dailyRate.allowed) {
+      res.set('Retry-After', String(dailyRate.retryAfter));
+      return res.status(429).json({
+        error: 'DAILY_INVITE_LIMIT',
+        message: 'Daily invitation limit reached (20 per day). Please try again tomorrow.',
       });
     }
 

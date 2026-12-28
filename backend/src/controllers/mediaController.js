@@ -146,6 +146,15 @@ export async function upload(req, res, next) {
     const category = categoryForMime(canonicalMime) || categoryForMime(mimeType);
     if (!category) return res.status(400).json({ error: 'INVALID_TYPE', message: 'Unsupported media type' });
 
+    const USER_STORAGE_QUOTA_BYTES = 100 * 1024 * 1024;
+    const usedBytes = await getUserStorageUsageBytes(req.user.id);
+    if (usedBytes + bytes.length > USER_STORAGE_QUOTA_BYTES) {
+      return res.status(413).json({
+        error: 'STORAGE_QUOTA_EXCEEDED',
+        message: 'Account storage quota (100 MB) exceeded. Delete unused media or websites to free space.',
+      });
+    }
+
     let cleanParentMediaId = null;
     if (typeof parentMediaId === 'string' && parentMediaId.trim()) {
       const ownedParent = await findOwnedMediaForWebsite(parentMediaId.trim(), website.id, req.user.id);
