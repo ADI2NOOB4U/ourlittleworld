@@ -810,11 +810,11 @@ Built with Express, Zod, ioredis, mysql2, bcryptjs and Helmet. Fonts served by G
 
 <div align="center">
 
-**Developer / Creator:** `[ADD YOUR NAME]` · [GitHub](https://github.com/ADI2NOOB4U)
+**Developer / Creator:** `AMIGO` · [GitHub](https://github.com/ADI2NOOB4U)
 
-`[ LIVE DEMO — ADD DEPLOYMENT URL ]` · `[ PROJECT DEMO VIDEO URL ]`
+`https://ourlittleworld.adityasam2007.workers.dev` · `[ PROJECT DEMO VIDEO URL ]`
 
-**Contact:** `[ADD CONTACT INFORMATION]`
+**Contact:** `adityasam2007@gmail.com`
 
 *Make something they will open twice.*
 
