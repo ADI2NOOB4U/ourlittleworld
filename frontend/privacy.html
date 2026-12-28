@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy — Our Little World</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/public-pages.css">
+</head>
+<body class="public-legal-page">
+  <main style="max-width: 780px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; line-height: 1.65;">
+    <p><a href="/">← Back to Our Little World</a></p>
+    <h1>Privacy Policy</h1>
+    <p><strong>Last reviewed:</strong> December 28, 2026 · <em>Draft prepared for professional legal review.</em></p>
+
+    <h2>1. Intended Age (18+)</h2>
+    <p>Our Little World is intended for users aged 18 and older. Self-declared age confirmation during signup or inside optional sections is not verified age and does not constitute verifiable parental consent. If an account is identified as belonging to a minor, access will be restricted and associated data will be reviewed for removal subject to applicable legal obligations.</p>
+
+    <h2>2. Data We Process</h2>
+    <ul>
+      <li><strong>Account &amp; authentication data:</strong> email address, username, password hash (bcrypt), and optional Google Sign-In identifier.</li>
+      <li><strong>Website content:</strong> titles, names, dates, love letters, timelines, templates, animation settings, and optional Just Us notes.</li>
+      <li><strong>Uploaded media:</strong> photos and audio files you upload, stored privately with server-generated keys.</li>
+      <li><strong>Guest access &amp; security:</strong> password hashes for protected sites, guest passcodes (kept private on the server), short-lived unlock tokens, session cookies, CSRF tokens, and rate-limit counters.</li>
+      <li><strong>Technical logs &amp; support requests:</strong> operational error logs (with credentials/URLs sanitized) and feedback or deletion requests you submit.</li>
+    </ul>
+
+    <h2>3. Active Infrastructure Providers</h2>
+    <ul>
+      <li><strong>Cloudflare Workers:</strong> static frontend delivery and <code>/api/*</code> request proxying (required).</li>
+      <li><strong>Cloudflare Turnstile:</strong> automated bot/abuse verification on sensitive forms (required).</li>
+      <li><strong>Render:</strong> Node.js backend application hosting (required).</li>
+      <li><strong>TiDB Cloud (MySQL):</strong> relational storage for accounts, websites, and media metadata (required).</li>
+      <li><strong>Redis (Render Key Value):</strong> sessions, OTP codes, rate limits, and scoped preview-unlock tokens (required).</li>
+      <li><strong>Backblaze B2 (S3-compatible):</strong> private object storage for uploaded photos and audio in production (required for persistent uploads; local disk in development).</li>
+      <li><strong>Resend:</strong> transactional email delivery for verification codes and password resets (required for email flows).</li>
+      <li><strong>Google Sign-In (OAuth):</strong> optional federated sign-in.</li>
+      <li><strong>Google Fonts:</strong> typography delivery in the browser.</li>
+    </ul>
+
+    <h2>4. Retention &amp; Account Deletion</h2>
+    <p>Active accounts, websites, and media are retained while your account remains open or until you delete them. Authenticated users can permanently delete their account via <code>DELETE /api/auth/me</code> (with explicit confirmation), which revokes active sessions, deletes websites and media metadata, removes stored media objects (best-effort with failure tracking), and deletes the user record. Encrypted database or provider backup copies may persist temporarily according to infrastructure backup retention policies.</p>
+
+    <h2>5. Digital Personal Data Protection (DPDP) Act &amp; Rules</h2>
+    <p>Based on official notifications reviewed on December 28, 2026: India's DPDP Act commencement (<code>G.S.R. 843(E)</code>, Nov 13, 2025) and DPDP Rules (<code>G.S.R. 846(E)</code>, Nov 13, 2025) follow a phased rollout — initial provisions on Nov 13, 2025, Consent Manager provisions on Nov 13, 2026, and main Data Fiduciary obligations / Data Principal rights scheduled for May 13, 2027. Proposals to shorten transition periods are not treated as law unless an amending Gazette notification is published. This page does not by itself certify legal compliance.</p>
+
+    <h2>6. Contact &amp; Grievance (Release Blocker)</h2>
+    <p><strong>Owner input required:</strong> A verified, monitored privacy and grievance contact address must be supplied by AMIGO before broader public launch. Do not assume the automated sender mailbox (<code>EMAIL_FROM</code>) is monitored.</p>
+
+    <hr>
+    <p><a href="/terms.html">Terms of Service</a> · <a href="/content-rules.html">Content Rules &amp; Takedown</a> · © 2026 AMIGO</p>
+  </main>
+</body>
+</html>
