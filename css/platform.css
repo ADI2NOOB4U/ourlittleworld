@@ -234,17 +234,23 @@
   display: grid;
   gap: var(--space-4);
   justify-items: start;
-  max-width: min(100%, 40rem);
+  max-width: min(100%, 44rem);
 }
 
 .lp-hero-copy h1 {
   margin: 0;
-  font-size: clamp(2.15rem, 4.4vw, 3.6rem);
+  font-size: clamp(2.15rem, 4.5vw, 4.25rem);
   font-weight: 500;
-  line-height: 1.06;
-  letter-spacing: -0.01em;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
   color: #fff9f7;
   text-shadow: 0 2px 20px rgba(8, 4, 8, 0.82), 0 1px 5px rgba(8, 4, 8, 0.92);
+}
+
+@media (min-width: 64rem) {
+  .lp-hero-copy h1 {
+    font-size: clamp(3rem, 4.5vw, 4.25rem);
+  }
 }
 
 .lp-hero-lead {
@@ -291,6 +297,27 @@
   color: #fff9f7;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+}
+
+.lp-hero-sample-link {
+  background: none;
+  border: 0;
+  padding: 0.5rem 0.25rem;
+  color: #f8e6dc;
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.lp-hero-sample-link:hover,
+.lp-hero-sample-link:focus-visible {
+  color: #fff9f7;
+  text-decoration-color: var(--accent-secondary);
 }
 
 .lp-hero-meta {
@@ -361,32 +388,33 @@
 
 .hero-desk {
   position: relative;
-  min-height: 22rem;
+  min-height: 15.5rem;
   display: grid;
   grid-template-columns: 1fr;
-  gap: var(--space-3);
-}
-
-@media (min-width: 30rem) {
-  .hero-desk {
-    grid-template-columns: 1.1fr 0.9fr;
-    grid-template-rows: auto auto;
-  }
 }
 
 .desk-piece {
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: rgba(26, 16, 22, 0.46);
-  padding: var(--space-3) var(--space-4);
-  opacity: 0.94;
-  transform: translateY(0);
-  transition: opacity 420ms var(--ease-cinematic), transform 420ms var(--ease-cinematic), border-color 420ms var(--ease-cinematic), box-shadow 420ms var(--ease-cinematic);
+  grid-area: 1 / 1;
+  border: 1px solid rgba(232, 196, 162, 0.16);
+  border-radius: var(--radius-md);
+  background: rgba(26, 16, 22, 0.72);
+  padding: var(--space-5);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(10px) scale(0.985);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-3);
+  transition: opacity 420ms var(--ease-cinematic), transform 420ms var(--ease-cinematic), visibility 420ms var(--ease-cinematic);
 }
 
 .desk-piece.is-active {
   opacity: 1;
-  transform: translateY(-2px);
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
   border-color: var(--accent-secondary);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34), 0 0 0 1px rgba(232, 196, 162, 0.16);
 }

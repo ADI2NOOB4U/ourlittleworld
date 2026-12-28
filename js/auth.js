@@ -500,13 +500,16 @@ export function initCreatorAuth() {
         const copy = document.createElement("button");
         copy.className = "editor-reset";
         copy.type = "button";
-        copy.textContent = "Copy link";
+        copy.textContent = website.status === "published" ? "Share" : "Share (draft)";
         copy.disabled = website.status !== "published";
+        if (website.status !== "published") {
+          copy.title = "Publish this website first to get a shareable public link.";
+        }
         copy.addEventListener("click", async () => {
-          if (!website.slug) return;
+          if (!website.slug || website.status !== "published") return;
           const url = new URL(window.location.origin + window.location.pathname);
           url.searchParams.set("public", website.slug);
-          try { await navigator.clipboard.writeText(url.toString()); copy.textContent = "Copied"; }
+          try { await navigator.clipboard.writeText(url.toString()); copy.textContent = "Link copied"; }
           catch { window.prompt("Copy published website URL:", url.toString()); }
         });
 
@@ -561,9 +564,11 @@ export function initCreatorAuth() {
         menu.setAttribute("role", "menu");
         menu.hidden = true;
 
+        preview.setAttribute("role", "menuitem");
+        publish.setAttribute("role", "menuitem");
         duplicate.setAttribute("role", "menuitem");
         remove.setAttribute("role", "menuitem");
-        menu.append(duplicate, remove);
+        menu.append(preview, publish, duplicate, remove);
 
         const closeMenu = ({ restoreFocus = false } = {}) => {
           menu.hidden = true;
@@ -596,8 +601,7 @@ export function initCreatorAuth() {
 
         moreWrap.append(moreBtn, menu);
 
-        const primaryPublishOrCopy = website.status === "published" ? copy : publish;
-        actions.append(edit, preview, primaryPublishOrCopy, moreWrap);
+        actions.append(edit, copy, moreWrap);
         card.append(thumb, meta, actions);
         dashboardList.append(card);
       }
@@ -1211,7 +1215,38 @@ export function initCreatorAuth() {
     openDashboard();
   });
 
-  document.querySelector("#dashboard-close").addEventListener("click", closeDashboard);
+  const dashAccountToggle = document.querySelector("#dashboard-account-toggle");
+  const dashAccountMenu = document.querySelector("#dashboard-account-menu");
+  function closeDashAccountMenu({ restoreFocus = false } = {}) {
+    if (!dashAccountMenu || dashAccountMenu.hidden) return;
+    dashAccountMenu.hidden = true;
+    dashAccountToggle?.setAttribute("aria-expanded", "false");
+    if (restoreFocus) dashAccountToggle?.focus();
+  }
+  dashAccountToggle?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    if (!dashAccountMenu) return;
+    const willOpen = dashAccountMenu.hidden;
+    dashAccountMenu.hidden = !willOpen;
+    dashAccountToggle.setAttribute("aria-expanded", String(willOpen));
+    if (willOpen) dashAccountMenu.querySelector("button")?.focus();
+  });
+  dashAccountMenu?.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") {
+      ev.stopPropagation();
+      closeDashAccountMenu({ restoreFocus: true });
+    }
+  });
+  document.addEventListener("click", (ev) => {
+    if (dashAccountMenu && !dashAccountMenu.hidden && !dashAccountToggle?.parentElement?.contains(ev.target)) {
+      closeDashAccountMenu();
+    }
+  });
+
+  document.querySelector("#dashboard-close").addEventListener("click", () => {
+    closeDashAccountMenu();
+    closeDashboard();
+  });
   document.querySelector("#dashboard-create").addEventListener("click", async () => {
     const button = document.querySelector("#dashboard-create");
     button.disabled = true;
@@ -1225,6 +1260,7 @@ export function initCreatorAuth() {
     }
   });
   document.querySelector("#dashboard-logout").addEventListener("click", async () => {
+    closeDashAccountMenu();
     try {
       await apiRequest("/api/auth/logout", { method: "POST", body: "{}" });
     } catch (error) {

@@ -11,16 +11,19 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
   const deskPieces = [...platformView.querySelectorAll(".desk-piece[data-step]")];
   const stepDots = [...platformView.querySelectorAll(".hero-step-dot[data-step]")];
   const pauseBtn = platformView.querySelector("#hero-demo-toggle");
+  const heroStage = platformView.querySelector(".hero-stage");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let currentStep = 0;
   let heroPaused = reducedMotion;
+  let heroInteracting = false;
+  let heroInView = true;
   let heroTimer = null;
 
   function setHeroStep(step) {
     currentStep = step;
     deskPieces.forEach((piece) => {
       const s = Number(piece.dataset.step);
-      piece.classList.toggle("is-active", s <= step);
+      piece.classList.toggle("is-active", s === step);
     });
     stepDots.forEach((dot) => {
       dot.classList.toggle("is-active", Number(dot.dataset.step) === step);
@@ -34,27 +37,38 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
   }
 
   function advanceHero() {
-    if (heroPaused || platformView.hidden || isOverlayOpen()) return;
-    setHeroStep((currentStep + 1) % 5);
+    if (heroPaused || heroInteracting || !heroInView || platformView.hidden || isOverlayOpen()) return;
+    setHeroStep((currentStep + 1) % deskPieces.length);
   }
 
   function startHeroCycle() {
     if (heroTimer) clearInterval(heroTimer);
-    if (reducedMotion) {
-      setHeroStep(4);
+    setHeroStep(0);
+    if (reducedMotion || deskPieces.length < 2) {
       if (pauseBtn) pauseBtn.hidden = true;
       return;
     }
-    setHeroStep(0);
-    heroTimer = window.setInterval(advanceHero, 1550);
+    heroTimer = window.setInterval(advanceHero, 3200);
   }
+
+  if (heroStage && typeof IntersectionObserver !== "undefined") {
+    const io = new IntersectionObserver((entries) => {
+      heroInView = entries.some((entry) => entry.isIntersecting);
+    }, { threshold: 0.15 });
+    io.observe(heroStage);
+  }
+
+  heroStage?.addEventListener("pointerenter", () => { heroInteracting = true; });
+  heroStage?.addEventListener("pointerleave", () => { heroInteracting = false; });
+  heroStage?.addEventListener("focusin", () => { heroInteracting = true; });
+  heroStage?.addEventListener("focusout", () => { heroInteracting = false; });
 
   stepDots.forEach((dot) => {
     dot.addEventListener("click", () => {
       setHeroStep(Number(dot.dataset.step));
       if (!heroPaused && heroTimer) {
         clearInterval(heroTimer);
-        heroTimer = window.setInterval(advanceHero, 1550);
+        heroTimer = window.setInterval(advanceHero, 3200);
       }
     });
   });

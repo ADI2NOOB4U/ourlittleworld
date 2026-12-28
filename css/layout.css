@@ -5107,3 +5107,134 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
   }
 }
 
+/* =========================================================
+   UI POLISH: EDITOR 64px HEADER, FORM LABELS, DASHBOARD MENU,
+   16:9 THUMBNAILS, SHARED RADII & 44px TOUCH TARGETS
+   ========================================================= */
+@media (min-width: 48rem) {
+  .studio-header {
+    height: 64px;
+    min-height: 64px;
+    flex-wrap: nowrap;
+    padding-block: 0;
+  }
+}
+
+.form-field label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text-primary);
+}
+
+.studio-advanced {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-glass);
+}
+
+.studio-advanced summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.studio-advanced[open] summary {
+  margin-bottom: var(--space-3);
+  color: var(--text-primary);
+}
+
+@media (max-width: 480px) {
+  .editor-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+.dashboard-account-wrap {
+  position: relative;
+}
+
+.dashboard-account-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+}
+
+.dashboard-account-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  min-width: 11rem;
+  padding: 0.35rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-md);
+  display: grid;
+  gap: 0.2rem;
+  z-index: 40;
+}
+
+.dashboard-account-menu[hidden] {
+  display: none;
+}
+
+.dashboard-menu-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.75rem;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.dashboard-menu-item:hover,
+.dashboard-menu-item:focus-visible {
+  background: var(--surface-elevated);
+  outline: none;
+}
+
+.dashboard-card-thumb {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+}
+
+.dashboard-card,
+.activity-card,
+.studio-card {
+  border-radius: var(--radius-md);
+}
+
+.entry-button,
+.editor-reset,
+.btn-ghost {
+  border-radius: var(--radius-sm);
+}
+
+@media (pointer: coarse) {
+  .entry-button,
+  .editor-reset,
+  .btn-ghost,
+  .dashboard-menu-item,
+  .studio-nav-btn,
+  .hero-stage-toggle {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-piece {
+    transition: none !important;
+  }
+}
+

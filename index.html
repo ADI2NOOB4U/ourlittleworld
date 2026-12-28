@@ -42,6 +42,7 @@
   <link rel="stylesheet" href="css/cinematic-effects.css?v=1">
   <link rel="stylesheet" href="css/platform.css?v=5">
   <link rel="stylesheet" href="css/public-pages.css?v=4">
+  <link rel="stylesheet" href="css/just-us.css?v=1">
 
   <script type="application/ld+json">
   {
@@ -641,6 +642,20 @@
               <span class="activity-cta">Explore</span>
             </div>
           </a>
+
+          <a class="activity-card card-surprise" id="just-us-card" href="#just-us" data-activity="just-us" hidden>
+            <div class="activity-preview preview-soon-hearts" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M12 21s-7-4.5-7-10a4.2 4.2 0 0 1 7-3 4.2 4.2 0 0 1 7 3c0 5.5-7 10-7 10Z"/></svg>
+            </div>
+            <div class="activity-meta">
+              <span class="activity-icon" aria-hidden="true">♥</span>
+              <div>
+                <strong>Just Us</strong>
+                <small>Open When notes, coupons &amp; date ideas</small>
+              </div>
+              <span class="activity-cta">Open</span>
+            </div>
+          </a>
         </div>
       </section>
 
@@ -696,6 +711,19 @@
           <h1>Little Extras</h1>
         </div>
         <div id="optional-surprises-mount"></div>
+      </section>
+
+      <!-- JUST US (OPTIONAL) -->
+      <section class="tab-panel panel-just-us" id="just-us" role="tabpanel" hidden>
+        <a class="back-to-zone" href="#surprises" data-zone="surprises">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+          <span>Back to Surprises</span>
+        </a>
+        <div class="section-header centered">
+          <p class="eyebrow">Optional corner</p>
+          <h1>Just Us</h1>
+        </div>
+        <div id="just-us-mount"></div>
       </section>
 
       <!-- ROSE PROPOSAL -->
@@ -888,13 +916,9 @@
           </a>
           <div class="landing-nav-links">
             <a href="#lp-demo">Preview</a>
-            <a href="#lp-capabilities">What's inside</a>
             <a href="#lp-templates">Templates</a>
             <a href="#lp-how">How it works</a>
             <a href="#lp-faq">FAQ</a>
-            <a href="#feedback" data-public-link>Feedback</a>
-            <a href="#support" data-public-link>Support</a>
-            <a href="#contact" data-public-link>Contact</a>
           </div>
           <div class="landing-nav-actions">
             <button class="platform-close" id="platform-close" type="button" hidden>Back to world</button>
@@ -928,15 +952,14 @@
         <div class="lp-hero-copy">
           <p class="eyebrow">The keepsake website studio</p>
           <h1>Some feelings deserve<br>more than a message.</h1>
-          <p class="lp-hero-lead">Make them a little world of their own. Gather your favourite photographs, shared songs, wax-sealed love letters, and quiet surprises in one personal space built to be opened and kept.</p>
+          <p class="lp-hero-lead">Photos, songs and sealed letters in one private little world.</p>
           <div class="lp-hero-ctas">
             <button class="entry-button" type="button" data-action="create-world" data-template="love-letter">Create their world</button>
-            <button class="editor-reset" type="button" data-action="explore-sample">Open a sample</button>
+            <button class="lp-hero-sample-link" type="button" data-action="explore-sample">Open a sample</button>
           </div>
           <div class="lp-hero-meta">
             <span>Wax-sealed keepsakes</span>
             <span>Three curated themes</span>
-            <span>Saved on this device today</span>
           </div>
         </div>
 
@@ -1681,12 +1704,16 @@
             <p class="eyebrow">Creator dashboard</p>
             <h2>My websites</h2>
           </div>
-          <button class="platform-close" id="dashboard-close" type="button" aria-label="Close dashboard">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M18 6 6 18M6 6l12 12"/>
-            </svg>
-            <span>Close</span>
-          </button>
+          <div class="dashboard-account-wrap">
+            <button class="editor-reset dashboard-account-toggle" id="dashboard-account-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="dashboard-account-menu">
+              <span>Account</span>
+              <span aria-hidden="true">▾</span>
+            </button>
+            <div class="dashboard-account-menu" id="dashboard-account-menu" role="menu" hidden>
+              <button class="dashboard-menu-item" id="dashboard-close" type="button" role="menuitem">Back to site</button>
+              <button class="dashboard-menu-item dashboard-delete" id="dashboard-logout" type="button" role="menuitem">Log out</button>
+            </div>
+          </div>
         </div>
 
         <div class="dashboard-actions">
@@ -1696,7 +1723,6 @@
             </svg>
             <span>Create new website</span>
           </button>
-          <button class="editor-reset" id="dashboard-logout" type="button">Log out</button>
         </div>
 
         <div class="dashboard-list" id="dashboard-list">

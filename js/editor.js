@@ -20,6 +20,7 @@ import { getApiBase } from "./api-base.js";
 import { previewTrack, stopPreview, setPlaylistConfig } from "./music.js";
 import { renderQrToCanvas, downloadQrPng } from "./qr-code.js";
 import { createAnimationsPanel } from "./editor/panels/animations.js";
+import { createJustUsPanel } from "./editor/panels/just-us.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -54,6 +55,7 @@ const EDITOR_GROUPS = [
     items: [
       { id: "games", label: "Games" },
       { id: "surprises", label: "Surprises" },
+      { id: "just-us", label: "Just Us" },
     ],
   },
   {
@@ -565,10 +567,13 @@ export function initEditor({
         if (!c.identity.browserTitle || c.identity.browserTitle === freshTemplate.title) c.identity.browserTitle = v;
         scheduleUpdate();
       })),
-      makeField("Browser page title", makeTextInput("st-browser-title", c.identity.browserTitle, "Our Little World", (v) => {
-        c.identity.browserTitle = v;
-        scheduleUpdate();
-      })),
+      el("details", { className: "studio-advanced" }, [
+        el("summary", { textContent: "Advanced settings" }),
+        makeField("Browser page title", makeTextInput("st-browser-title", c.identity.browserTitle, "Our Little World", (v) => {
+          c.identity.browserTitle = v;
+          scheduleUpdate();
+        }), "Optional title shown in the browser tab and bookmarks."),
+      ]),
       el("div", { className: "editor-grid" }, [
         makeField("Your name", makeTextInput("st-first", c.names.first, "e.g. Alex", (v) => {
           c.names.first = v;
@@ -2458,6 +2463,17 @@ export function initEditor({
     onPreviewEffect,
   });
 
+  const renderJustUs = createJustUsPanel({
+    config,
+    el,
+    makeField,
+    makeTextInput,
+    makeTextarea,
+    makeCheckbox,
+    scheduleUpdate,
+    renderStudio: () => renderStudio(),
+  });
+
   const RENDERERS = {
     identity: { title: "Website Identity", render: renderIdentity },
     home: { title: "Home Page", render: renderHome },
@@ -2470,6 +2486,7 @@ export function initEditor({
     animations: { title: "Animation Studio", render: renderAnimations },
     games: { title: "Games", render: renderGames },
     surprises: { title: "Surprises", render: renderSurprises },
+    "just-us": { title: "Just Us", render: renderJustUs },
     privacy: { title: "Privacy & Entry Gate", render: renderPrivacy },
     settings: { title: "Website Settings", render: renderSettings },
   };
