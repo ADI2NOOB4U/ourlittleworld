@@ -485,6 +485,7 @@ export function initEditor({
     if (!panel.hidden) return;
     lastEditorFocus = document.activeElement;
     panel.hidden = false;
+    document.body.classList.add("in-editor-studio");
     toggle?.setAttribute("aria-expanded", "true");
     pushSectionUrl(activeSection, true);
     renderStudio();
@@ -494,10 +495,19 @@ export function initEditor({
   async function closeEditor() {
     if (panel.hidden) return;
     panel.hidden = true;
+    document.body.classList.remove("in-editor-studio");
     toggle?.setAttribute("aria-expanded", "false");
     if (lastEditorFocus?.focus) lastEditorFocus.focus();
     lastEditorFocus = null;
   }
+
+  // Accessible manual save keyboard shortcut (Ctrl/Cmd+S) since visible Save Draft button was removed
+  document.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s" && !panel.hidden && canEdit) {
+      event.preventDefault();
+      void persistNow("Saved", { force: false });
+    }
+  });
 
   toggle?.addEventListener("click", async () => {
     if (!canEdit) {

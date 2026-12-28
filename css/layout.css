@@ -2161,6 +2161,116 @@
   gap: var(--space-4);
 }
 
+/* Single-row Studio Header & focused navigation while editing */
+.studio-header {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.studio-header-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.studio-header-title-row h2 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.studio-header-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+body.in-editor-studio .platform-nav a[href="#lp-templates"],
+body.in-editor-studio .platform-nav [data-action="create-world"],
+body.in-editor-studio .platform-nav [data-action="edit-world"] {
+  display: none !important;
+}
+@media (max-width: 768px) {
+  .studio-header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .studio-header-actions {
+    width: 100%;
+    justify-content: space-between;
+    overflow-x: auto;
+  }
+}
+
+/* Dashboard thumbnails & accessible overflow menu */
+.dashboard-item {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+}
+.dashboard-item-thumb {
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 1.6rem;
+  font-weight: 600;
+  color: rgba(255, 244, 238, 0.92);
+  background: linear-gradient(135deg, #4b1d2e, #b8324c);
+  border: 1px solid rgba(232, 181, 154, 0.25);
+  flex-shrink: 0;
+}
+.dashboard-item-thumb[data-theme-preset="warm-cream"] {
+  background: linear-gradient(135deg, #e8c4a2, #b87c6c);
+  color: #2b181d;
+}
+.dashboard-item-thumb[data-theme-preset="midnight-rose"] {
+  background: linear-gradient(135deg, #1b122c, #8c2d52);
+}
+.dashboard-overflow-wrap {
+  position: relative;
+}
+.dashboard-overflow-btn {
+  min-width: 2.25rem;
+  padding-inline: 0.6rem;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.dashboard-overflow-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 9.5rem;
+  padding: 0.35rem;
+  border-radius: 10px;
+  background: var(--bg-elevated, #1d131b);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  display: grid;
+  gap: 0.25rem;
+}
+.dashboard-overflow-menu[hidden] {
+  display: none;
+}
+@media (max-width: 768px) {
+  .dashboard-item {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .dashboard-item-thumb {
+    width: 48px;
+    height: 48px;
+  }
+  .dashboard-item-actions {
+    grid-column: 1 / -1;
+  }
+}
+
 .auth-card > *,
 .auth-form {
   min-width: 0;

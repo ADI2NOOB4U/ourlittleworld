@@ -428,6 +428,15 @@ export function initCreatorAuth() {
         const card = document.createElement("article");
         card.className = "dashboard-item";
 
+        const thumb = document.createElement("div");
+        thumb.className = "dashboard-item-thumb";
+        const presetId = website.draft_config?.appearance?.preset || website.draft_config?.theme?.preset || "deep-wine";
+        thumb.dataset.themePreset = presetId;
+        thumb.setAttribute("aria-hidden", "true");
+        const thumbLabel = document.createElement("span");
+        thumbLabel.textContent = (website.title || "W").trim().slice(0, 1).toUpperCase();
+        thumb.append(thumbLabel);
+
         const meta = document.createElement("div");
         meta.className = "dashboard-item-meta";
         const title = document.createElement("h3");
@@ -536,8 +545,60 @@ export function initCreatorAuth() {
           }
         });
 
-        actions.append(edit, preview, publish, copy, duplicate, remove);
-        card.append(meta, actions);
+        const moreWrap = document.createElement("div");
+        moreWrap.className = "dashboard-overflow-wrap";
+
+        const moreBtn = document.createElement("button");
+        moreBtn.className = "editor-reset dashboard-overflow-btn";
+        moreBtn.type = "button";
+        moreBtn.textContent = "⋯";
+        moreBtn.setAttribute("aria-label", `More actions for ${website.title || "Untitled website"}`);
+        moreBtn.setAttribute("aria-haspopup", "menu");
+        moreBtn.setAttribute("aria-expanded", "false");
+
+        const menu = document.createElement("div");
+        menu.className = "dashboard-overflow-menu";
+        menu.setAttribute("role", "menu");
+        menu.hidden = true;
+
+        duplicate.setAttribute("role", "menuitem");
+        remove.setAttribute("role", "menuitem");
+        menu.append(duplicate, remove);
+
+        const closeMenu = ({ restoreFocus = false } = {}) => {
+          menu.hidden = true;
+          moreBtn.setAttribute("aria-expanded", "false");
+          if (restoreFocus) moreBtn.focus();
+        };
+
+        moreBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const willOpen = menu.hidden;
+          document.querySelectorAll(".dashboard-overflow-menu:not([hidden])").forEach((m) => {
+            m.hidden = true;
+            m.previousElementSibling?.setAttribute("aria-expanded", "false");
+          });
+          menu.hidden = !willOpen;
+          moreBtn.setAttribute("aria-expanded", String(willOpen));
+          if (willOpen) duplicate.focus();
+        });
+
+        menu.addEventListener("keydown", (ev) => {
+          if (ev.key === "Escape") {
+            ev.stopPropagation();
+            closeMenu({ restoreFocus: true });
+          }
+        });
+
+        document.addEventListener("click", (ev) => {
+          if (!menu.hidden && !moreWrap.contains(ev.target)) closeMenu();
+        });
+
+        moreWrap.append(moreBtn, menu);
+
+        const primaryPublishOrCopy = website.status === "published" ? copy : publish;
+        actions.append(edit, preview, primaryPublishOrCopy, moreWrap);
+        card.append(thumb, meta, actions);
         dashboardList.append(card);
       }
 
