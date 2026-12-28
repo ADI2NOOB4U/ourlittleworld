@@ -43,6 +43,13 @@ export const env = {
       accessKeyId: process.env.R2_ACCESS_KEY_ID || '',
       secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || '',
     },
+    s3: {
+      endpoint: process.env.S3_ENDPOINT || '',
+      region: process.env.S3_REGION || '',
+      bucket: process.env.S3_BUCKET || '',
+      accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
+      secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
+    },
   },
   sessionSecret: process.env.SESSION_SECRET || 'development-only-change-this-secret',
   sessionCookieName: process.env.SESSION_COOKIE_NAME || 'olw_session',
@@ -102,7 +109,7 @@ export function assertProductionSecrets(config = env) {
       throw new Error('REDIS_URL must not point to localhost in production');
     }
   }
-  if (config.storage.driver === 'r2' || config.storage.driver === 's3') {
+  if (config.storage.driver === 'r2') {
     const r2 = config.storage.r2 || {};
     const missing = [];
     if (!r2.bucket) missing.push('R2_BUCKET');
@@ -111,6 +118,27 @@ export function assertProductionSecrets(config = env) {
     if (!r2.endpoint && !r2.accountId) missing.push('R2_ACCOUNT_ID or R2_ENDPOINT');
     if (missing.length) {
       throw new Error(`R2 storage is enabled but missing required settings: ${missing.join(', ')}`);
+    }
+  }
+  if (config.storage.driver === 's3' || config.storage.driver === 'b2') {
+    const s3 = config.storage.s3 || {};
+    const missing = [];
+    if (!s3.endpoint) missing.push('S3_ENDPOINT');
+    if (!s3.region) missing.push('S3_REGION');
+    if (!s3.bucket) missing.push('S3_BUCKET');
+    if (!s3.accessKeyId) missing.push('S3_ACCESS_KEY_ID');
+    if (!s3.secretAccessKey) missing.push('S3_SECRET_ACCESS_KEY');
+    if (missing.length) {
+      throw new Error(`S3/B2 storage is enabled but missing required settings: ${missing.join(', ')}`);
+    }
+    let parsedEndpoint;
+    try {
+      parsedEndpoint = new URL(s3.endpoint);
+    } catch {
+      throw new Error('S3_ENDPOINT must be a valid HTTPS URL');
+    }
+    if (parsedEndpoint.protocol !== 'https:') {
+      throw new Error('S3_ENDPOINT must use https://');
     }
   }
 }

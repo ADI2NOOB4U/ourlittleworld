@@ -147,19 +147,33 @@ export class LocalMediaStorageAdapter {
 }
 
 /**
- * Private Cloudflare R2 / S3-compatible storage adapter.
+ * Private S3-compatible / Backblaze B2 / Cloudflare R2 storage adapter.
  * Accepts an injected S3 client (or dynamically imports @aws-sdk/client-s3 when configured).
- * Never exposes object URLs or internal storage keys to clients.
+ * Never exposes permanent object URLs or internal storage keys to clients.
  */
 export class R2MediaStorageAdapter {
-  constructor({ bucket, endpoint, accessKeyId, secretAccessKey, client = null, commands = null }) {
-    if (!bucket) throw new Error('R2_BUCKET is required for R2 storage');
+  constructor({
+    bucket,
+    endpoint,
+    region = 'auto',
+    accessKeyId,
+    secretAccessKey,
+    forcePathStyle = false,
+    client = null,
+    commands = null,
+    presigner = null,
+  }) {
+    if (!bucket) throw new Error('Storage bucket is required for S3/R2/B2 storage');
+    if (!endpoint) throw new Error('Storage endpoint is required for S3/R2/B2 storage');
     this.bucket = bucket;
     this.endpoint = String(endpoint || '').replace(/\/+$/, '');
+    this.region = String(region || 'auto').trim() || 'auto';
     this.accessKeyId = accessKeyId;
     this.secretAccessKey = secretAccessKey;
+    this.forcePathStyle = Boolean(forcePathStyle);
     this._client = client;
     this._commands = commands;
+    this._presigner = presigner;
   }
 
   validateKey(key) {
@@ -180,8 +194,9 @@ export class R2MediaStorageAdapter {
       DeleteObjectCommand: sdk.DeleteObjectCommand,
     };
     this._client = new sdk.S3Client({
-      region: 'auto',
+      region: this.region,
       endpoint: this.endpoint,
+      forcePathStyle: this.forcePathStyle,
       credentials: {
         accessKeyId: this.accessKeyId,
         secretAccessKey: this.secretAccessKey,
@@ -235,6 +250,15 @@ export class R2MediaStorageAdapter {
     return res.Body;
   }
 
+  async getPresignedUrl(storageKey, { expiresIn = 300 } = {}) {
+    const Key = this.validateKey(storageKey);
+    const { client, commands } = await this._ensureClient();
+    const ttl = Math.min(3600, Math.max(60, Math.round(Number(expiresIn) || 300)));
+    const signer = this._presigner || (await import('@aws-sdk/s3-request-presigner')).getSignedUrl;
+    const command = new commands.GetObjectCommand({ Bucket: this.bucket, Key });
+    return signer(client, command, { expiresIn: ttl });
+  }
+
   async remove(storageKey) {
     const Key = this.validateKey(storageKey);
     const { client, commands } = await this._ensureClient();
@@ -246,14 +270,28 @@ export class R2MediaStorageAdapter {
   }
 }
 
+export const S3MediaStorageAdapter = R2MediaStorageAdapter;
+
 export function createMediaStorageAdapter(storageConfig, rootDir) {
   const driver = String(storageConfig?.driver || 'local').toLowerCase();
-  if (driver === 'r2' || driver === 's3') {
+  if (driver === 's3' || driver === 'b2') {
+    const s3 = storageConfig.s3 || {};
+    return new S3MediaStorageAdapter({
+      bucket: s3.bucket,
+      endpoint: s3.endpoint,
+      region: s3.region,
+      accessKeyId: s3.accessKeyId,
+      secretAccessKey: s3.secretAccessKey,
+      forcePathStyle: true,
+    });
+  }
+  if (driver === 'r2') {
     const r2 = storageConfig.r2 || {};
     const endpoint = r2.endpoint || (r2.accountId ? `https://${r2.accountId}.r2.cloudflarestorage.com` : '');
     return new R2MediaStorageAdapter({
       bucket: r2.bucket,
       endpoint,
+      region: 'auto',
       accessKeyId: r2.accessKeyId,
       secretAccessKey: r2.secretAccessKey,
     });

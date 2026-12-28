@@ -332,3 +332,129 @@ test('mediaController verifies parentMediaId ownership before storing media', as
   assert.match(source, /findOwnedMediaForWebsite\(parentMediaId\.trim\(\),\s*website\.id,\s*req\.user\.id\)/);
   assert.match(source, /PARENT_MEDIA_NOT_FOUND/);
 });
+
+test('assertProductionSecrets validates Backblaze B2 / S3 env vars and HTTPS endpoint', async () => {
+  const { assertProductionSecrets } = await import('../src/config/env.js');
+  const baseProd = {
+    nodeEnv: 'production',
+    sessionSecret: 'a-strong-session-secret-for-tests',
+    email: { resendApiKey: 're_test_key', senderAddress: 'no-reply@example.test' },
+    redis: { url: 'rediss://default:secret@internal-redis.example:6379', host: '', port: 6379 },
+    storage: {
+      driver: 's3',
+      s3: { endpoint: '', region: '', bucket: '', accessKeyId: '', secretAccessKey: '' },
+    },
+  };
+  assert.throws(
+    () => assertProductionSecrets(baseProd),
+    /S3\/B2 storage is enabled but missing required settings:.*S3_ENDPOINT.*S3_REGION.*S3_BUCKET.*S3_ACCESS_KEY_ID.*S3_SECRET_ACCESS_KEY/,
+  );
+
+  assert.throws(
+    () => assertProductionSecrets({
+      ...baseProd,
+      storage: {
+        driver: 's3',
+        s3: {
+          endpoint: 'http://s3.us-east-005.backblazeb2.com',
+          region: 'us-east-005',
+          bucket: 'ourlittleworld-media',
+          accessKeyId: 'test-key-id',
+          secretAccessKey: 'test-secret-key',
+        },
+      },
+    }),
+    /S3_ENDPOINT must use https:\/\//,
+  );
+
+  assert.doesNotThrow(() => assertProductionSecrets({
+    ...baseProd,
+    storage: {
+      driver: 's3',
+      s3: {
+        endpoint: 'https://s3.us-east-005.backblazeb2.com',
+        region: 'us-east-005',
+        bucket: 'ourlittleworld-media',
+        accessKeyId: 'test-key-id',
+        secretAccessKey: 'test-secret-key',
+      },
+    },
+  }));
+});
+
+test('Backblaze B2 / S3MediaStorageAdapter supports upload, download, delete, presigned URLs, and surfaces credential errors', async () => {
+  const { S3MediaStorageAdapter, createMediaStorageAdapter } = await import('../src/services/mediaStorageService.js');
+
+  const adapterFromFactory = createMediaStorageAdapter({
+    driver: 's3',
+    s3: {
+      endpoint: 'https://s3.us-east-005.backblazeb2.com',
+      region: 'us-east-005',
+      bucket: 'ourlittleworld-media',
+      accessKeyId: 'test-key',
+      secretAccessKey: 'test-secret',
+    },
+  }, os.tmpdir());
+  assert.ok(adapterFromFactory instanceof S3MediaStorageAdapter);
+  assert.equal(adapterFromFactory.region, 'us-east-005');
+  assert.equal(adapterFromFactory.forcePathStyle, true);
+  assert.equal(adapterFromFactory.bucket, 'ourlittleworld-media');
+
+  const store = new Map();
+  let failAuth = false;
+  const mockCommands = {
+    PutObjectCommand: class { constructor(p) { this.type = 'put'; this.p = p; } },
+    GetObjectCommand: class { constructor(p) { this.type = 'get'; this.p = p; } },
+    HeadObjectCommand: class { constructor(p) { this.type = 'head'; this.p = p; } },
+    DeleteObjectCommand: class { constructor(p) { this.type = 'del'; this.p = p; } },
+  };
+  const mockClient = {
+    async send(cmd) {
+      if (failAuth) throw Object.assign(new Error('InvalidAccessKeyId'), { name: 'InvalidAccessKeyId' });
+      if (cmd.type === 'put') { store.set(cmd.p.Key, { body: cmd.p.Body, contentType: cmd.p.ContentType }); return {}; }
+      if (cmd.type === 'head') {
+        const item = store.get(cmd.p.Key);
+        if (!item) throw Object.assign(new Error('NotFound'), { name: 'NotFound', $metadata: { httpStatusCode: 404 } });
+        return { ContentLength: item.body.length };
+      }
+      if (cmd.type === 'get') {
+        const item = store.get(cmd.p.Key);
+        if (!item) throw Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' });
+        return { Body: item.body };
+      }
+      if (cmd.type === 'del') { store.delete(cmd.p.Key); return {}; }
+      return {};
+    },
+  };
+  const mockPresigner = async (client, cmd, opts) => `https://s3.us-east-005.backblazeb2.com/${cmd.p.Bucket}/${cmd.p.Key}?X-Amz-Expires=${opts.expiresIn}`;
+
+  const adapter = new S3MediaStorageAdapter({
+    bucket: 'ourlittleworld-media',
+    endpoint: 'https://s3.us-east-005.backblazeb2.com/',
+    region: 'us-east-005',
+    accessKeyId: 'test-key',
+    secretAccessKey: 'test-secret',
+    forcePathStyle: true,
+    client: mockClient,
+    commands: mockCommands,
+    presigner: mockPresigner,
+  });
+
+  const photo = Buffer.from('fake-png-bytes');
+  const audio = Buffer.from('fake-mp3-bytes');
+  await adapter.put('images/u1/photo.png', photo, 'image/png');
+  await adapter.put('music/u1/song.mp3', audio, 'audio/mpeg');
+  assert.deepEqual(await adapter.get('images/u1/photo.png'), photo);
+  assert.equal((await adapter.stat('music/u1/song.mp3')).size, audio.length);
+
+  const url = await adapter.getPresignedUrl('images/u1/photo.png', { expiresIn: 10 });
+  assert.match(url, /ourlittleworld-media\/images\/u1\/photo\.png\?X-Amz-Expires=60$/);
+  await assert.rejects(() => adapter.getPresignedUrl('../escape.png'), /Unsafe storage key/);
+
+  await adapter.remove('images/u1/photo.png');
+  await assert.rejects(() => adapter.stat('images/u1/photo.png'), { name: 'NotFound' });
+  await adapter.remove('images/u1/already-deleted.png');
+
+  failAuth = true;
+  await assert.rejects(() => adapter.put('images/u1/fail.png', photo, 'image/png'), { name: 'InvalidAccessKeyId' });
+});
