@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import {
-  csrfToken, register, login, logout, me, verifyEmail, resendVerification,
+  csrfToken, register, login, logout, me, deleteAccount, verifyEmail, resendVerification,
   correctVerificationEmail, forgotPassword, resetPassword, googleAuth, linkGoogle,
   devVerification, devPasswordReset, googleConfig, turnstileConfig,
 } from '../controllers/authController.js';
@@ -31,3 +31,4 @@ if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV === 'developme
 }
 authRoutes.post('/logout', requireAuth, logout);
 authRoutes.get('/me', requireAuth, me);
+authRoutes.delete('/me', requireAuth, deleteAccount);

@@ -6,6 +6,7 @@ import { consumeLoginAttempt, consumeOtpAttempt, consumePasswordResetAttempt } f
 import { getTurnstilePublicConfig } from '../services/turnstileService.js';
 import { sendVerification, verifyCode, requestPasswordReset, resetPassword as applyPasswordReset } from '../services/verificationService.js';
 import { findUserByEmail, findUserById, updateUserEmail } from '../models/userModel.js';
+import { deleteUserAccount } from '../services/accountDeletionService.js';
 import { verifyGoogleCredential } from '../services/googleAuthService.js';
 import { resolveGoogleIdentity, linkGoogleToAuthenticatedUser } from '../services/googleAccountService.js';
 
@@ -203,4 +204,28 @@ export async function devPasswordReset(req, res) {
 
 export function me(req, res) {
   res.json({ user: safeUser(req.user) });
+}
+
+export async function deleteAccount(req, res, next) {
+  try {
+    if (req.body?.confirm !== 'DELETE') {
+      return res.status(400).json({
+        error: 'CONFIRMATION_REQUIRED',
+        message: 'Send confirm: "DELETE" to permanently delete your account.',
+      });
+    }
+    const result = await deleteUserAccount(req.user.id);
+    res.clearCookie(env.sessionCookieName, {
+      path: '/',
+      httpOnly: true,
+      secure: env.nodeEnv === 'production',
+      sameSite: env.nodeEnv === 'production' ? 'strict' : 'lax',
+    });
+    res.clearCookie(env.csrfCookieName, {
+      path: '/',
+      secure: env.nodeEnv === 'production',
+      sameSite: env.nodeEnv === 'production' ? 'strict' : 'lax',
+    });
+    res.json(result);
+  } catch (error) { next(error); }
 }
