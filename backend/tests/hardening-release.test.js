@@ -113,5 +113,29 @@ test('LICENSE, legal pages, DPDP citations, Roblox disclaimer, and scroll-film W
   assert.match(indexHtml, /\/content-rules\.html/);
   assert.doesNotMatch(scrollFilm, /\$\{FRAME_DIR\}\/\$\{name\}\.jpg/);
   assert.match(mediaCtrl, /MEDIA_LOCKED/);
+  assert.match(mediaCtrl, /STORAGE_QUOTA_EXCEEDED/);
   assert.match(websiteCtrl, /showToVisitors:\s*false/);
+  assert.match(websiteCtrl, /consumeDailyInviteAttempt/);
+  assert.match(websiteCtrl, /listWebsiteMediaKeysByOwner/);
+
+  const [serverSrc, authCtrlSrc, rateSrc, appSrc, authJsSrc, readmeSrc] = await Promise.all([
+    fs.readFile(new URL('../src/server.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../src/controllers/authController.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../src/services/rateLimitService.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/js/app.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/js/auth.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../README.md', import.meta.url), 'utf8'),
+  ]);
+
+  assert.match(serverSrc, /trust proxy',\s*2/);
+  assert.match(serverSrc, /json\(\{\s*status:\s*health\.status\s*\}\)/);
+  assert.match(authCtrlSrc, /isLoginBlocked/);
+  assert.match(authCtrlSrc, /clearLoginFailures/);
+  assert.match(authCtrlSrc, /consumeRegisterAttempt/);
+  assert.match(authCtrlSrc, /If this email can be registered/);
+  assert.match(rateSrc, /consumeDailyInviteAttempt/);
+  assert.match(appSrc, /isSampleDemo/);
+  assert.match(authJsSrc, /pending\?\.intent === "create" \? "signup" : "login"/);
+  assert.match(readmeSrc, /STORAGE_DRIVER/);
+  assert.match(readmeSrc, /Copyright \(c\) 2026 AMIGO/);
 });
