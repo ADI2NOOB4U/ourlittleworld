@@ -14,6 +14,7 @@ import { getTurnstilePublicConfig } from '../services/turnstileService.js';
 import { sendVerification, verifyCode, requestPasswordReset, resetPassword as applyPasswordReset } from '../services/verificationService.js';
 import { findUserByEmail, findUserById, updateUserEmail } from '../models/userModel.js';
 import { deleteUserAccount } from '../services/accountDeletionService.js';
+import { recordLoginActivity, updateUserLastLogin } from '../models/loginActivityModel.js';
 import { verifyGoogleCredential } from '../services/googleAuthService.js';
 import { resolveGoogleIdentity, linkGoogleToAuthenticatedUser } from '../services/googleAccountService.js';
 
@@ -82,6 +83,13 @@ export async function login(req, res, next) {
         await Promise.all([
           consumeLoginAttempt(`ip:${ipKey}`),
           consumeLoginAttempt(`email:${emailIpKey}`),
+          recordLoginActivity({
+            email,
+            eventType: 'login_failed',
+            ipAddress: req.ip || null,
+            userAgent: req.get('user-agent') || null,
+            failureReason: authError.code || 'INVALID_CREDENTIALS',
+          }).catch(() => {}),
         ]);
       }
       throw authError;
@@ -90,6 +98,14 @@ export async function login(req, res, next) {
     await Promise.all([
       clearLoginFailures(`ip:${ipKey}`),
       clearLoginFailures(`email:${emailIpKey}`),
+      updateUserLastLogin(user.id).catch(() => {}),
+      recordLoginActivity({
+        userId: user.id,
+        email: user.email,
+        eventType: 'login_success',
+        ipAddress: req.ip || null,
+        userAgent: req.get('user-agent') || null,
+      }).catch(() => {}),
     ]);
     const sessionId = await createSession(user);
     res.cookie(env.sessionCookieName, sessionId, sessionCookieOptions());
@@ -102,6 +118,15 @@ export async function login(req, res, next) {
 export async function logout(req, res, next) {
   try {
     await destroySession(req.cookies?.[env.sessionCookieName]);
+    if (req.user) {
+      await recordLoginActivity({
+        userId: req.user.id,
+        email: req.user.email,
+        eventType: 'logout',
+        ipAddress: req.ip || null,
+        userAgent: req.get('user-agent') || null,
+      }).catch(() => {});
+    }
   } catch (error) {
     return next(error);
   }

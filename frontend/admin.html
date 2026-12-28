@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="api-base" content="">
+  <title>Admin — Our Little World</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
+  <link rel="stylesheet" href="/css/base.css">
+  <style>
+    body { margin: 0; padding: 1.5rem; font-family: inherit; background: var(--bg-primary, #0e080c); color: var(--text-primary, #f5ebe6); }
+    .adm-wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 1.5rem; }
+    .adm-card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 1.25rem; overflow-x: auto; }
+    .adm-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+    input, select, button { font: inherit; color: inherit; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 0.5rem 0.75rem; }
+    button { cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 0.55rem 0.65rem; border-bottom: 1px solid rgba(255,255,255,0.08); white-space: nowrap; }
+    th { opacity: 0.75; font-weight: 500; }
+    .adm-err { color: #f4a7b9; }
+    .adm-muted { opacity: 0.72; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <main class="adm-wrap">
+    <header class="adm-row">
+      <div>
+        <h1 style="margin:0;">Admin Console</h1>
+        <p class="adm-muted" style="margin:0.25rem 0 0;">User management &amp; login activity (restricted)</p>
+      </div>
+      <a href="/" style="color:inherit;">← Back to site</a>
+    </header>
+
+    <p id="adm-status" class="adm-muted" role="status">Loading…</p>
+
+    <section class="adm-card" id="adm-users-card" hidden>
+      <div class="adm-row">
+        <h2 style="margin:0;">Registered Users</h2>
+        <form id="adm-search-form" style="display:flex;gap:0.5rem;">
+          <input id="adm-search" type="search" placeholder="Search by email…" aria-label="Search users by email">
+          <button type="submit">Search</button>
+        </form>
+      </div>
+      <table>
+        <thead>
+          <tr><th>User ID</th><th>Name</th><th>Email</th><th>Provider</th><th>Verified</th><th>Created</th><th>Last login</th><th>Active sessions</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="adm-users-body"></tbody>
+      </table>
+      <div class="adm-row" style="margin-top:0.75rem;margin-bottom:0;">
+        <span id="adm-users-page" class="adm-muted"></span>
+        <div style="display:flex;gap:0.5rem;">
+          <button id="adm-users-prev" type="button">Previous</button>
+          <button id="adm-users-next" type="button">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="adm-card" id="adm-sessions-card" hidden>
+      <div class="adm-row">
+        <h2 style="margin:0;" id="adm-sessions-title">Active Sessions</h2>
+        <button id="adm-sessions-close" type="button">Close</button>
+      </div>
+      <table>
+        <thead><tr><th>Session ID (masked)</th><th>Created</th><th>Last seen</th><th>Expires</th></tr></thead>
+        <tbody id="adm-sessions-body"></tbody>
+      </table>
+    </section>
+
+    <section class="adm-card" id="adm-activity-card" hidden>
+      <div class="adm-row">
+        <h2 style="margin:0;">Login Activity</h2>
+        <select id="adm-event-filter" aria-label="Filter by event type">
+          <option value="">All events</option>
+          <option value="login_success">Login success</option>
+          <option value="login_failed">Login failed</option>
+          <option value="google_login_success">Google login</option>
+          <option value="logout">Logout</option>
+          <option value="password_reset">Password reset</option>
+          <option value="session_revoked">Session revoked</option>
+        </select>
+      </div>
+      <table>
+        <thead><tr><th>Time</th><th>Email</th><th>Event</th><th>Reason</th><th>IP</th></tr></thead>
+        <tbody id="adm-activity-body"></tbody>
+      </table>
+    </section>
+
+    <section class="adm-card" id="adm-media-card" hidden>
+      <div class="adm-row">
+        <div>
+          <h2 style="margin:0;">Uploaded Images (10-Day Retention)</h2>
+          <p class="adm-muted" style="margin:0.2rem 0 0;">Images are automatically scheduled for deletion 10 days after upload.</p>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <input id="adm-media-search" type="search" placeholder="Search filename/user/site…" aria-label="Search uploaded images">
+          <button id="adm-media-cleanup" type="button">Run 10-day cleanup</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Preview</th><th>Filename</th><th>Uploader ID</th><th>Website ID</th><th>Uploaded</th><th>Deletes by</th><th>Storage</th><th>Actions</th></tr></thead>
+        <tbody id="adm-media-body"></tbody>
+      </table>
+    </section>
+
+    <section class="adm-card" id="adm-audit-card" hidden>
+      <h2 style="margin:0 0 0.75rem;">Admin Audit Log</h2>
+      <table>
+        <thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+        <tbody id="adm-audit-body"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script type="module">
+    let userPage = 1;
+    let totalUserPages = 1;
+    const statusEl = document.querySelector('#adm-status');
+    const usersCard = document.querySelector('#adm-users-card');
+    const activityCard = document.querySelector('#adm-activity-card');
+    const sessionsCard = document.querySelector('#adm-sessions-card');
+    const mediaCard = document.querySelector('#adm-media-card');
+    const auditCard = document.querySelector('#adm-audit-card');
+
+    function getCsrfHeader() {
+      const m = document.cookie.match(/(?:^|;\s*)olw_csrf=([^;]+)/);
+      return m ? { 'X-CSRF-Token': decodeURIComponent(m[1]) } : {};
+    }
+
+    const fmtDate = (v) => v ? new Date(v).toLocaleString() : '—';
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, { credentials: 'include', ...opts });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw Object.assign(new Error(data.message || `HTTP ${res.status}`), { status: res.status });
+      return data;
+    }
+
+    async function loadUsers() {
+      const q = encodeURIComponent(document.querySelector('#adm-search').value.trim());
+      const data = await api(`/api/admin/users?page=${userPage}&limit=25&search=${q}`);
+      totalUserPages = data.pagination.totalPages;
+      document.querySelector('#adm-users-page').textContent = `Page ${data.pagination.page} of ${data.pagination.totalPages} (${data.pagination.total} users)`;
+      const tbody = document.querySelector('#adm-users-body');
+      tbody.replaceChildren(...data.users.map((u) => {
+        const tr = document.createElement('tr');
+        const cells = [u.id, u.username, u.email, u.authProvider, u.emailVerified ? 'Yes' : 'No', fmtDate(u.createdAt), fmtDate(u.lastLoginAt), String(u.activeSessionCount)];
+        cells.forEach((text) => { const td = document.createElement('td'); td.textContent = text; tr.append(td); });
+        const actTd = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = 'Sessions';
+        btn.addEventListener('click', () => loadSessions(u));
+        actTd.append(btn);
+        tr.append(actTd);
+        return tr;
+      }));
+    }
+
+    async function loadSessions(user) {
+      const data = await api(`/api/admin/users/${encodeURIComponent(user.id)}/sessions`);
+      document.querySelector('#adm-sessions-title').textContent = `Active Sessions — ${user.email} (${data.activeSessionCount})`;
+      const tbody = document.querySelector('#adm-sessions-body');
+      tbody.replaceChildren(...data.sessions.map((s) => {
+        const tr = document.createElement('tr');
+        [s.fingerprint, fmtDate(s.createdAt), fmtDate(s.lastSeenAt), fmtDate(s.expiresAt)].forEach((t) => {
+          const td = document.createElement('td'); td.textContent = t; tr.append(td);
+        });
+        return tr;
+      }));
+      sessionsCard.hidden = false;
+    }
+
+    async function loadActivity() {
+      const ev = encodeURIComponent(document.querySelector('#adm-event-filter').value);
+      const data = await api(`/api/admin/login-activity?page=1&limit=50&eventType=${ev}`);
+      const tbody = document.querySelector('#adm-activity-body');
+      tbody.replaceChildren(...data.events.map((e) => {
+        const tr = document.createElement('tr');
+        [fmtDate(e.createdAt), e.email, e.eventType, e.failureReason || '—', e.ipAddress || '—'].forEach((t) => {
+          const td = document.createElement('td'); td.textContent = t; tr.append(td);
+        });
+        return tr;
+      }));
+    }
+
+    document.querySelector('#adm-search-form').addEventListener('submit', (ev) => { ev.preventDefault(); userPage = 1; loadUsers().catch(showErr); });
+    document.querySelector('#adm-users-prev').addEventListener('click', () => { if (userPage > 1) { userPage--; loadUsers().catch(showErr); } });
+    document.querySelector('#adm-users-next').addEventListener('click', () => { if (userPage < totalUserPages) { userPage++; loadUsers().catch(showErr); } });
+    document.querySelector('#adm-event-filter').addEventListener('change', () => loadActivity().catch(showErr));
+    document.querySelector('#adm-sessions-close').addEventListener('click', () => { sessionsCard.hidden = true; });
+
+    function showErr(err) {
+      statusEl.className = 'adm-err';
+      statusEl.textContent = err.status === 401 ? 'Please sign in as an admin first.' : err.status === 403 ? 'Access denied — admin privileges required.' : err.message;
+    }
+
+    async function loadMedia() {
+      const q = encodeURIComponent(document.querySelector('#adm-media-search').value.trim());
+      const data = await api(`/api/admin/media?page=1&limit=50&search=${q}`);
+      const tbody = document.querySelector('#adm-media-body');
+      tbody.replaceChildren(...data.images.map((m) => {
+        const tr = document.createElement('tr');
+        const imgTd = document.createElement('td');
+        const img = document.createElement('img');
+        img.src = m.previewUrl;
+        img.alt = m.originalName;
+        img.loading = 'lazy';
+        img.style.cssText = 'width:56px;height:40px;object-fit:cover;border-radius:6px;';
+        imgTd.append(img);
+        tr.append(imgTd);
+        [m.originalName, m.ownerId, m.websiteId, fmtDate(m.createdAt), `${fmtDate(m.expiresAt)}${m.expired ? ' (expired)' : ''}`, `${m.storageDriver}:${m.storageKey}`].forEach((t) => {
+          const td = document.createElement('td'); td.textContent = t; tr.append(td);
+        });
+        const actTd = document.createElement('td');
+        const dl = document.createElement('a');
+        dl.href = m.downloadUrl;
+        dl.textContent = 'Download';
+        dl.style.cssText = 'margin-right:0.5rem;color:inherit;';
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.textContent = 'Delete';
+        del.addEventListener('click', async () => {
+          if (!window.confirm(`Permanently delete "${m.originalName}" from storage and database?`)) return;
+          try {
+            await fetch(`/api/admin/media/${encodeURIComponent(m.id)}`, {
+              method: 'DELETE',
+              credentials: 'include',
+              headers: getCsrfHeader(),
+            });
+            await Promise.all([loadMedia(), loadAudit()]);
+          } catch (err) { showErr(err); }
+        });
+        actTd.append(dl, del);
+        tr.append(actTd);
+        return tr;
+      }));
+    }
+
+    async function loadAudit() {
+      const data = await api('/api/admin/audit?page=1&limit=50');
+      const tbody = document.querySelector('#adm-audit-body');
+      tbody.replaceChildren(...data.entries.map((a) => {
+        const tr = document.createElement('tr');
+        [fmtDate(a.createdAt), a.adminEmail, a.action, `${a.targetType}:${a.targetId || ''}`, a.details ? JSON.stringify(a.details) : '—'].forEach((t) => {
+          const td = document.createElement('td'); td.textContent = t; tr.append(td);
+        });
+        return tr;
+      }));
+    }
+
+    document.querySelector('#adm-media-search').addEventListener('input', () => loadMedia().catch(showErr));
+    document.querySelector('#adm-media-cleanup').addEventListener('click', async () => {
+      if (!window.confirm('Delete all images older than 10 days from storage and database?')) return;
+      try {
+        await api('/api/admin/media/cleanup-expired', { method: 'POST', headers: getCsrfHeader() });
+        await Promise.all([loadMedia(), loadAudit()]);
+      } catch (err) { showErr(err); }
+    });
+
+    try {
+      await Promise.all([loadUsers(), loadActivity(), loadMedia(), loadAudit()]);
+      statusEl.textContent = '';
+      usersCard.hidden = false;
+      activityCard.hidden = false;
+      mediaCard.hidden = false;
+      auditCard.hidden = false;
+    } catch (err) {
+      showErr(err);
+    }
+  </script>
+</body>
+</html>

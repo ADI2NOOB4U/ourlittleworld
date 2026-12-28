@@ -13,6 +13,8 @@ import { feedbackRoutes } from './routes/feedbackRoutes.js';
 import { websiteRoutes, publicWebsiteRoutes } from './routes/websiteRoutes.js';
 import { mediaRoutes } from './routes/mediaRoutes.js';
 import { publicMediaRoutes } from './routes/mediaRoutes.js';
+import { adminRoutes } from './routes/adminRoutes.js';
+import { startMediaRetentionScheduler } from './services/mediaRetentionService.js';
 import { verifyCsrf } from './middleware/csrf.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
@@ -97,6 +99,7 @@ app.use('/api/media', mediaRoutes);
 app.use('/api/public/media', publicMediaRoutes);
 app.use('/api/public/websites', publicWebsiteRoutes);
 app.use('/api/feedback', feedbackRoutes);
+app.use('/api/admin', adminRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
@@ -114,11 +117,13 @@ async function startServer() {
     },
   });
   if (!server) return;
+  const retentionScheduler = startMediaRetentionScheduler();
 
   let shuttingDown = false;
   async function shutdown(signal) {
     if (shuttingDown) return;
     shuttingDown = true;
+    retentionScheduler.stop();
     console.log(JSON.stringify({ level: 'info', event: 'shutdown_started', signal }));
     const forceExit = setTimeout(() => {
       console.error(JSON.stringify({ level: 'error', event: 'shutdown_timeout', signal }));

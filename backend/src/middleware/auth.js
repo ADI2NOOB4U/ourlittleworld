@@ -23,3 +23,19 @@ export async function requireAuth(req, res, next) {
     next(error);
   }
 }
+
+export function isAdminUser(user, adminEmails = env.adminEmails) {
+  if (!user || !Boolean(user.email_verified) || !user.email) return false;
+  if (!Array.isArray(adminEmails) || !adminEmails.length) return false;
+  return adminEmails.includes(String(user.email).trim().toLowerCase());
+}
+
+export function requireAdmin(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Authentication required' });
+  }
+  if (!isAdminUser(req.user)) {
+    return res.status(403).json({ error: 'FORBIDDEN', message: 'Admin access required' });
+  }
+  return next();
+}

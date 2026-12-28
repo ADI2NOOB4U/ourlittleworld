@@ -33,9 +33,16 @@ export function newCsrfToken() {
 export async function createSession(user) {
   await redis.ping();
   const sessionId = newSessionId();
+  const nowIso = new Date().toISOString();
   await redis.set(
     `session:${sessionId}`,
-    JSON.stringify({ userId: user.id, username: user.username, email: user.email }),
+    JSON.stringify({
+      userId: user.id,
+      username: user.username,
+      email: user.email,
+      createdAt: nowIso,
+      lastSeenAt: nowIso,
+    }),
     'EX',
     env.sessionTtlSeconds,
   );
@@ -50,7 +57,8 @@ export async function getSession(sessionId) {
   const value = await redis.get(`session:${sessionId}`);
   if (!value) return null;
   const parsed = JSON.parse(value);
-  await redis.expire(`session:${sessionId}`, env.sessionTtlSeconds);
+  parsed.lastSeenAt = new Date().toISOString();
+  await redis.set(`session:${sessionId}`, JSON.stringify(parsed), 'EX', env.sessionTtlSeconds);
   if (parsed?.userId) {
     await redis.expire(`user-sessions:${parsed.userId}`, env.sessionTtlSeconds);
   }
@@ -82,4 +90,40 @@ export async function revokeAllUserSessions(userId, client = redis) {
   }
   await client.del(setKey);
   return Array.isArray(sessionIds) ? sessionIds.length : 0;
+}
+
+/**
+ * Returns safe, non-secret metadata for a user's active Redis sessions.
+ * Never exposes raw sessionId tokens.
+ */
+export async function listUserActiveSessions(userId, client = redis) {
+  if (!userId) return [];
+  await client.ping();
+  const setKey = `user-sessions:${userId}`;
+  const sessionIds = await client.smembers(setKey);
+  if (!Array.isArray(sessionIds) || !sessionIds.length) return [];
+
+  const active = [];
+  for (const sid of sessionIds) {
+    const key = `session:${sid}`;
+    const [raw, ttl] = await Promise.all([client.get(key), client.ttl(key)]);
+    if (!raw || ttl <= 0) {
+      await client.srem(setKey, sid).catch(() => {});
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      const fingerprint = crypto.createHash('sha256').update(sid).digest('hex').slice(0, 12);
+      active.push({
+        fingerprint,
+        createdAt: parsed.createdAt || null,
+        lastSeenAt: parsed.lastSeenAt || null,
+        ttlSeconds: Number(ttl),
+        expiresAt: new Date(Date.now() + Number(ttl) * 1000).toISOString(),
+      });
+    } catch {
+      // Skip malformed session payloads
+    }
+  }
+  return active;
 }

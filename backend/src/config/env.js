@@ -81,6 +81,10 @@ export const env = {
   emailDevMode: process.env.NODE_ENV === 'development'
     && process.env.LOCAL_TEST_MODE === 'isolated'
     && process.env.EMAIL_DEV_MODE === 'true',
+  adminEmails: (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean),
 };
 
 export function assertProductionSecrets(config = env) {
