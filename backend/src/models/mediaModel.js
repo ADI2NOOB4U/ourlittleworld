@@ -38,6 +38,10 @@ export async function createWebsiteMedia({
   parentMediaId = null,
 }) {
   const id = crypto.randomUUID();
+  const isImage = category === 'image';
+  const retentionExpiresAt = isImage
+    ? new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 23).replace('T', ' ')
+    : null;
   await dbPool.execute(
     `INSERT INTO website_media
       (id, website_id, owner_id, category, original_name, mime_type, size_bytes, storage_key,
@@ -48,6 +52,13 @@ export async function createWebsiteMedia({
       checksumSha256, width, height, processingStatus, visibility, isVariant ? 1 : 0, parentMediaId,
     ],
   );
+  if (retentionExpiresAt) {
+    // Best-effort until migration 013 adds retention_expires_at in production
+    await dbPool.execute(
+      'UPDATE website_media SET retention_expires_at = ? WHERE id = ?',
+      [retentionExpiresAt, id],
+    ).catch(() => {});
+  }
   return findPrivateMedia(id, ownerId);
 }
 

@@ -1,0 +1,138 @@
+.gbi-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 38%, rgba(56, 22, 42, 0.96), rgba(10, 5, 10, 0.99) 72%);
+  color: #fff6f2;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  overflow: hidden;
+  transition: opacity 0.26s ease;
+}
+
+.gbi-overlay.is-shattering {
+  background: transparent;
+}
+
+.gbi-overlay.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gbi-overlay.is-shaking {
+  animation: gbi-shake 0.18s ease;
+}
+
+@keyframes gbi-shake {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-2px, 1px); }
+  50% { transform: translate(2px, -1px); }
+  75% { transform: translate(-1px, -1px); }
+}
+
+.gbi-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.gbi-copy {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  padding: 1.5rem;
+  max-width: 520px;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.gbi-overlay.is-shattering .gbi-copy {
+  opacity: 0;
+  transform: scale(1.06);
+}
+
+.gbi-title {
+  margin: 0 0 0.6rem;
+  font-size: clamp(2.1rem, 6vw, 3.6rem);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #fff9f7;
+  text-shadow: 0 4px 24px rgba(214, 69, 96, 0.35);
+}
+
+.gbi-subtitle {
+  margin: 0 0 1rem;
+  font-size: clamp(1rem, 2.4vw, 1.2rem);
+  color: #ecd8df;
+  opacity: 0.92;
+}
+
+.gbi-hint {
+  margin: 0 0 1.25rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e8c4a2;
+}
+
+.gbi-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.55rem;
+}
+
+.gbi-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid rgba(232, 196, 162, 0.65);
+  background: transparent;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.gbi-dot.is-filled {
+  background: #e8c4a2;
+  transform: scale(1.2);
+}
+
+.gbi-controls {
+  position: absolute;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  gap: 0.65rem;
+}
+
+.gbi-btn {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(18, 9, 15, 0.72);
+  color: #fff6f2;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.gbi-btn:focus-visible {
+  outline: 2px solid #e8c4a2;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gbi-overlay,
+  .gbi-overlay.is-shaking,
+  .gbi-copy,
+  .gbi-dot {
+    animation: none !important;
+    transition: none !important;
+  }
+}

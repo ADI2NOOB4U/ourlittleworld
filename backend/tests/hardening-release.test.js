@@ -103,10 +103,10 @@ test('LICENSE, legal pages, DPDP citations, Roblox disclaimer, and scroll-film W
   assert.match(privacy, /G\.S\.R\. 843\(E\)/);
   assert.match(privacy, /G\.S\.R\. 846\(E\)/);
   assert.match(privacy, /Backblaze B2/);
-  assert.match(privacy, /not verified age/i);
-  assert.match(terms, /Roblox Corporation/);
-  assert.match(terms, /DELETE \/api\/auth\/me/);
-  assert.match(rules, /Non-consensual intimate imagery/i);
+  assert.doesNotMatch(privacy, /\b18\+/);
+  assert.match(terms, /Roblox Surprise/);
+  assert.match(privacy, /DELETE \/api\/auth\/me/);
+  assert.match(rules, /appeal/i);
   assert.match(indexHtml, /© 2026 AMIGO/);
   assert.match(indexHtml, /\/privacy\.html/);
   assert.match(indexHtml, /\/terms\.html/);

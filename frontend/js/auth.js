@@ -396,6 +396,17 @@ export function initCreatorAuth() {
     return items;
   }
 
+  let dashboardLoadToken = 0;
+
+  document.addEventListener("click", (ev) => {
+    document.querySelectorAll(".dashboard-overflow-menu:not([hidden])").forEach((openMenu) => {
+      if (!openMenu.parentElement?.contains(ev.target)) {
+        openMenu.hidden = true;
+        openMenu.previousElementSibling?.setAttribute("aria-expanded", "false");
+      }
+    });
+  });
+
   async function openDashboard() {
     const session = getCreatorSession();
     if (!session) {
@@ -403,10 +414,16 @@ export function initCreatorAuth() {
       return;
     }
 
+    const myToken = ++dashboardLoadToken;
     lastDashboardFocus = document.activeElement;
     platformView.hidden = true;
     dashboardView.hidden = false;
     dashboardList.replaceChildren();
+
+    const welcomeEl = document.querySelector("#dashboard-welcome");
+    if (welcomeEl && session.name) {
+      welcomeEl.textContent = `Welcome back, ${session.name}. Manage your private drafts and published worlds.`;
+    }
 
     const loading = document.createElement("article");
     loading.className = "dashboard-empty";
@@ -415,18 +432,38 @@ export function initCreatorAuth() {
 
     try {
       const { websites } = await apiRequest("/api/websites");
+      if (myToken !== dashboardLoadToken) return;
+
+      const seenIds = new Set();
+      const uniqueWebsites = [];
+      for (const site of Array.isArray(websites) ? websites : []) {
+        const key = site?.id || site?.slug;
+        if (key && seenIds.has(key)) continue;
+        if (key) seenIds.add(key);
+        uniqueWebsites.push(site);
+      }
+
+      const publishedCount = uniqueWebsites.filter((w) => w.status === "published").length;
+      const draftCount = uniqueWebsites.length - publishedCount;
+      const totalEl = document.querySelector("#dash-count-total");
+      const pubEl = document.querySelector("#dash-count-published");
+      const draftEl = document.querySelector("#dash-count-draft");
+      if (totalEl) totalEl.textContent = String(uniqueWebsites.length);
+      if (pubEl) pubEl.textContent = String(publishedCount);
+      if (draftEl) draftEl.textContent = String(draftCount);
+
       dashboardList.replaceChildren();
 
-      if (!websites.length) {
+      if (!uniqueWebsites.length) {
         const empty = document.createElement("article");
         empty.className = "dashboard-empty";
-        empty.innerHTML = "<h3>No websites yet</h3><p>Create your first private draft, then preview and publish it when it is ready.</p>";
+        empty.innerHTML = "<h3>No websites yet</h3><p>Create your first private draft, add photos and music, then preview and publish when it is ready.</p>";
         dashboardList.append(empty);
         getFocusableElements(dashboardView)[0]?.focus();
         return;
       }
 
-      for (const website of websites) {
+      for (const website of uniqueWebsites) {
         const card = document.createElement("article");
         card.className = "dashboard-item";
 
@@ -451,9 +488,10 @@ export function initCreatorAuth() {
         const pwBadge = document.createElement("span");
         const isPw = Boolean(website.preview_password_enabled && website.has_preview_password);
         pwBadge.className = "dashboard-badge is-subtle";
-        pwBadge.textContent = isPw ? "Password protected" : "Public entry";
+        pwBadge.textContent = isPw ? "🔒 Password protected" : "Open entry";
         badges.append(status, pwBadge);
         const updated = document.createElement("p");
+        updated.className = "dashboard-item-updated";
         const date = new Date(website.updated_at);
         updated.textContent = Number.isNaN(date.getTime()) ? "Recently saved" : `Last edited ${date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
         meta.append(title, badges, updated);
@@ -595,10 +633,6 @@ export function initCreatorAuth() {
             ev.stopPropagation();
             closeMenu({ restoreFocus: true });
           }
-        });
-
-        document.addEventListener("click", (ev) => {
-          if (!menu.hidden && !moreWrap.contains(ev.target)) closeMenu();
         });
 
         moreWrap.append(moreBtn, menu);

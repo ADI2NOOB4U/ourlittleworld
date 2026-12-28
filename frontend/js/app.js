@@ -23,6 +23,7 @@ import { initPublicPages } from "./public-pages.js?v=3";
 import { getApiBase } from "./api-base.js";
 import { createTurnstileWidget } from "./turnstile.js";
 import { getPreferredVariantId, sanitizeSafeImageUrl } from "./storage.js";
+import { parseMediaEmbed, renderMediaEmbed } from "./embeds.js";
 
 const appLoader = initAppLoader({ slowAfterMs: 550, verySlowAfterMs: 3000 });
 initNetworkStatus();
@@ -38,6 +39,7 @@ import { initProposal, cancelProposal } from "./proposal.js";
 import { initFlowerGarden, cancelFlowerGarden } from "./flower-garden.js?v=2";
 import { initHeartRose, initOptionalSurprises } from "./extras.js";
 import { initJustUs } from "./just-us.js";
+import { initGlassBreakIntro } from "./glass-intro.js";
 import { initTouchHearts } from "./touch-hearts.js";
 import { trackEvent } from "./analytics.js";
 import { initPoseCamera, stopPoseCamera } from "./pose-camera.js";
@@ -683,6 +685,16 @@ function renderPlaylistView() {
     playBtn.type = "button";
     playBtn.className = "editor-reset playlist-play-btn";
     playBtn.textContent = "Play";
+    const embedInfo = track.src ? parseMediaEmbed(track.src) : null;
+    if (embedInfo) {
+      const embedBox = document.createElement("div");
+      embedBox.className = "playlist-embed-box";
+      embedBox.style.cssText = "grid-column: 1 / -1; width: 100%; margin-top: 0.65rem;";
+      renderMediaEmbed(embedBox, track.src, { title: track.title || `${embedInfo.provider} player` });
+      row.append(coverWrap, info, embedBox);
+      ul.append(row);
+      return;
+    }
     playBtn.addEventListener("click", () => previewTrack(track));
 
     row.append(coverWrap, info, playBtn);
@@ -1358,6 +1370,8 @@ function refreshEntryState({ showPlatformClose = false } = {}) {
     entryFlow.hidden = true;
     return;
   }
+
+  initGlassBreakIntro({ config: config.glassIntro || {} });
 
   const isSampleDemo = !isPublishedView && !websiteId && !editorMode && !previewMode && !requestedDraftKey;
   const requiresEntry = !isSampleDemo && config.features.entryLock && config.password.enabled;

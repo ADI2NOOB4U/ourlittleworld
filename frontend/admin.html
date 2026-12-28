@@ -128,6 +128,12 @@
       return m ? { 'X-CSRF-Token': decodeURIComponent(m[1]) } : {};
     }
 
+    async function ensureCsrfToken() {
+      if (getCsrfHeader()['X-CSRF-Token']) return;
+      const res = await fetch('/api/auth/csrf', { credentials: 'include' });
+      if (!res.ok) throw new Error('Could not initialize security token.');
+    }
+
     const fmtDate = (v) => v ? new Date(v).toLocaleString() : '—';
 
     async function api(url, opts = {}) {
@@ -224,11 +230,18 @@
         del.addEventListener('click', async () => {
           if (!window.confirm(`Permanently delete "${m.originalName}" from storage and database?`)) return;
           try {
-            await fetch(`/api/admin/media/${encodeURIComponent(m.id)}`, {
+            await ensureCsrfToken();
+            const res = await fetch(`/api/admin/media/${encodeURIComponent(m.id)}`, {
               method: 'DELETE',
               credentials: 'include',
               headers: getCsrfHeader(),
             });
+            if (!res.ok) {
+              const errData = await res.json().catch(() => ({}));
+              throw new Error(errData.message || `Delete failed (HTTP ${res.status})`);
+            }
+            statusEl.className = 'adm-muted';
+            statusEl.textContent = `Deleted "${m.originalName}".`;
             await Promise.all([loadMedia(), loadAudit()]);
           } catch (err) { showErr(err); }
         });
@@ -260,6 +273,7 @@
     });
 
     try {
+      await ensureCsrfToken().catch(() => {});
       await Promise.all([loadUsers(), loadActivity(), loadMedia(), loadAudit()]);
       statusEl.textContent = '';
       usersCard.hidden = false;

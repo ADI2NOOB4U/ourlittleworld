@@ -14,6 +14,7 @@ import { websiteRoutes, publicWebsiteRoutes } from './routes/websiteRoutes.js';
 import { mediaRoutes } from './routes/mediaRoutes.js';
 import { publicMediaRoutes } from './routes/mediaRoutes.js';
 import { adminRoutes } from './routes/adminRoutes.js';
+import { consentRoutes } from './routes/consentRoutes.js';
 import { startMediaRetentionScheduler } from './services/mediaRetentionService.js';
 import { verifyCsrf } from './middleware/csrf.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
@@ -38,6 +39,7 @@ app.use(helmet({
       scriptSrc: ["'self'", 'https://accounts.google.com', 'https://challenges.cloudflare.com'],
       styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+      frameSrc: ["'self'", 'https://accounts.google.com', 'https://challenges.cloudflare.com', 'https://www.youtube-nocookie.com', 'https://open.spotify.com'],
     },
   },
 }));
@@ -100,6 +102,7 @@ app.use('/api/public/media', publicMediaRoutes);
 app.use('/api/public/websites', publicWebsiteRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/consent', consentRoutes);
 app.use(notFound);
 app.use(errorHandler);
 

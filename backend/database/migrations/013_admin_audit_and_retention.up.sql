@@ -20,6 +20,11 @@ SET @sql = IF(
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+-- Backfill 10-day deletion deadline for existing uploaded images
+UPDATE website_media
+SET retention_expires_at = DATE_ADD(created_at, INTERVAL 10 DAY)
+WHERE category = 'image' AND retention_expires_at IS NULL;
+
 CREATE TABLE IF NOT EXISTS admin_audit_log (
   id CHAR(36) NOT NULL,
   admin_user_id CHAR(36) NULL,

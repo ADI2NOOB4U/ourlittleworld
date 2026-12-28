@@ -43,6 +43,9 @@
   <link rel="stylesheet" href="css/platform.css?v=5">
   <link rel="stylesheet" href="css/public-pages.css?v=4">
   <link rel="stylesheet" href="css/just-us.css?v=1">
+  <link rel="stylesheet" href="css/cookie-consent.css?v=1">
+  <link rel="stylesheet" href="css/glass-intro.css?v=1">
+  <link rel="stylesheet" href="css/dashboard.css?v=1">
 
   <script type="application/ld+json">
   {
@@ -1575,8 +1578,11 @@
           <span>© 2026 AMIGO · Our Little World</span>
           <span>
             <a href="/privacy.html">Privacy Policy</a> ·
-            <a href="/terms.html">Terms</a> ·
-            <a href="/content-rules.html">Content Rules</a>
+            <a href="/terms.html">Terms &amp; Conditions</a> ·
+            <a href="/cookies.html">Cookie Policy</a> ·
+            <a href="/community-guidelines.html">Community Guidelines</a> ·
+            <a href="/content-rules.html">Content Removal &amp; Reporting</a> ·
+            <button type="button" class="cc-footer-btn" data-open-cookie-prefs>Cookie Preferences</button>
           </span>
         </div>
       </footer>
@@ -1705,8 +1711,9 @@
       <div class="dashboard-inner">
         <div class="dashboard-heading">
           <div>
-            <p class="eyebrow">Creator dashboard</p>
+            <p class="eyebrow">Creator studio</p>
             <h2>My websites</h2>
+            <p class="dashboard-welcome" id="dashboard-welcome">Your private collection of keepsake websites.</p>
           </div>
           <div class="dashboard-account-wrap">
             <button class="editor-reset dashboard-account-toggle" id="dashboard-account-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="dashboard-account-menu">
@@ -1720,13 +1727,20 @@
           </div>
         </div>
 
-        <div class="dashboard-actions">
-          <button class="entry-button" id="dashboard-create" type="button">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 5v14M5 12h14"/>
-            </svg>
-            <span>Create new website</span>
-          </button>
+        <div class="dashboard-toolbar">
+          <div class="dashboard-stats" id="dashboard-stats" aria-label="Website summary">
+            <span class="dashboard-stat-pill"><strong id="dash-count-total">0</strong> total</span>
+            <span class="dashboard-stat-pill"><strong id="dash-count-published">0</strong> published</span>
+            <span class="dashboard-stat-pill"><strong id="dash-count-draft">0</strong> drafts</span>
+          </div>
+          <div class="dashboard-actions">
+            <button class="entry-button" id="dashboard-create" type="button">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              <span>Create new website</span>
+            </button>
+          </div>
         </div>
 
         <div class="dashboard-list" id="dashboard-list">
@@ -1801,5 +1815,6 @@
     </aside>
   </div>
   <script type="module" src="js/app.js?v=4"></script>
+  <script type="module" src="js/cookie-consent.js?v=1"></script>
 </body>
 </html>

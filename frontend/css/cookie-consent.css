@@ -1,0 +1,98 @@
+.cc-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(10, 5, 9, 0.88);
+}
+
+.cc-backdrop[hidden] {
+  display: none;
+}
+
+.cc-dialog {
+  width: min(100%, 540px);
+  background: #1a1017;
+  border: 1px solid rgba(232, 196, 162, 0.28);
+  border-radius: 16px;
+  padding: 1.5rem;
+  color: #f5ebe6;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  line-height: 1.55;
+}
+
+.cc-dialog h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.35rem;
+  color: #fff9f7;
+}
+
+.cc-dialog p {
+  margin: 0 0 0.75rem;
+  font-size: 0.93rem;
+  color: #dfd0d6;
+}
+
+.cc-list {
+  margin: 0 0 0.85rem;
+  padding-left: 1.15rem;
+  font-size: 0.88rem;
+  color: #d6c5cc;
+}
+
+.cc-list li {
+  margin-bottom: 0.35rem;
+}
+
+.cc-link {
+  color: #f4c29a;
+  text-decoration: underline;
+}
+
+.cc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1.1rem;
+}
+
+.cc-btn {
+  flex: 1 1 180px;
+  min-height: 44px;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0.6rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: transparent;
+  color: #f5ebe6;
+}
+
+.cc-btn-primary {
+  background: #c93a56;
+  border-color: #c93a56;
+  color: #fff9f7;
+}
+
+.cc-btn-primary:hover,
+.cc-btn-primary:focus-visible {
+  background: #b8324c;
+}
+
+.cc-btn:focus-visible {
+  outline: 2px solid #f4c29a;
+  outline-offset: 2px;
+}
+
+.cc-footer-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

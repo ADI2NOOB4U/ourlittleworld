@@ -69,6 +69,11 @@ export async function cleanupExpiredImages({
   return { scanned: rows.length, deleted, failed, deletedIds, cutoff: cutoffIso };
 }
 
+/**
+ * Single-instance in-process scheduler guard.
+ * Note: If scaling beyond 1 backend instance, acquire a Redis distributed lock
+ * (e.g. SET retention:lock 1 NX PX <ttl>) before calling cleanupExpiredImages().
+ */
 export function startMediaRetentionScheduler({ intervalMs = 6 * 60 * 60 * 1000 } = {}) {
   let running = false;
   const runOnce = async () => {

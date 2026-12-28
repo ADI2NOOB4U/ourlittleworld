@@ -21,6 +21,7 @@ import { previewTrack, stopPreview, setPlaylistConfig } from "./music.js";
 import { renderQrToCanvas, downloadQrPng } from "./qr-code.js";
 import { createAnimationsPanel } from "./editor/panels/animations.js";
 import { createJustUsPanel } from "./editor/panels/just-us.js";
+import { parseMediaEmbed, renderMediaEmbed } from "./embeds.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -787,9 +788,9 @@ export function initEditor({
 
     const uploadTip = el("small", {
       className: "field-hint",
-      textContent: "Tip: WebP images are recommended for faster loading. JPG and PNG work too — we'll optimise them automatically.",
+      textContent: "Important: All uploaded images (including published and private websites) are automatically and permanently deleted 10 days after upload and may disappear from published websites. Keep your own backups.",
     });
-    const uploadMsg = el("small", { className: "field-hint", textContent: "Supports JPG, JPEG, PNG, and WEBP up to 25 MB. Optimised sizes are saved with your website." });
+    const uploadMsg = el("small", { className: "field-hint", textContent: "Supports JPG, JPEG, PNG, and WEBP up to 25 MB. Optimised sizes are saved with your website (10-day retention policy applies)." });
     const fileInput = el("input", {
       type: "file",
       id: "st-mem-upload",
@@ -957,7 +958,11 @@ export function initEditor({
     } else {
       pl.tracks.forEach((track, index) => {
         const audioInput = el("input", { type: "file", accept: "audio/*,.mp3,.wav,.ogg,.m4a,.aac", className: "sr-only", id: `track-audio-${track.id}` });
-        const audioHint = el("small", { className: "field-hint", textContent: track.mediaId ? "Server-hosted audio file attached to this website" : "MP3, M4A, WAV, or OGG up to 25 MB, or a direct HTTPS audio URL" });
+        const audioHint = el("small", { className: "field-hint", textContent: track.mediaId ? "Server-hosted audio file attached to this website" : "MP3, M4A, WAV, or OGG up to 25 MB, direct HTTPS audio URL, or a YouTube / Spotify link" });
+        const embedPreview = el("div", { className: "studio-embed-preview" });
+        if (track.src && parseMediaEmbed(track.src)) {
+          renderMediaEmbed(embedPreview, track.src, { title: track.title || "Track embed preview" });
+        }
 
         audioInput.addEventListener("change", async () => {
           const file = audioInput.files?.[0];
@@ -1060,7 +1065,13 @@ export function initEditor({
             makeField("Track title", makeTextInput(`st-tr-t-${track.id}`, track.title, "Song title", (v) => { track.title = v; scheduleUpdate(); })),
             makeField("Artist", makeTextInput(`st-tr-a-${track.id}`, track.artist, "Artist name", (v) => { track.artist = v; scheduleUpdate(); })),
           ]),
-          makeField("Audio URL", makeTextInput(`st-tr-u-${track.id}`, track.src, "https://…/song.mp3", (v) => { track.src = v; if (v) track.mediaId = ""; scheduleUpdate(); })),
+          makeField("Audio, YouTube, or Spotify URL", makeTextInput(`st-tr-u-${track.id}`, track.src, "https://…/song.mp3, YouTube, or Spotify link", (v) => {
+            track.src = v;
+            if (v) track.mediaId = "";
+            if (v && parseMediaEmbed(v)) renderMediaEmbed(embedPreview, v, { title: track.title || "Track embed preview" });
+            else embedPreview.replaceChildren();
+            scheduleUpdate();
+          })),
           el("div", { className: "inline-upload-row" }, [
             coverThumb,
             el("label", { className: "editor-reset mini-upload-btn", for: `track-cover-${track.id}`, textContent: (track.coverMediaId || track.coverUrl) ? "Replace cover" : "Add cover art" }),
@@ -1077,6 +1088,7 @@ export function initEditor({
             }),
           ]),
           audioHint,
+          embedPreview,
           el("div", { className: "form-field" }, [
             el("label", { textContent: "Assign to sections" }),
             sectionChecks,

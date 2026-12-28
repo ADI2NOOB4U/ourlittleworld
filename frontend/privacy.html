@@ -14,43 +14,40 @@
     <h1>Privacy Policy</h1>
     <p><strong>Last reviewed:</strong> December 28, 2026 · <em>Draft prepared for professional legal review.</em></p>
 
-    <h2>1. Intended Age (18+)</h2>
-    <p>Our Little World is intended for users aged 18 and older. Self-declared age confirmation during signup or inside optional sections is not verified age and does not constitute verifiable parental consent. If an account is identified as belonging to a minor, access will be restricted and associated data will be reviewed for removal subject to applicable legal obligations.</p>
-
-    <h2>2. Data We Process</h2>
+    <h2>1. Data We Process</h2>
     <ul>
       <li><strong>Account &amp; authentication data:</strong> email address, username, password hash (bcrypt), and optional Google Sign-In identifier.</li>
-      <li><strong>Website content:</strong> titles, names, dates, love letters, timelines, templates, animation settings, and optional Just Us notes.</li>
-      <li><strong>Uploaded media:</strong> photos and audio files you upload, stored privately with server-generated keys.</li>
-      <li><strong>Guest access &amp; security:</strong> password hashes for protected sites, guest passcodes (kept private on the server), short-lived unlock tokens, session cookies, CSRF tokens, and rate-limit counters.</li>
-      <li><strong>Technical logs &amp; support requests:</strong> operational error logs (with credentials/URLs sanitized) and feedback or deletion requests you submit.</li>
+      <li><strong>Website content:</strong> titles, names, dates, love letters, timelines, templates, and animation settings.</li>
+      <li><strong>Uploaded media:</strong> photos and audio files you upload, stored privately in Backblaze B2 (S3-compatible) with server-generated keys.</li>
+      <li><strong>Sessions, security &amp; cookies:</strong> essential first-party cookies (<code>olw_session</code>, <code>olw_csrf</code>, <code>olw_wu_&lt;websiteId&gt;</code>, <code>olw_consent</code>), Redis sessions, CSRF tokens, and login activity logs. See our <a href="/cookies.html">Cookie Policy</a> for exact durations and flags.</li>
+      <li><strong>Technical logs &amp; support requests:</strong> operational error logs (with credentials sanitized) and feedback or deletion requests.</li>
     </ul>
 
-    <h2>3. Active Infrastructure Providers</h2>
+    <h2>2. Active Infrastructure Providers</h2>
     <ul>
-      <li><strong>Cloudflare Workers:</strong> static frontend delivery and <code>/api/*</code> request proxying (required).</li>
-      <li><strong>Cloudflare Turnstile:</strong> automated bot/abuse verification on sensitive forms (required).</li>
-      <li><strong>Render:</strong> Node.js backend application hosting (required).</li>
-      <li><strong>TiDB Cloud (MySQL):</strong> relational storage for accounts, websites, and media metadata (required).</li>
-      <li><strong>Redis (Render Key Value):</strong> sessions, OTP codes, rate limits, and scoped preview-unlock tokens (required).</li>
-      <li><strong>Backblaze B2 (S3-compatible):</strong> private object storage for uploaded photos and audio in production (required for persistent uploads; local disk in development).</li>
-      <li><strong>Resend:</strong> transactional email delivery for verification codes and password resets (required for email flows).</li>
+      <li><strong>Cloudflare Workers:</strong> static frontend delivery and <code>/api/*</code> proxying.</li>
+      <li><strong>Cloudflare Turnstile:</strong> bot/abuse verification on sensitive forms.</li>
+      <li><strong>Render:</strong> Node.js backend hosting.</li>
+      <li><strong>TiDB Cloud (MySQL):</strong> relational storage for accounts, websites, media metadata, and login/audit logs.</li>
+      <li><strong>Redis (Render Key Value):</strong> sessions, OTP codes, rate limits, and scoped preview-unlock tokens.</li>
+      <li><strong>Backblaze B2 (S3-compatible):</strong> private object storage for uploaded photos and audio in production.</li>
+      <li><strong>Resend:</strong> transactional email delivery for verification codes and password resets.</li>
       <li><strong>Google Sign-In (OAuth):</strong> optional federated sign-in.</li>
-      <li><strong>Google Fonts:</strong> typography delivery in the browser.</li>
+      <li><strong>Google Fonts:</strong> browser typography.</li>
     </ul>
 
-    <h2>4. Retention, 10-Day Image Policy &amp; Account Deletion</h2>
-    <p><strong>10-day uploaded image retention:</strong> Uploaded images are scheduled for automatic permanent deletion <strong>10 days after upload</strong> by our backend retention cleanup job (which retries safely if a storage call fails and removes both the Backblaze B2 object and database record). Please keep your own backups of important photos. Note that the sample/demo entry word (<code>ourlittleworld</code>) is strictly a demo placeholder and is never used as a shared password for real accounts.</p>
-    <p>Active accounts, websites, and non-image data are retained while your account remains open or until you delete them. Authenticated users can permanently delete their account via <code>DELETE /api/auth/me</code> (with explicit confirmation), which revokes active sessions, deletes websites and media metadata, removes stored media objects (best-effort with failure tracking), and deletes the user record. Encrypted database or provider backup copies may persist temporarily according to infrastructure backup retention policies.</p>
+    <h2>3. 10-Day Image Retention &amp; Account Deletion</h2>
+    <p><strong>10-day uploaded image retention:</strong> Uploaded images (including images on published and private websites) are scheduled for automatic permanent deletion <strong>10 days after upload</strong> by our backend retention cleanup job, which deletes both the Backblaze B2 object and database record and retries safely if a storage error occurs. Please keep your own backups of important photos. Note that the sample/demo entry word (<code>ourlittleworld</code>) is strictly a demo placeholder and is never a shared password for real accounts.</p>
+    <p>Authenticated users can permanently delete their account via <code>DELETE /api/auth/me</code> (with explicit confirmation), which revokes active sessions, deletes websites and media metadata, removes stored media objects (best-effort with failure tracking), and deletes the user record. Encrypted provider backup copies may persist temporarily under infrastructure retention policies.</p>
 
-    <h2>5. Digital Personal Data Protection (DPDP) Act &amp; Rules</h2>
-    <p>Based on official notifications reviewed on December 28, 2026: India's DPDP Act commencement (<code>G.S.R. 843(E)</code>, Nov 13, 2025) and DPDP Rules (<code>G.S.R. 846(E)</code>, Nov 13, 2025) follow a phased rollout — initial provisions on Nov 13, 2025, Consent Manager provisions on Nov 13, 2026, and main Data Fiduciary obligations / Data Principal rights scheduled for May 13, 2027. Proposals to shorten transition periods are not treated as law unless an amending Gazette notification is published. This page does not by itself certify legal compliance.</p>
+    <h2>4. Digital Personal Data Protection (DPDP) Act &amp; Rules</h2>
+    <p>Reviewed on December 28, 2026: India's DPDP Act commencement (<code>G.S.R. 843(E)</code>, Nov 13, 2025) and DPDP Rules (<code>G.S.R. 846(E)</code>, Nov 13, 2025) follow phased rollout dates (Nov 13, 2025 initial provisions; Nov 13, 2026 Consent Manager phase; May 13, 2027 main Data Fiduciary obligations and Data Principal rights). This draft does not certify legal compliance.</p>
 
-    <h2>6. Contact &amp; Grievance (Release Blocker)</h2>
-    <p><strong>Owner input required:</strong> A verified, monitored privacy and grievance contact address must be supplied by AMIGO before broader public launch. Do not assume the automated sender mailbox (<code>EMAIL_FROM</code>) is monitored.</p>
+    <h2>5. Contact &amp; Grievance (Release Blocker)</h2>
+    <p><strong>Owner input required:</strong> A verified, monitored privacy and grievance contact address must be supplied by AMIGO before broader public launch.</p>
 
     <hr>
-    <p><a href="/terms.html">Terms of Service</a> · <a href="/content-rules.html">Content Rules &amp; Takedown</a> · © 2026 AMIGO</p>
+    <p><a href="/terms.html">Terms &amp; Conditions</a> · <a href="/cookies.html">Cookie Policy</a> · <a href="/community-guidelines.html">Community Guidelines</a> · <a href="/content-rules.html">Content Removal &amp; Reporting</a> · © 2026 AMIGO</p>
   </main>
 </body>
 </html>
