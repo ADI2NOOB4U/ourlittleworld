@@ -3,6 +3,7 @@ import { dbPool } from '../config/database.js';
 import { redis } from '../config/redis.js';
 import { sendEmail, verificationEmail, passwordResetEmail } from './emailService.js';
 import { updateUserPassword, findUserByEmail, setUserVerified } from '../models/userModel.js';
+import { revokeAllUserSessions } from './sessionService.js';
 import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
 
@@ -116,4 +117,5 @@ export async function resetPassword(token, password) {
   const passwordHash = await bcrypt.hash(password, 12);
   await updateUserPassword(record.user_id, passwordHash);
   await dbPool.execute('UPDATE password_reset_codes SET consumed_at=CURRENT_TIMESTAMP(3) WHERE id=?', [record.id]);
+  await revokeAllUserSessions(record.user_id);
 }

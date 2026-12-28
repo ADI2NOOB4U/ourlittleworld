@@ -44,6 +44,28 @@ async function openMediaStream(storageKey, options) {
   return storage.openReadStream(storageKey, options);
 }
 
+export function parseByteRange(rangeHeader, totalSize) {
+  if (!rangeHeader || !Number.isFinite(totalSize) || totalSize <= 0) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(rangeHeader).trim());
+  if (!match) return null;
+  const [, rawStart, rawEnd] = match;
+  if (!rawStart && !rawEnd) return null;
+
+  if (!rawStart) {
+    // Suffix range: bytes=-N (last N bytes)
+    const suffixLength = Number.parseInt(rawEnd, 10);
+    if (!Number.isFinite(suffixLength) || suffixLength <= 0) return null;
+    const start = Math.max(0, totalSize - suffixLength);
+    return { start, end: totalSize - 1 };
+  }
+
+  const start = Number.parseInt(rawStart, 10);
+  if (!Number.isFinite(start) || start < 0 || start >= totalSize) return null;
+  const end = rawEnd ? Math.min(Number.parseInt(rawEnd, 10), totalSize - 1) : totalSize - 1;
+  if (!Number.isFinite(end) || end < start) return null;
+  return { start, end };
+}
+
 function streamMediaWithRange(req, res, media, cacheControl) {
   return storage.stat(media.storage_key)
     .then(async (stat) => {
@@ -54,17 +76,12 @@ function streamMediaWithRange(req, res, media, cacheControl) {
 
       const rangeHeader = req.headers.range;
       if (rangeHeader) {
-        const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
-        if (!match) {
+        const range = parseByteRange(rangeHeader, totalSize);
+        if (!range) {
           res.set('Content-Range', `bytes */${totalSize}`);
           return res.status(416).end();
         }
-        const start = match[1] ? Number.parseInt(match[1], 10) : 0;
-        const end = match[2] ? Math.min(Number.parseInt(match[2], 10), totalSize - 1) : totalSize - 1;
-        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= totalSize) {
-          res.set('Content-Range', `bytes */${totalSize}`);
-          return res.status(416).end();
-        }
+        const { start, end } = range;
         const chunkSize = end - start + 1;
         res.status(206);
         res.set('Content-Range', `bytes ${start}-${end}/${totalSize}`);
@@ -181,7 +198,7 @@ export async function getPrivate(req, res, next) {
   try {
     const media = await findPrivateMedia(req.params.mediaId, req.user.id);
     if (!media) return res.status(404).json({ error: 'MEDIA_NOT_FOUND', message: 'Media not found' });
-    await streamMediaWithRange(req, res, media, 'private, max-age=3600');
+    await streamMediaWithRange(req, res, media, 'private, no-store');
   } catch (error) { next(error); }
 }
 
@@ -189,6 +206,6 @@ export async function getPublic(req, res, next) {
   try {
     const media = await findPublishedMedia(req.params.mediaId);
     if (!media) return res.status(404).json({ error: 'MEDIA_NOT_FOUND', message: 'Media not found' });
-    await streamMediaWithRange(req, res, media, 'public, max-age=31536000, immutable');
+    await streamMediaWithRange(req, res, media, 'private, max-age=300, must-revalidate');
   } catch (error) { next(error); }
 }

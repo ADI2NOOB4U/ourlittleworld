@@ -39,6 +39,8 @@ export async function createSession(user) {
     'EX',
     env.sessionTtlSeconds,
   );
+  await redis.sadd(`user-sessions:${user.id}`, sessionId);
+  await redis.expire(`user-sessions:${user.id}`, env.sessionTtlSeconds);
   return sessionId;
 }
 
@@ -47,12 +49,37 @@ export async function getSession(sessionId) {
   await redis.ping();
   const value = await redis.get(`session:${sessionId}`);
   if (!value) return null;
+  const parsed = JSON.parse(value);
   await redis.expire(`session:${sessionId}`, env.sessionTtlSeconds);
-  return JSON.parse(value);
+  if (parsed?.userId) {
+    await redis.expire(`user-sessions:${parsed.userId}`, env.sessionTtlSeconds);
+  }
+  return parsed;
 }
 
 export async function destroySession(sessionId) {
   if (!sessionId) return;
   await redis.ping();
+  const value = await redis.get(`session:${sessionId}`);
   await redis.del(`session:${sessionId}`);
+  if (value) {
+    try {
+      const parsed = JSON.parse(value);
+      if (parsed?.userId) await redis.srem(`user-sessions:${parsed.userId}`, sessionId);
+    } catch {
+      // Ignore malformed session payloads during cleanup
+    }
+  }
+}
+
+export async function revokeAllUserSessions(userId, client = redis) {
+  if (!userId) return 0;
+  await client.ping();
+  const setKey = `user-sessions:${userId}`;
+  const sessionIds = await client.smembers(setKey);
+  if (Array.isArray(sessionIds) && sessionIds.length) {
+    await client.del(...sessionIds.map((sid) => `session:${sid}`));
+  }
+  await client.del(setKey);
+  return Array.isArray(sessionIds) ? sessionIds.length : 0;
 }

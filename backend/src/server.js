@@ -54,7 +54,7 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
 }));
-app.use(express.json({ limit: '40mb' }));
+app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
 app.use(verifyCsrf);
 
