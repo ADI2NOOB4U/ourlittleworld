@@ -16,9 +16,11 @@ const ALLOWED_DIRS = ["css", "js", "data", "assets"];
 const ALLOWED_ROOT_FILES = new Set(["robots.txt", "sitemap.xml", "_headers"]);
 const SKIP_BASENAMES = new Set([".gitkeep", ".DS_Store", "Thumbs.db"]);
 const SKIP_RELATIVE_DIRS = new Set(["assets/screenshots"]);
+const SKIP_RAW_SCROLL_FILM_JPG = /^assets\/images\/scroll-film\/[^/]+\.jpg$/i;
 
-function shouldSkipFile(name) {
+function shouldSkipFile(name, relPath = "") {
   const lower = name.toLowerCase();
+  if (relPath && SKIP_RAW_SCROLL_FILM_JPG.test(relPath)) return true;
   return SKIP_BASENAMES.has(name) || lower.startsWith(".env") || lower.endsWith(".log");
 }
 
@@ -27,10 +29,10 @@ function copyDirRecursive(srcDir, destDir) {
   let bytes = 0;
   fs.mkdirSync(destDir, { recursive: true });
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
-    if (shouldSkipFile(entry.name)) continue;
     const srcPath = path.join(srcDir, entry.name);
     const destPath = path.join(destDir, entry.name);
     const rel = path.relative(SRC_DIR, srcPath).replace(/\\/g, "/");
+    if (shouldSkipFile(entry.name, rel)) continue;
     if (entry.isDirectory()) {
       if (SKIP_RELATIVE_DIRS.has(rel)) continue;
       const sub = copyDirRecursive(srcPath, destPath);
