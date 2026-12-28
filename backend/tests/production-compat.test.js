@@ -315,3 +315,20 @@ test('server exposes /api/health/ready and closes both dbPool and redis on shutd
   assert.match(source, /closeRedis\(redis\)/);
   assert.match(source, /corsError\.status = 403/);
 });
+
+test('emailService escapes HTML in verification and password reset emails', async () => {
+  const { verificationEmail, passwordResetEmail } = await import('../src/services/emailService.js');
+  const v = verificationEmail({ name: '<script>alert(1)</script>', code: '123456' });
+  assert.doesNotMatch(v.html, /<script>/);
+  assert.match(v.html, /&lt;script&gt;/);
+
+  const p = passwordResetEmail({ name: '<img onerror=alert(1)>', token: 'tok_123' });
+  assert.doesNotMatch(p.html, /<img onerror/);
+  assert.match(p.html, /&lt;img onerror/);
+});
+
+test('mediaController verifies parentMediaId ownership before storing media', async () => {
+  const source = await fs.readFile(new URL('../src/controllers/mediaController.js', import.meta.url), 'utf8');
+  assert.match(source, /findOwnedMediaForWebsite\(parentMediaId\.trim\(\),\s*website\.id,\s*req\.user\.id\)/);
+  assert.match(source, /PARENT_MEDIA_NOT_FOUND/);
+});

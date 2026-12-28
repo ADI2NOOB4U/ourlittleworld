@@ -125,6 +125,11 @@ body.fx-liquid-glass .nav-link:hover {
 }
 
 /* --- G. Paper Burn Transition (warm romantic edge peel) --- */
+@property --burn-r {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
 .fx-paper-burn-overlay {
   position: fixed;
   inset: 0;

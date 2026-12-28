@@ -419,6 +419,9 @@ export function createCinematicEngine({ getConfig } = {}) {
     cleanups.push(() => {
       heading.removeEventListener("pointermove", onMove);
       heading.removeEventListener("pointerleave", onLeave);
+      delete heading.dataset.fxParticleReady;
+      heading.classList.remove("fx-particle-heading");
+      onLeave();
     });
   }
 
@@ -447,10 +450,19 @@ export function createCinematicEngine({ getConfig } = {}) {
     cleanups.push(() => {
       card.removeEventListener("pointermove", onMove);
       card.removeEventListener("pointerleave", onLeave);
+      delete card.dataset.fxSilk;
+      onLeave();
     });
   }
 
+  function clearElementEffects() {
+    while (cleanups.length) cleanups.pop()?.();
+    document.querySelectorAll('[data-fx-ink="true"]').forEach((el) => delete el.dataset.fxInk);
+    document.querySelectorAll('[data-fx-portal="true"]').forEach((el) => delete el.dataset.fxPortal);
+  }
+
   function applyPage(pageId, { transition = false } = {}) {
+    clearElementEffects();
     const prevPage = activePage;
     activePage = pageId || "home";
     const fx = getEffectsMap(activePage);

@@ -134,3 +134,13 @@ test('normalizeWebsiteConfig always attaches valid cinematic defaults and preser
   assert.equal(custom.cinematic.pages.surprises[0].enabled, true);
   assert.equal(custom.cinematic.pages.surprises[0].intensity, 0.85);
 });
+
+test('paper-burn defines @property --burn-r and engine cleans element listeners on page re-apply', async () => {
+  const [cssSrc, engineSrc] = await Promise.all([
+    fs.readFile(new URL('../../css/cinematic-effects.css', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../js/cinematic-effects.js', import.meta.url), 'utf8'),
+  ]);
+  assert.match(cssSrc, /@property\s+--burn-r/);
+  assert.match(engineSrc, /function clearElementEffects\(\)/);
+  assert.match(engineSrc, /clearElementEffects\(\);/);
+});

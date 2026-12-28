@@ -5,6 +5,7 @@ import { findWebsiteByOwner } from '../models/websiteModel.js';
 import {
   createWebsiteMedia,
   deleteWebsiteMediaByOwner,
+  findOwnedMediaForWebsite,
   findPrivateMedia,
   findPublishedMedia,
   publicMediaMetadata,
@@ -127,6 +128,15 @@ export async function upload(req, res, next) {
     const category = categoryForMime(canonicalMime) || categoryForMime(mimeType);
     if (!category) return res.status(400).json({ error: 'INVALID_TYPE', message: 'Unsupported media type' });
 
+    let cleanParentMediaId = null;
+    if (typeof parentMediaId === 'string' && parentMediaId.trim()) {
+      const ownedParent = await findOwnedMediaForWebsite(parentMediaId.trim(), website.id, req.user.id);
+      if (!ownedParent) {
+        return res.status(404).json({ error: 'PARENT_MEDIA_NOT_FOUND', message: 'Parent media not found on this website' });
+      }
+      cleanParentMediaId = ownedParent.id;
+    }
+
     const checksumSha256 = computeSha256(bytes);
     const storageKey = createStorageKey(category, req.user.id, name, { isVariant: Boolean(isVariant) });
     await storage.put(storageKey, bytes, canonicalMime);
@@ -145,7 +155,7 @@ export async function upload(req, res, next) {
         processingStatus: 'ready',
         visibility: 'private',
         isVariant: Boolean(isVariant),
-        parentMediaId: typeof parentMediaId === 'string' && parentMediaId ? parentMediaId : null,
+        parentMediaId: cleanParentMediaId,
       });
       res.status(201).json({ media: publicMediaMetadata(media) });
     } catch (error) {

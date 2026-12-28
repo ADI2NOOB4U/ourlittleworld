@@ -30,18 +30,20 @@ export async function sendEmail({ to, subject, html }) {
 }
 
 export function verificationEmail({ name, code }) {
+  const safeName = escapeHtml(name || 'there');
   return {
     subject: 'Verify your Our Little World account',
-    html: `<div style="font-family:Georgia,serif;max-width:520px;margin:auto;padding:32px;background:#160e14;color:#f5ebe6;border-radius:16px"><p style="color:#e8c4a2;text-transform:uppercase;letter-spacing:.12em">Our Little World</p><h1 style="font-weight:500">Verify your email</h1><p>Hi ${name || 'there'}, use this 6-digit code:</p><div style="font-family:Arial,sans-serif;font-size:32px;letter-spacing:.35em;text-align:center;padding:20px;background:#241824;border-radius:12px">${code}</div><p>This code expires in 10 minutes.</p></div>`,
+    html: `<div style="font-family:Georgia,serif;max-width:520px;margin:auto;padding:32px;background:#160e14;color:#f5ebe6;border-radius:16px"><p style="color:#e8c4a2;text-transform:uppercase;letter-spacing:.12em">Our Little World</p><h1 style="font-weight:500">Verify your email</h1><p>Hi ${safeName}, use this 6-digit code:</p><div style="font-family:Arial,sans-serif;font-size:32px;letter-spacing:.35em;text-align:center;padding:20px;background:#241824;border-radius:12px">${escapeHtml(code)}</div><p>This code expires in 10 minutes.</p></div>`,
   };
 }
 
 export function passwordResetEmail({ name, token }) {
+  const safeName = escapeHtml(name || 'there');
   const url = new URL('/reset-password', env.frontendUrl);
   url.searchParams.set('token', token);
   return {
     subject: 'Reset your Our Little World password',
-    html: `<div style="font-family:Georgia,serif;max-width:520px;margin:auto;padding:32px;background:#160e14;color:#f5ebe6;border-radius:16px"><p style="color:#e8c4a2;text-transform:uppercase;letter-spacing:.12em">Our Little World</p><h1 style="font-weight:500">Reset your password</h1><p>Hi ${name || 'there'}, use the button below. The link expires in 30 minutes.</p><p><a href="${url.toString()}" style="display:inline-block;padding:14px 18px;background:#d64560;color:white;border-radius:8px;text-decoration:none">Reset password</a></p></div>`,
+    html: `<div style="font-family:Georgia,serif;max-width:520px;margin:auto;padding:32px;background:#160e14;color:#f5ebe6;border-radius:16px"><p style="color:#e8c4a2;text-transform:uppercase;letter-spacing:.12em">Our Little World</p><h1 style="font-weight:500">Reset your password</h1><p>Hi ${safeName}, use the button below. The link expires in 30 minutes.</p><p><a href="${escapeHtml(url.toString())}" style="display:inline-block;padding:14px 18px;background:#d64560;color:white;border-radius:8px;text-decoration:none">Reset password</a></p></div>`,
   };
 }
 
