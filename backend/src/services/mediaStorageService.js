@@ -155,7 +155,7 @@ export class R2MediaStorageAdapter {
   constructor({ bucket, endpoint, accessKeyId, secretAccessKey, client = null, commands = null }) {
     if (!bucket) throw new Error('R2_BUCKET is required for R2 storage');
     this.bucket = bucket;
-    this.endpoint = endpoint;
+    this.endpoint = String(endpoint || '').replace(/\/+$/, '');
     this.accessKeyId = accessKeyId;
     this.secretAccessKey = secretAccessKey;
     this._client = client;
@@ -238,7 +238,11 @@ export class R2MediaStorageAdapter {
   async remove(storageKey) {
     const Key = this.validateKey(storageKey);
     const { client, commands } = await this._ensureClient();
-    await client.send(new commands.DeleteObjectCommand({ Bucket: this.bucket, Key }));
+    await client.send(new commands.DeleteObjectCommand({ Bucket: this.bucket, Key })).catch((err) => {
+      if (err?.name !== 'NoSuchKey' && err?.name !== 'NotFound' && err?.$metadata?.httpStatusCode !== 404) {
+        throw err;
+      }
+    });
   }
 }
 

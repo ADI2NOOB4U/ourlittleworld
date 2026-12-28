@@ -91,7 +91,12 @@ function streamMediaWithRange(req, res, media, cacheControl) {
       return stream.pipe(res);
     })
     .catch((err) => {
-      if (err?.code === 'ENOENT' || err?.name === 'NoSuchKey' || err?.$metadata?.httpStatusCode === 404) {
+      if (
+        err?.code === 'ENOENT'
+        || err?.name === 'NoSuchKey'
+        || err?.name === 'NotFound'
+        || err?.$metadata?.httpStatusCode === 404
+      ) {
         return res.status(404).json({ error: 'MEDIA_FILE_MISSING', message: 'Stored media file is unavailable' });
       }
       throw err;

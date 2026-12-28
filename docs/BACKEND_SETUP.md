@@ -204,3 +204,78 @@ The integration tests first require `/api/health` to confirm the running backend
 ## Frontend
 
 The existing frontend uses `meta[name="api-base"]` in `index.html`. Development defaults to `http://127.0.0.1:3001`. For same-origin deployment, set that meta value to an empty string or remove it.
+
+---
+
+## Production Deployment Guide (Render + TiDB + R2 + Cloudflare Worker)
+
+### 1. Required Render Environment Variables (`our-little-world-api`)
+All variable names below are verified directly against `backend/src/config/env.js`:
+
+- **Server & Runtime**
+  - `NODE_ENV=production`
+  - `HOST=0.0.0.0`
+  - `PORT` (injected automatically by Render)
+- **Database (TiDB)**
+  - `MYSQL_HOST` (e.g. `gateway01.ap-southeast-1.prod.aws.tidbcloud.com`)
+  - `MYSQL_PORT=4000`
+  - `MYSQL_DATABASE=our_little_world`
+  - `MYSQL_USER`
+  - `MYSQL_PASSWORD`
+  - `MYSQL_SSL=true`
+  - `MYSQL_SSL_CA=./certs/isrgrootx1.pem`
+- **Redis (Render Key Value)**
+  - `REDIS_URL` (linked via `fromService` from `our-little-world-redis` `connectionString`; must start with `redis://` or `rediss://`, never localhost)
+- **Cloudflare R2 (Persistent Media Storage)**
+  - `STORAGE_DRIVER=r2`
+  - `R2_ACCOUNT_ID` (from Cloudflare R2 dashboard; used to build `https://<accountId>.r2.cloudflarestorage.com`, or set `R2_ENDPOINT` explicitly)
+  - `R2_BUCKET` (private bucket name)
+  - `R2_ACCESS_KEY_ID`
+  - `R2_SECRET_ACCESS_KEY`
+  - `MAX_MEDIA_BYTES` (optional override; defaults to `26214400` / 25 MB)
+- **Authentication & Sessions**
+  - `SESSION_SECRET` (long random secret; production fails closed if unset or default)
+  - `SESSION_COOKIE_NAME` (optional; default `olw_session`)
+  - `SESSION_TTL_SECONDS` (optional; default `1209600`)
+  - `CSRF_COOKIE_NAME` (optional; default `olw_csrf`)
+  - `GOOGLE_CLIENT_ID` (optional; for Google Sign-In)
+- **Rate Limits (Optional Overrides)**
+  - `LOGIN_RATE_LIMIT_WINDOW_SECONDS` (default `900`), `LOGIN_RATE_LIMIT_MAX` (default `10`)
+  - `FEEDBACK_RATE_LIMIT_WINDOW_SECONDS` (default `3600`), `FEEDBACK_RATE_LIMIT_MAX` (default `5`)
+- **Email / OTP (Resend)**
+  - `EMAIL_PROVIDER=resend`
+  - `RESEND_API_KEY`
+  - `EMAIL_FROM`
+- **Turnstile**
+  - `TURNSTILE_SITE_KEY`
+  - `TURNSTILE_SECRET_KEY`
+  - *(Never set `LOCAL_TEST_MODE` or `TURNSTILE_LOCAL_MOCK` in production.)*
+- **Frontend Origins & CORS**
+  - `FRONTEND_ORIGIN` (e.g. `https://your-domain.com`)
+  - `FRONTEND_URL` (same `https://` frontend URL)
+  - `APP_URL` (your `https://` Render backend URL)
+  - `ALLOWED_FRONTEND_ORIGINS` (comma-separated allowed `https://` origins)
+
+### 2. Cloudflare R2 Setup
+1. In Cloudflare Dashboard → **R2 Object Storage**, create a **private** bucket (do **not** enable public `r2.dev` access; all media is streamed through authenticated/visibility-checked backend routes `/api/media/:mediaId` and `/api/public/media/:mediaId`).
+2. Under **Manage R2 API Tokens**, create an API token with **Object Read & Write** permission scoped to that bucket.
+3. Copy **Account ID**, **Access Key ID**, and **Secret Access Key** into Render's `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY` along with `R2_BUCKET` and `STORAGE_DRIVER=r2`.
+4. Redeploy `our-little-world-api` and confirm `GET /api/health/ready` reports `"storageDriver": "r2"`.
+
+### 3. Cloudflare Worker Setup (`wrangler.jsonc` + `worker.mjs`)
+1. Build the static frontend: `node scripts/build-dist.mjs` (outputs `dist/`).
+2. In Cloudflare Workers Dashboard (or Wrangler secret/var), set `API_ORIGIN` to your exact `https://` Render backend origin (for example `https://our-little-world-api.onrender.com`, with **no** trailing path or query).
+3. Deploy with `npx wrangler deploy`. Static pages/assets are served from `dist/` (`ASSETS` binding with `not_found_handling: "404-page"`), and all `/api/*` requests are proxied to `API_ORIGIN` with headers, cookies, and request bodies preserved.
+
+### 4. Production TiDB Migration Execution (Run Only After Explicit Approval)
+1. Confirm `backend/.env.tidb.local` points to `MYSQL_DATABASE=our_little_world` with `MYSQL_SSL=true` and `MYSQL_SSL_CA=./certs/isrgrootx1.pem`.
+2. Verify read-only connectivity first:
+   ```powershell
+   cd backend
+   npm.cmd run db:test-tidb
+   ```
+3. Run migrations once (applies `001` through `011` in order):
+   ```powershell
+   npm.cmd run db:migrate:tidb
+   ```
+4. Verify all 10 migrations appear in `schema_migrations` and all application tables exist before opening traffic.
