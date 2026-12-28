@@ -191,6 +191,79 @@ test('frontend displays local-test state and submits the fixed token without the
   }
 });
 
+test('frontend Turnstile retries after config failure, catches render throws, and handles error-callback', async () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const originalFetch = globalThis.fetch;
+
+  let fetchCalls = 0;
+  let capturedCallbacks = null;
+  let shouldThrowRender = true;
+
+  globalThis.window = {
+    location: { protocol: 'https:', hostname: 'example.test', port: '' },
+    setInterval,
+    clearInterval,
+    turnstile: {
+      render(container, opts) {
+        if (shouldThrowRender) throw new Error('render boom');
+        capturedCallbacks = opts;
+        return 'widget-1';
+      },
+      getResponse: () => '',
+      reset() {},
+    },
+  };
+  globalThis.document = {
+    documentElement: { getAttribute: () => null },
+    querySelector: () => null,
+  };
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    if (fetchCalls === 1) return { ok: false, status: 503, json: async () => ({}) };
+    return { ok: true, json: async () => ({ enabled: true, localMock: false, siteKey: '0xPUBLICTESTKEY' }) };
+  };
+
+  try {
+    const { createTurnstileWidget } = await import(`../../js/turnstile.js?retry-test=${Date.now()}`);
+    const container = { hidden: true, innerHTML: '', querySelector: () => null };
+    const widget = createTurnstileWidget(container);
+
+    // 1. First mount fails config -> visible fallback, NOT permanently cached
+    assert.equal(await widget.mount(), false);
+    assert.equal(container.hidden, false);
+    assert.match(container.innerHTML, /could not be loaded/i);
+    assert.match(container.innerHTML, /data-turnstile-retry="true"/);
+
+    // 2. Retry fetches again, succeeds config, but render() throws -> visible fallback
+    assert.equal(await widget.mount(), false);
+    assert.equal(fetchCalls, 2);
+    assert.match(container.innerHTML, /failed to initialize/i);
+
+    // 3. Subsequent mount renders cleanly, error-callback clears token & shows message
+    shouldThrowRender = false;
+    assert.equal(await widget.mount(), true);
+    assert.ok(capturedCallbacks);
+    capturedCallbacks.callback('tok_ok');
+    assert.equal(widget.getToken(), 'tok_ok');
+    capturedCallbacks['error-callback']();
+    assert.equal(widget.getToken(), '');
+    assert.match(container.innerHTML, /could not verify/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+    else delete globalThis.window;
+    if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+    else delete globalThis.document;
+  }
+});
+
+test('auth.js blocks login and signup submit without a Turnstile token when enabled', async () => {
+  const authSrc = await fs.readFile(new URL('../../js/auth.js', import.meta.url), 'utf8');
+  const matches = authSrc.match(/Please complete the security check before signing in\./g) || [];
+  assert.equal(matches.length, 2);
+});
+
 after(async () => {
   await fs.rm(isolatedEnvDir, { recursive: true, force: true });
 });

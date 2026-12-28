@@ -227,6 +227,9 @@ export function createCinematicEngine({ getConfig } = {}) {
   let lastScrollY = window.scrollY || 0;
   let rafScroll = 0;
   let revealObserver = null;
+  const ripplePool = [];
+  const MAX_RIPPLES = 4;
+  let rippleIndex = 0;
   const cleanups = [];
 
   function getEffectsMap(pageId) {
@@ -319,16 +322,27 @@ export function createCinematicEngine({ getConfig } = {}) {
   function spawnRipple(x, y, intensity = 0.45, speed = 1) {
     if (reducedMotion() || config.profile === "low") return;
     const now = performance.now();
-    if (now - lastRippleAt < (config.profile === "cinematic" ? 90 : 160)) return;
+    if (now - lastRippleAt < (config.profile === "cinematic" ? 120 : 180)) return;
     lastRippleAt = now;
-    const ring = document.createElement("div");
-    ring.className = "cinematic-ripple";
+
+    // Reuse a bounded pool of DOM nodes to avoid continuous allocate/GC churn
+    let ring = ripplePool[rippleIndex];
+    if (!ring) {
+      ring = document.createElement("div");
+      ring.className = "cinematic-ripple";
+      ring.setAttribute("aria-hidden", "true");
+      ripplePool.push(ring);
+      document.body.appendChild(ring);
+    } else {
+      ring.style.animation = "none";
+      void ring.offsetWidth;
+      ring.style.animation = "";
+    }
+    rippleIndex = (rippleIndex + 1) % MAX_RIPPLES;
     ring.style.left = `${x}px`;
     ring.style.top = `${y}px`;
-    ring.style.setProperty("--ripple-opacity", String(0.25 + intensity * 0.5));
-    ring.style.setProperty("--ripple-duration", `${Math.round(950 / Math.max(0.4, speed))}ms`);
-    document.body.appendChild(ring);
-    window.setTimeout(() => ring.remove(), Math.round(1050 / Math.max(0.4, speed)));
+    ring.style.setProperty("--ripple-opacity", String(0.22 + intensity * 0.45));
+    ring.style.setProperty("--ripple-duration", `${Math.round(900 / Math.max(0.4, speed))}ms`);
   }
 
   function onPointerMove(e) {
@@ -413,27 +427,42 @@ export function createCinematicEngine({ getConfig } = {}) {
       return span;
     });
     heading.replaceChildren(...chars);
+    let charCenters = null;
+    const measureCenters = () => {
+      charCenters = chars.map((span) => {
+        if (span.classList.contains("is-whitespace")) return null;
+        const r = span.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+    };
+    const onEnter = () => measureCenters();
     const onMove = (ev) => {
+      if (!charCenters) measureCenters();
       const radius = 90 + intensity * 60;
       const force = 10 + intensity * 26;
-      for (const span of chars) {
-        if (span.classList.contains("is-whitespace")) continue;
-        const r = span.getBoundingClientRect();
-        const dx = r.left + r.width / 2 - ev.clientX;
-        const dy = r.top + r.height / 2 - ev.clientY;
+      for (let i = 0; i < chars.length; i += 1) {
+        const c = charCenters[i];
+        if (!c) continue;
+        const dx = c.x - ev.clientX;
+        const dy = c.y - ev.clientY;
         const dist = Math.hypot(dx, dy);
         if (dist < radius && dist > 0) {
           const factor = (1 - dist / radius) * force;
-          span.style.transform = `translate(${((dx / dist) * factor).toFixed(1)}px, ${((dy / dist) * factor).toFixed(1)}px)`;
+          chars[i].style.transform = `translate(${((dx / dist) * factor).toFixed(1)}px, ${((dy / dist) * factor).toFixed(1)}px)`;
         } else {
-          span.style.transform = "";
+          chars[i].style.transform = "";
         }
       }
     };
-    const onLeave = () => { for (const span of chars) span.style.transform = ""; };
+    const onLeave = () => {
+      charCenters = null;
+      for (const span of chars) span.style.transform = "";
+    };
+    heading.addEventListener("pointerenter", onEnter);
     heading.addEventListener("pointermove", onMove);
     heading.addEventListener("pointerleave", onLeave);
     cleanups.push(() => {
+      heading.removeEventListener("pointerenter", onEnter);
       heading.removeEventListener("pointermove", onMove);
       heading.removeEventListener("pointerleave", onLeave);
       delete heading.dataset.fxParticleReady;
@@ -677,6 +706,7 @@ export function createCinematicEngine({ getConfig } = {}) {
       sunsetLayer?.remove();
       filmGrainLayer?.remove();
       linkPreviewTip?.remove();
+      while (ripplePool.length) ripplePool.pop()?.remove();
       clearElementEffects();
     },
   };

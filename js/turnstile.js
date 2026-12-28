@@ -1,19 +1,44 @@
 import { getApiBase } from "./api-base.js";
 const API_BASE = getApiBase();
 const LOCAL_MOCK_TOKEN = "OLW-LOCAL-TURNSTILE-MOCK-ONLY";
+const TURNSTILE_SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 let configPromise = null;
 
 export async function getTurnstileConfig() {
   if (!configPromise) {
     configPromise = fetch(`${API_BASE}/api/auth/turnstile/config`, { credentials: "omit" })
-      .then((res) => (res.ok ? res.json() : { enabled: false, siteKey: "" }))
-      .catch(() => ({ enabled: false, siteKey: "" }));
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || typeof data !== "object") throw new Error("Invalid Turnstile config");
+        if (data.localMock !== true && data.enabled === true && !data.siteKey) {
+          throw new Error("Missing Turnstile site key");
+        }
+        return data;
+      })
+      .catch(() => {
+        // Never permanently cache transient failures so reopening/switching tabs retries cleanly.
+        configPromise = null;
+        return null;
+      });
   }
   return configPromise;
 }
 
-function waitForTurnstileGlobal(timeoutMs = 5000) {
+function ensureTurnstileScript() {
+  if (typeof document === "undefined" || typeof document.querySelector !== "function") return;
+  if (document.querySelector('script[src*="challenges.cloudflare.com/turnstile/v0/api.js"]')) return;
+  if (typeof document.createElement !== "function" || !document.head) return;
+  const script = document.createElement("script");
+  script.src = TURNSTILE_SCRIPT_SRC;
+  script.async = true;
+  script.defer = true;
+  document.head.appendChild(script);
+}
+
+function waitForTurnstileGlobal(timeoutMs = 12_000) {
   if (typeof window !== "undefined" && window.turnstile) return Promise.resolve(window.turnstile);
+  ensureTurnstileScript();
   return new Promise((resolve) => {
     const started = Date.now();
     const timer = window.setInterval(() => {
@@ -35,11 +60,34 @@ export function createTurnstileWidget(container) {
   let localMock = false;
   let mountPromise = null;
 
+  function renderFallback(message) {
+    if (!container) return;
+    container.hidden = false;
+    container.innerHTML = `<small class="field-hint">${message} <button type="button" class="text-button" data-turnstile-retry="true">Retry security check</button></small>`;
+    if (typeof container.querySelector === "function") {
+      const retryBtn = container.querySelector('[data-turnstile-retry="true"]');
+      if (retryBtn) {
+        retryBtn.addEventListener("click", () => {
+          widgetId = null;
+          token = "";
+          configPromise = null;
+          mount();
+        }, { once: true });
+      }
+    }
+  }
+
   async function mount() {
     if (!container) return false;
     if (mountPromise) return mountPromise;
     mountPromise = (async () => {
       const cfg = await getTurnstileConfig();
+      if (!cfg) {
+        enabled = false;
+        localMock = false;
+        renderFallback("Security check configuration could not be loaded.");
+        return false;
+      }
       localMock = cfg?.localMock === true;
       enabled = localMock || Boolean(cfg?.enabled && cfg?.siteKey);
       if (!enabled) {
@@ -52,9 +100,9 @@ export function createTurnstileWidget(container) {
         container.innerHTML = '<small class="field-hint">Local Turnstile mock active (rehearsal only).</small>';
         return true;
       }
-      const api = await waitForTurnstileGlobal();
+      const api = await waitForTurnstileGlobal(12_000);
       if (!api) {
-        container.innerHTML = '<small class="field-hint">Security check could not load. Please check your connection and reload.</small>';
+        renderFallback("Security check could not load. Please check your connection.");
         return false;
       }
       if (widgetId !== null) {
@@ -62,20 +110,29 @@ export function createTurnstileWidget(container) {
       }
       container.innerHTML = "";
       const themeAttr = document.documentElement.getAttribute("data-theme") === "warm-cream" ? "light" : "dark";
-      widgetId = api.render(container, {
-        sitekey: cfg.siteKey,
-        theme: themeAttr,
-        size: "flexible",
-        callback(value) {
-          token = value || "";
-        },
-        "expired-callback"() {
-          token = "";
-        },
-        "error-callback"() {
-          token = "";
-        },
-      });
+      try {
+        widgetId = api.render(container, {
+          sitekey: cfg.siteKey,
+          theme: themeAttr,
+          size: "flexible",
+          callback(value) {
+            token = value || "";
+          },
+          "expired-callback"() {
+            token = "";
+            renderFallback("Security check expired.");
+          },
+          "error-callback"() {
+            token = "";
+            renderFallback("Security check could not verify this page.");
+          },
+        });
+      } catch {
+        widgetId = null;
+        token = "";
+        renderFallback("Security check failed to initialize on this page.");
+        return false;
+      }
       return true;
     })().finally(() => {
       mountPromise = null;
@@ -89,13 +146,13 @@ export function createTurnstileWidget(container) {
       return;
     }
     token = "";
-    if (widgetId !== null && window.turnstile) {
+    if (widgetId !== null && typeof window !== "undefined" && window.turnstile) {
       try { window.turnstile.reset(widgetId); } catch {}
     }
   }
 
   function getToken() {
-    if (widgetId !== null && window.turnstile) {
+    if (widgetId !== null && typeof window !== "undefined" && window.turnstile) {
       try {
         const live = window.turnstile.getResponse(widgetId);
         if (live) token = live;

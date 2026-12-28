@@ -13,18 +13,52 @@ const SESSION_KEY = "our-little-world:creator-session";
 const PENDING_KEY = "our-little-world:pending-create";
 const API_BASE = getApiBase();
 let csrfToken = null;
+let inFlightCsrfPromise = null;
 
-async function apiRequest(path, options = {}) {
+async function fetchCsrfToken({ force = false } = {}) {
+  if (!force && csrfToken) return csrfToken;
+  if (inFlightCsrfPromise) return inFlightCsrfPromise;
+
+  inFlightCsrfPromise = (async () => {
+    let csrfResponse;
+    try {
+      csrfResponse = await fetch(`${API_BASE}/api/auth/csrf`, { credentials: "include" });
+    } catch {
+      const error = new Error("Security session unavailable (network error). Check your connection and try again.");
+      error.code = "CSRF_NETWORK_ERROR";
+      throw error;
+    }
+    if (!csrfResponse.ok) {
+      const error = new Error(`Security session unavailable (HTTP ${csrfResponse.status}).`);
+      error.status = csrfResponse.status;
+      error.code = "CSRF_FETCH_FAILED";
+      throw error;
+    }
+    const csrfData = await csrfResponse.json().catch(() => null);
+    if (!csrfData?.csrfToken) {
+      const error = new Error("Security session unavailable (invalid response).");
+      error.status = csrfResponse.status;
+      error.code = "CSRF_INVALID_RESPONSE";
+      throw error;
+    }
+    csrfToken = csrfData.csrfToken;
+    return csrfToken;
+  })().finally(() => {
+    inFlightCsrfPromise = null;
+  });
+
+  return inFlightCsrfPromise;
+}
+
+async function apiRequest(path, options = {}, _retried = false) {
   const method = options.method || "GET";
   const headers = new Headers(options.headers || {});
   if (options.body) headers.set("Content-Type", "application/json");
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
-    const csrfResponse = await fetch(`${API_BASE}/api/auth/csrf`, { credentials: "include" });
-    if (!csrfResponse.ok) throw new Error("Security session unavailable");
-    const csrfData = await csrfResponse.json();
-    csrfToken = csrfData.csrfToken;
+  const needsCsrf = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
+  if (needsCsrf) {
+    const token = await fetchCsrfToken();
+    headers.set("X-CSRF-Token", token);
   }
-  if (csrfToken && method !== "GET") headers.set("X-CSRF-Token", csrfToken);
 
   let response;
   try {
@@ -40,8 +74,20 @@ async function apiRequest(path, options = {}) {
 
   let data = null;
   try { data = await response.json(); } catch { data = null; }
+
+  // Safe single refresh-and-retry if the cached CSRF token expired or rotated
+  if (needsCsrf && !_retried && response.status === 403 && data?.error === "CSRF_INVALID") {
+    csrfToken = null;
+    await fetchCsrfToken({ force: true });
+    return apiRequest(path, options, true);
+  }
+
+  if (path === "/api/auth/logout" && response.ok) {
+    csrfToken = null;
+  }
+
   if (!response.ok) {
-    const error = new Error(data?.message || "The request could not be completed.");
+    const error = new Error(data?.message || `The request could not be completed (HTTP ${response.status}).`);
     error.status = response.status;
     error.code = data?.error;
     throw error;
@@ -715,6 +761,12 @@ export function initCreatorAuth() {
     event.preventDefault();
     const submit = loginForm.querySelector('[type="submit"]');
     const data = new FormData(loginForm);
+    await authTurnstile.mount();
+    const turnstileToken = authTurnstile.getToken();
+    if (authTurnstile.isEnabled() && !turnstileToken) {
+      authStatus.textContent = "Please complete the security check before signing in.";
+      return;
+    }
     submit.disabled = true;
     submit.textContent = "Logging in…";
     authStatus.textContent = "Logging in…";
@@ -724,7 +776,7 @@ export function initCreatorAuth() {
         body: JSON.stringify({
           email: data.get("email").toString().trim(),
           password: data.get("password").toString(),
-          turnstileToken: authTurnstile.getToken(),
+          turnstileToken,
         }),
       });
       setSession({ id: result.user.id, name: result.user.username || result.user.email.split("@")[0] || "Creator" });
@@ -766,6 +818,12 @@ export function initCreatorAuth() {
       document.querySelector("#auth-signup-confirm-password").focus();
       return;
     }
+    await authTurnstile.mount();
+    const turnstileToken = authTurnstile.getToken();
+    if (authTurnstile.isEnabled() && !turnstileToken) {
+      authStatus.textContent = "Please complete the security check before signing in.";
+      return;
+    }
     submit.disabled = true;
     submit.textContent = "Creating account…";
     authStatus.textContent = "Creating account…";
@@ -776,7 +834,7 @@ export function initCreatorAuth() {
           username: data.get("name").toString().trim(),
           email: data.get("email").toString().trim(),
           password,
-          turnstileToken: authTurnstile.getToken(),
+          turnstileToken,
         }),
       });
       verificationEmail = result.email;

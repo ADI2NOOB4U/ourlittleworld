@@ -139,4 +139,15 @@ test('paper-burn defines @property --burn-r and engine cleans element listeners 
   assert.match(cssSrc, /@property\s+--burn-r/);
   assert.match(engineSrc, /function clearElementEffects\(\)/);
   assert.match(engineSrc, /clearElementEffects\(\);/);
+  assert.match(engineSrc, /ripplePool/);
+  assert.match(engineSrc, /MAX_RIPPLES/);
+  assert.match(engineSrc, /charCenters/);
+});
+
+test('auth.js caches CSRF token, retries once on CSRF_INVALID, and surfaces HTTP status', async () => {
+  const authSrc = await fs.readFile(new URL('../../js/auth.js', import.meta.url), 'utf8');
+  assert.match(authSrc, /async function fetchCsrfToken/);
+  assert.match(authSrc, /Security session unavailable \(HTTP \$\{csrfResponse\.status\}\)/);
+  assert.match(authSrc, /data\?\.error === "CSRF_INVALID"/);
+  assert.match(authSrc, /return apiRequest\(path, options, true\)/);
 });
