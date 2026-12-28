@@ -13,21 +13,17 @@ import {
   createCinematicEngine,
 } from '../../js/cinematic-effects.js';
 
-test('catalog includes all 10 required cinematic effects across 7 categories', () => {
-  const ids = EFFECT_CATALOG.map((e) => e.id).sort();
-  assert.deepEqual(ids, [
-    'flashlight-mode',
-    'glass-shatter',
-    'ink-reveal',
-    'liquid-glass',
-    'paper-burn',
-    'particle-text',
-    'pond-ripple',
-    'portal-zoom',
-    'silk-page',
-    'sunset-scroll',
-  ]);
-  assert.equal(EFFECT_CATEGORIES.length, 7);
+test('catalog includes all 40 required effects across 4 categories (10 each)', () => {
+  assert.equal(EFFECT_CATEGORIES.length, 4);
+  assert.equal(EFFECT_CATALOG.length, 40);
+  const uniqueIds = new Set(EFFECT_CATALOG.map((e) => e.id));
+  assert.equal(uniqueIds.size, 40);
+
+  for (const cat of EFFECT_CATEGORIES) {
+    const count = EFFECT_CATALOG.filter((e) => e.category === cat).length;
+    assert.equal(count, 10, `${cat} must contain exactly 10 effects`);
+  }
+
   for (const eff of EFFECT_CATALOG) {
     assert.ok(EFFECT_CATEGORIES.includes(eff.category), `${eff.id} has valid category`);
     assert.ok(eff.description.length > 10);

@@ -1,17 +1,13 @@
 /**
- * Our Little World — Cinematic Romantic Effects Engine
- * Reusable, GPU-friendly, per-page configurable interactive effects.
- * Respects prefers-reduced-motion, touch devices, and performance profiles.
+ * Our Little World — 40-Effect Cinematic & Tactile Engine
+ * 4 Categories x 10 Effects | Per-Page Config | Performance Profiles | Reduced-Motion Safe
  */
 
 export const EFFECT_CATEGORIES = [
-  "Page Transitions",
-  "Scroll Effects",
-  "Cursor Effects",
-  "Photo Effects",
-  "Typography Effects",
-  "Atmospheric Effects",
-  "Special Experiences",
+  "Signature Romantic & Atmospheric",
+  "Spatial, Gallery & Memory Experiences",
+  "Scroll, Typography & Editorial Storytelling",
+  "Tactile Micro-Interactions & Controls",
 ];
 
 export const PERFORMANCE_PROFILES = [
@@ -21,86 +17,53 @@ export const PERFORMANCE_PROFILES = [
 ];
 
 export const EFFECT_CATALOG = [
-  {
-    id: "sunset-scroll",
-    name: "Sunset Scroll",
-    category: "Atmospheric Effects",
-    description: "As you scroll, the sky melts from warm daytime glow through golden sunset into a starry night.",
-    defaultTrigger: "scroll",
-    allowedTriggers: ["scroll", "load"],
-  },
-  {
-    id: "pond-ripple",
-    name: "Pond Ripple",
-    category: "Cursor Effects",
-    description: "Soft water-like rings gently expand beneath cursor movement and taps.",
-    defaultTrigger: "hover",
-    allowedTriggers: ["hover", "click"],
-  },
-  {
-    id: "ink-reveal",
-    name: "Ink Reveal",
-    category: "Photo Effects",
-    description: "Photographs emerge smoothly beneath an organic flowing ink mask as they enter view.",
-    defaultTrigger: "scroll",
-    allowedTriggers: ["scroll", "hover"],
-  },
-  {
-    id: "portal-zoom",
-    name: "Portal Zoom",
-    category: "Photo Effects",
-    description: "Featured memories expand subtly like stepping into the photograph while scrolling.",
-    defaultTrigger: "scroll",
-    allowedTriggers: ["scroll"],
-  },
-  {
-    id: "particle-text",
-    name: "Particle Text",
-    category: "Typography Effects",
-    description: "Selected headings scatter gently away from the cursor and reform seamlessly.",
-    defaultTrigger: "hover",
-    allowedTriggers: ["hover"],
-  },
-  {
-    id: "liquid-glass",
-    name: "Liquid Glass Menu",
-    category: "Atmospheric Effects",
-    description: "Translucent glass navigation with controlled blur, warm reflections, and crisp contrast.",
-    defaultTrigger: "load",
-    allowedTriggers: ["load"],
-  },
-  {
-    id: "paper-burn",
-    name: "Paper Burn Transition",
-    category: "Page Transitions",
-    description: "An artistic warm amber corner peel transition between major romantic sections.",
-    defaultTrigger: "click",
-    allowedTriggers: ["click"],
-  },
-  {
-    id: "silk-page",
-    name: "Silk Page",
-    category: "Scroll Effects",
-    description: "Fabric-like gentle 3D tilt and soft sheen on love letters and memory cards.",
-    defaultTrigger: "hover",
-    allowedTriggers: ["hover"],
-  },
-  {
-    id: "flashlight-mode",
-    name: "Flashlight Mode",
-    category: "Special Experiences",
-    description: "Optional torch-lit nighttime reveal following your cursor or touch, with an instant exit button.",
-    defaultTrigger: "click",
-    allowedTriggers: ["click", "load"],
-  },
-  {
-    id: "glass-shatter",
-    name: "Glass Shatter",
-    category: "Page Transitions",
-    description: "Optional dramatic crystalline transition when opening a special surprise (never default).",
-    defaultTrigger: "click",
-    allowedTriggers: ["click"],
-  },
+  // Category 1: Signature Romantic & Atmospheric (10)
+  { id: "sunset-scroll", name: "Sunset Scroll", category: "Signature Romantic & Atmospheric", description: "Continuous scroll-linked sky transition from warm day through golden sunset into starry night.", defaultTrigger: "scroll", allowedTriggers: ["scroll", "load"] },
+  { id: "pond-ripple", name: "Pond Ripple", category: "Signature Romantic & Atmospheric", description: "Soft water-like rings gently expanding beneath cursor movement and taps.", defaultTrigger: "hover", allowedTriggers: ["hover", "click"] },
+  { id: "ink-reveal", name: "Ink Reveal", category: "Signature Romantic & Atmospheric", description: "Photographs emerge smoothly beneath an organic flowing ink mask as they enter view.", defaultTrigger: "scroll", allowedTriggers: ["scroll", "hover"] },
+  { id: "portal-zoom", name: "Portal Zoom", category: "Signature Romantic & Atmospheric", description: "Featured memories expand subtly like stepping into the photograph while scrolling.", defaultTrigger: "scroll", allowedTriggers: ["scroll"] },
+  { id: "particle-text", name: "Particle Text", category: "Signature Romantic & Atmospheric", description: "Selected headings scatter gently away from the cursor and reform seamlessly.", defaultTrigger: "hover", allowedTriggers: ["hover"] },
+  { id: "liquid-glass", name: "Liquid Glass", category: "Signature Romantic & Atmospheric", description: "Translucent glass navigation with controlled blur, warm reflections, and crisp contrast.", defaultTrigger: "load", allowedTriggers: ["load"] },
+  { id: "paper-burn", name: "Paper Burn", category: "Signature Romantic & Atmospheric", description: "Artistic warm amber corner peel transition between major romantic sections.", defaultTrigger: "click", allowedTriggers: ["click"] },
+  { id: "silk-page", name: "Silk Page", category: "Signature Romantic & Atmospheric", description: "Fabric-like gentle 3D tilt and soft sheen on love letters and memory cards.", defaultTrigger: "hover", allowedTriggers: ["hover"] },
+  { id: "flashlight-mode", name: "Flashlight Mode", category: "Signature Romantic & Atmospheric", description: "Optional torch-lit nighttime reveal following cursor or touch, with an instant exit button.", defaultTrigger: "click", allowedTriggers: ["click", "load"] },
+  { id: "glass-shatter", name: "Glass Shatter", category: "Signature Romantic & Atmospheric", description: "Optional dramatic crystalline transition when opening a special surprise (never default).", defaultTrigger: "click", allowedTriggers: ["click"] },
+
+  // Category 2: Spatial, Gallery & Memory Experiences (10)
+  { id: "dot-matrix-reveal", name: "Dot Matrix Reveal", category: "Spatial, Gallery & Memory Experiences", description: "Halftone dot-grid mask expansion revealing memory photos and cards.", defaultTrigger: "scroll", allowedTriggers: ["scroll", "hover"] },
+  { id: "liquid-distortion", name: "Liquid Distortion", category: "Spatial, Gallery & Memory Experiences", description: "Subtle fluid wave displacement hover on featured hero and gallery images.", defaultTrigger: "hover", allowedTriggers: ["hover"] },
+  { id: "particle-morph", name: "Particle Morph", category: "Spatial, Gallery & Memory Experiences", description: "Smooth particle-like crossfade morph for hero titles, quotes, and captions.", defaultTrigger: "load", allowedTriggers: ["load", "scroll"] },
+  { id: "record-wall", name: "Record Wall", category: "Spatial, Gallery & Memory Experiences", description: "Interactive vinyl/album-sleeve wall for the Music section with hover lift.", defaultTrigger: "hover", allowedTriggers: ["hover", "load"] },
+  { id: "rift-transition", name: "Rift Transition", category: "Spatial, Gallery & Memory Experiences", description: "Luminous split-horizon seam reveal when switching between story chapters.", defaultTrigger: "click", allowedTriggers: ["click"] },
+  { id: "floral-scramble", name: "Floral Scramble", category: "Spatial, Gallery & Memory Experiences", description: "Romantic petal-accented character scramble/unscramble on special headings and dates.", defaultTrigger: "hover", allowedTriggers: ["hover", "load"] },
+  { id: "grid-collage", name: "Grid Collage", category: "Spatial, Gallery & Memory Experiences", description: "Staggered editorial collage tilt and reveal across Memory photo collections.", defaultTrigger: "hover", allowedTriggers: ["hover", "scroll"] },
+  { id: "book-flip", name: "Book Flip", category: "Spatial, Gallery & Memory Experiences", description: "3D page-turn perspective transition for Love Letters and Story chapters.", defaultTrigger: "click", allowedTriggers: ["click"] },
+  { id: "warped-grid", name: "Warped Grid", category: "Spatial, Gallery & Memory Experiences", description: "Subtle pointer-reactive perspective mesh across gallery photo grids.", defaultTrigger: "hover", allowedTriggers: ["hover"] },
+  { id: "walkthrough-zoom", name: "Walkthrough Zoom", category: "Spatial, Gallery & Memory Experiences", description: "Multi-step depth zoom guiding visitors sequentially through timeline milestones.", defaultTrigger: "scroll", allowedTriggers: ["scroll"] },
+
+  // Category 3: Scroll, Typography & Editorial Storytelling (10)
+  { id: "parallax-layers", name: "Parallax Layers", category: "Scroll, Typography & Editorial Storytelling", description: "Multi-depth foreground/background scroll parallax on Hero and Our Story.", defaultTrigger: "scroll", allowedTriggers: ["scroll"] },
+  { id: "scroll-video", name: "Scroll Video", category: "Scroll, Typography & Editorial Storytelling", description: "Viewport/scroll-linked framing and playback for video memories.", defaultTrigger: "scroll", allowedTriggers: ["scroll"] },
+  { id: "link-preview", name: "Link Preview", category: "Scroll, Typography & Editorial Storytelling", description: "Floating snippet preview card on hover/focus over story links and milestones.", defaultTrigger: "hover", allowedTriggers: ["hover"] },
+  { id: "rising-lines", name: "Rising Lines", category: "Scroll, Typography & Editorial Storytelling", description: "Masked line-by-line upward poetic reveal for love letters and story paragraphs.", defaultTrigger: "scroll", allowedTriggers: ["scroll", "load"] },
+  { id: "hero-zoom", name: "Hero Zoom", category: "Scroll, Typography & Editorial Storytelling", description: "Gentle cinematic scale on the Hero visual as the visitor begins scrolling.", defaultTrigger: "scroll", allowedTriggers: ["scroll"] },
+  { id: "circle-reveal", name: "Circle Reveal", category: "Scroll, Typography & Editorial Storytelling", description: "Radial iris expansion revealing featured memories and surprise cards.", defaultTrigger: "scroll", allowedTriggers: ["scroll", "click"] },
+  { id: "film-grain", name: "Film Grain", category: "Scroll, Typography & Editorial Storytelling", description: "Lightweight analog cinema grain overlay for warm nostalgic atmosphere.", defaultTrigger: "load", allowedTriggers: ["load"] },
+  { id: "curved-text", name: "Curved Text", category: "Scroll, Typography & Editorial Storytelling", description: "Editorial arc-styled romantic badge typography on seals and dates.", defaultTrigger: "load", allowedTriggers: ["load"] },
+  { id: "logo-menu", name: "Logo Menu", category: "Scroll, Typography & Editorial Storytelling", description: "Interactive brand/couple monogram anchor with smooth hover scale.", defaultTrigger: "hover", allowedTriggers: ["hover", "load"] },
+  { id: "sticky-titles", name: "Sticky Titles", category: "Scroll, Typography & Editorial Storytelling", description: "Editorial pinned chapter headings that stay anchored while entries scroll past.", defaultTrigger: "scroll", allowedTriggers: ["scroll"] },
+
+  // Category 4: Tactile Micro-Interactions & Controls (10)
+  { id: "toggle-squash", name: "Toggle Squash", category: "Tactile Micro-Interactions & Controls", description: "Springy squash-and-stretch feedback on switches, toggles, and buttons.", defaultTrigger: "click", allowedTriggers: ["click"] },
+  { id: "hold-to-confirm", name: "Hold to Confirm", category: "Tactile Micro-Interactions & Controls", description: "Press-and-hold tactile confirmation feedback for special reveals.", defaultTrigger: "click", allowedTriggers: ["click"] },
+  { id: "magnetic-button", name: "Magnetic Button", category: "Tactile Micro-Interactions & Controls", description: "Subtle pointer-attracted CTA buttons on desktop with clean touch fallback.", defaultTrigger: "hover", allowedTriggers: ["hover"] },
+  { id: "tab-pill-glide", name: "Tab Pill Glide", category: "Tactile Micro-Interactions & Controls", description: "Smooth gliding highlight following active navigation tabs and section pills.", defaultTrigger: "click", allowedTriggers: ["click", "load"] },
+  { id: "skeleton-handoff", name: "Skeleton Handoff", category: "Tactile Micro-Interactions & Controls", description: "Smooth shimmer handoff into loaded photos, playlists, and cards.", defaultTrigger: "load", allowedTriggers: ["load"] },
+  { id: "button-to-progress", name: "Button to Progress", category: "Tactile Micro-Interactions & Controls", description: "Action buttons morph smoothly into an inline progress confirmation state.", defaultTrigger: "click", allowedTriggers: ["click"] },
+  { id: "origin-aware-menu", name: "Origin-Aware Menu", category: "Tactile Micro-Interactions & Controls", description: "Dialogs and drawers scale cleanly from their trigger origin.", defaultTrigger: "click", allowedTriggers: ["click"] },
+  { id: "search-expand", name: "Search Expand", category: "Tactile Micro-Interactions & Controls", description: "Smooth expanding search/filter focus ring in galleries and studio.", defaultTrigger: "click", allowedTriggers: ["click"] },
+  { id: "velocity-tilt", name: "Velocity Tilt", category: "Tactile Micro-Interactions & Controls", description: "Scroll velocity-driven subtle card skew that settles smoothly at rest.", defaultTrigger: "scroll", allowedTriggers: ["scroll"] },
+  { id: "liquid-heart", name: "Liquid Heart", category: "Tactile Micro-Interactions & Controls", description: "Organic pulsing liquid-fill heart reaction on love notes and anniversaries.", defaultTrigger: "click", allowedTriggers: ["click", "hover"] },
 ];
 
 export const CINEMATIC_PAGES = [
@@ -113,38 +76,69 @@ export const CINEMATIC_PAGES = [
   { id: "proposal", label: "Anniversary" },
 ];
 
+const fx = (type, enabled = true, intensity = 0.65, speed = 1, trigger = "scroll") => ({
+  type, enabled, intensity, speed, trigger,
+});
+
 export const DEFAULT_CINEMATIC_CONFIG = {
   profile: "balanced",
   pages: {
     home: [
-      { type: "sunset-scroll", enabled: true, intensity: 0.7, speed: 1, trigger: "scroll" },
-      { type: "particle-text", enabled: true, intensity: 0.65, speed: 1, trigger: "hover" },
-      { type: "liquid-glass", enabled: true, intensity: 0.6, speed: 1, trigger: "load" },
-      { type: "pond-ripple", enabled: true, intensity: 0.4, speed: 1, trigger: "hover" },
+      fx("sunset-scroll", true, 0.7, 1, "scroll"),
+      fx("particle-text", true, 0.65, 1, "hover"),
+      fx("liquid-glass", true, 0.6, 1, "load"),
+      fx("parallax-layers", true, 0.5, 1, "scroll"),
+      fx("hero-zoom", true, 0.5, 1, "scroll"),
+      fx("magnetic-button", true, 0.55, 1, "hover"),
+      fx("tab-pill-glide", true, 0.6, 1, "click"),
+      fx("pond-ripple", true, 0.4, 1, "hover"),
     ],
     "our-story": [
-      { type: "silk-page", enabled: true, intensity: 0.55, speed: 1, trigger: "hover" },
-      { type: "paper-burn", enabled: true, intensity: 0.6, speed: 1, trigger: "click" },
+      fx("silk-page", true, 0.55, 1, "hover"),
+      fx("paper-burn", true, 0.6, 1, "click"),
+      fx("book-flip", true, 0.6, 1, "click"),
+      fx("rising-lines", true, 0.65, 1, "scroll"),
+      fx("sticky-titles", true, 0.6, 1, "scroll"),
+      fx("walkthrough-zoom", true, 0.55, 1, "scroll"),
     ],
     memories: [
-      { type: "ink-reveal", enabled: true, intensity: 0.7, speed: 1, trigger: "scroll" },
-      { type: "portal-zoom", enabled: true, intensity: 0.55, speed: 1, trigger: "scroll" },
-      { type: "pond-ripple", enabled: true, intensity: 0.4, speed: 1, trigger: "hover" },
+      fx("ink-reveal", true, 0.7, 1, "scroll"),
+      fx("portal-zoom", true, 0.55, 1, "scroll"),
+      fx("pond-ripple", true, 0.4, 1, "hover"),
+      fx("dot-matrix-reveal", true, 0.55, 1, "scroll"),
+      fx("grid-collage", true, 0.6, 1, "hover"),
+      fx("warped-grid", false, 0.45, 1, "hover"),
+      fx("circle-reveal", true, 0.6, 1, "scroll"),
+      fx("velocity-tilt", true, 0.45, 1, "scroll"),
+      fx("skeleton-handoff", true, 0.6, 1, "load"),
     ],
     "love-letter": [
-      { type: "silk-page", enabled: true, intensity: 0.65, speed: 0.9, trigger: "hover" },
+      fx("silk-page", true, 0.65, 0.9, "hover"),
+      fx("rising-lines", true, 0.65, 1, "scroll"),
+      fx("film-grain", true, 0.35, 1, "load"),
+      fx("curved-text", true, 0.6, 1, "load"),
+      fx("liquid-heart", true, 0.7, 1, "click"),
     ],
     music: [
-      { type: "liquid-glass", enabled: true, intensity: 0.55, speed: 1, trigger: "load" },
-      { type: "pond-ripple", enabled: true, intensity: 0.35, speed: 1, trigger: "hover" },
+      fx("liquid-glass", true, 0.55, 1, "load"),
+      fx("record-wall", true, 0.65, 1, "hover"),
+      fx("pond-ripple", true, 0.35, 1, "hover"),
+      fx("scroll-video", true, 0.55, 1, "scroll"),
+      fx("search-expand", true, 0.6, 1, "click"),
     ],
     surprises: [
-      { type: "flashlight-mode", enabled: false, intensity: 0.75, speed: 1, trigger: "click" },
-      { type: "glass-shatter", enabled: false, intensity: 0.65, speed: 1, trigger: "click" },
+      fx("flashlight-mode", false, 0.75, 1, "click"),
+      fx("glass-shatter", false, 0.65, 1, "click"),
+      fx("rift-transition", false, 0.6, 1, "click"),
+      fx("hold-to-confirm", true, 0.6, 1, "click"),
+      fx("liquid-distortion", true, 0.55, 1, "hover"),
     ],
     proposal: [
-      { type: "sunset-scroll", enabled: true, intensity: 0.8, speed: 1, trigger: "scroll" },
-      { type: "particle-text", enabled: true, intensity: 0.7, speed: 1, trigger: "hover" },
+      fx("sunset-scroll", true, 0.8, 1, "scroll"),
+      fx("particle-text", true, 0.7, 1, "hover"),
+      fx("floral-scramble", true, 0.6, 1, "hover"),
+      fx("particle-morph", true, 0.65, 1, "load"),
+      fx("liquid-heart", true, 0.75, 1, "click"),
     ],
   },
 };
@@ -218,29 +212,26 @@ export function setPageEffect(config, pageId, effectType, patch = {}) {
 
 export function createCinematicEngine({ getConfig } = {}) {
   if (typeof window === "undefined" || typeof document === "undefined") {
-    return {
-      applyPage() {},
-      updateConfig() {},
-      previewEffect() {},
-      destroy() {},
-    };
+    return { applyPage() {}, updateConfig() {}, previewEffect() {}, destroy() {} };
   }
 
   const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
   let activePage = "home";
   let config = normalizeCinematicConfig(getConfig?.());
   let sunsetLayer = null;
+  let filmGrainLayer = null;
   let flashlightOverlay = null;
   let flashlightExit = null;
+  let linkPreviewTip = null;
   let lastRippleAt = 0;
+  let lastScrollY = window.scrollY || 0;
   let rafScroll = 0;
-  let inkObserver = null;
+  let revealObserver = null;
   const cleanups = [];
 
   function getEffectsMap(pageId) {
     const map = new Map();
-    const list = config.pages[pageId] || [];
-    for (const item of list) {
+    for (const item of config.pages[pageId] || []) {
       if (item.enabled) map.set(item.type, item);
     }
     return map;
@@ -256,13 +247,26 @@ export function createCinematicEngine({ getConfig } = {}) {
     return sunsetLayer;
   }
 
+  function ensureFilmGrain(intensity = 0.35) {
+    if (!filmGrainLayer) {
+      filmGrainLayer = document.createElement("div");
+      filmGrainLayer.className = "fx-film-grain-overlay";
+      filmGrainLayer.setAttribute("aria-hidden", "true");
+      document.body.appendChild(filmGrainLayer);
+    }
+    filmGrainLayer.style.setProperty("--grain-opacity", String(0.02 + intensity * 0.06));
+  }
+
   function updateScrollEffects() {
     rafScroll = 0;
-    const fx = getEffectsMap(activePage);
+    const fxMap = getEffectsMap(activePage);
+    const scrollY = window.scrollY || 0;
+    const velocity = Math.max(-12, Math.min(12, scrollY - lastScrollY));
+    lastScrollY = scrollY;
     const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    const progress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+    const progress = Math.min(1, Math.max(0, scrollY / maxScroll));
 
-    const sunset = fx.get("sunset-scroll");
+    const sunset = fxMap.get("sunset-scroll");
     if (sunset && config.profile !== "low") {
       const layer = ensureSunsetLayer();
       layer.classList.add("is-active");
@@ -272,21 +276,44 @@ export function createCinematicEngine({ getConfig } = {}) {
       sunsetLayer.classList.remove("is-active");
     }
 
-    const portal = fx.get("portal-zoom");
-    if (portal && !reducedMotion()) {
+    if (reducedMotion()) return;
+
+    const portal = fxMap.get("portal-zoom");
+    if (portal) {
       document.querySelectorAll(`[id="${activePage}"] [data-fx-portal="true"]`).forEach((node) => {
         const rect = node.getBoundingClientRect();
-        const vh = window.innerHeight || 1;
-        const p = Math.min(1, Math.max(0, 1 - rect.top / vh));
+        const p = Math.min(1, Math.max(0, 1 - rect.top / (window.innerHeight || 1)));
         node.style.setProperty("--portal-p", String(p));
         node.style.setProperty("--portal-scale", String(0.08 + portal.intensity * 0.16));
+      });
+    }
+
+    const parallax = fxMap.get("parallax-layers");
+    if (parallax && config.profile !== "low") {
+      document.querySelectorAll(`[id="${activePage}"] [data-fx-parallax="true"]`).forEach((node, idx) => {
+        const depth = (idx % 2 === 0 ? 1 : -0.6) * (10 + parallax.intensity * 26);
+        node.style.setProperty("--parallax-y", `${(progress * depth).toFixed(1)}px`);
+      });
+    }
+
+    const heroZoom = fxMap.get("hero-zoom");
+    if (heroZoom) {
+      document.querySelectorAll(`[id="${activePage}"] [data-fx-hero-zoom="true"]`).forEach((node) => {
+        node.style.setProperty("--hero-zoom-p", String(Math.min(1, progress * 2.5) * heroZoom.intensity));
+      });
+    }
+
+    const velTilt = fxMap.get("velocity-tilt");
+    if (velTilt && config.profile !== "low") {
+      const skew = (velocity * 0.08 * velTilt.intensity).toFixed(2);
+      document.querySelectorAll(`[id="${activePage}"] [data-fx-velocity-tilt="true"]`).forEach((node) => {
+        node.style.setProperty("--vel-skew", `${skew}deg`);
       });
     }
   }
 
   function onScroll() {
-    if (rafScroll) return;
-    rafScroll = window.requestAnimationFrame(updateScrollEffects);
+    if (!rafScroll) rafScroll = window.requestAnimationFrame(updateScrollEffects);
   }
 
   function spawnRipple(x, y, intensity = 0.45, speed = 1) {
@@ -305,20 +332,20 @@ export function createCinematicEngine({ getConfig } = {}) {
   }
 
   function onPointerMove(e) {
-    const fx = getEffectsMap(activePage);
+    const fxMap = getEffectsMap(activePage);
     if (flashlightOverlay) {
       flashlightOverlay.style.setProperty("--torch-x", `${e.clientX}px`);
       flashlightOverlay.style.setProperty("--torch-y", `${e.clientY}px`);
     }
-    const ripple = fx.get("pond-ripple");
+    const ripple = fxMap.get("pond-ripple");
     if (ripple && ripple.trigger === "hover") {
       spawnRipple(e.clientX, e.clientY, ripple.intensity, ripple.speed);
     }
   }
 
   function onPointerDown(e) {
-    const fx = getEffectsMap(activePage);
-    const ripple = fx.get("pond-ripple");
+    const fxMap = getEffectsMap(activePage);
+    const ripple = fxMap.get("pond-ripple");
     if (ripple) spawnRipple(e.clientX, e.clientY, ripple.intensity, ripple.speed);
   }
 
@@ -343,33 +370,31 @@ export function createCinematicEngine({ getConfig } = {}) {
     flashlightExit = null;
   }
 
-  function triggerPaperBurn(speed = 1) {
+  function triggerOverlay(className, speed = 1, durationMs = 850, buildChildren = null) {
     if (reducedMotion()) return;
     const overlay = document.createElement("div");
-    overlay.className = "fx-paper-burn-overlay";
+    overlay.className = className;
     overlay.setAttribute("aria-hidden", "true");
-    overlay.style.setProperty("--fx-duration", `${Math.round(900 / Math.max(0.4, speed))}ms`);
-    document.body.appendChild(overlay);
-    window.setTimeout(() => overlay.remove(), Math.round(960 / Math.max(0.4, speed)));
-  }
-
-  function triggerGlassShatter(speed = 1) {
-    if (reducedMotion()) return;
-    const overlay = document.createElement("div");
-    overlay.className = "fx-glass-shatter-overlay";
-    overlay.setAttribute("aria-hidden", "true");
-    const dur = Math.round(850 / Math.max(0.4, speed));
+    const dur = Math.round(durationMs / Math.max(0.4, speed));
     overlay.style.setProperty("--fx-duration", `${dur}ms`);
-    for (let i = 0; i < 12; i += 1) {
-      const shard = document.createElement("div");
-      shard.className = "fx-glass-shard";
-      shard.style.setProperty("--sx", `${Math.round((Math.random() - 0.5) * 260)}px`);
-      shard.style.setProperty("--sy", `${Math.round(60 + Math.random() * 220)}px`);
-      shard.style.setProperty("--sr", `${Math.round((Math.random() - 0.5) * 85)}deg`);
-      overlay.appendChild(shard);
-    }
+    if (buildChildren) buildChildren(overlay);
     document.body.appendChild(overlay);
     window.setTimeout(() => overlay.remove(), dur + 100);
+  }
+
+  function triggerPaperBurn(speed = 1) { triggerOverlay("fx-paper-burn-overlay", speed, 900); }
+  function triggerRiftTransition(speed = 1) { triggerOverlay("fx-rift-overlay", speed, 750); }
+  function triggerGlassShatter(speed = 1) {
+    triggerOverlay("fx-glass-shatter-overlay", speed, 850, (overlay) => {
+      for (let i = 0; i < 12; i += 1) {
+        const shard = document.createElement("div");
+        shard.className = "fx-glass-shard";
+        shard.style.setProperty("--sx", `${Math.round((Math.random() - 0.5) * 260)}px`);
+        shard.style.setProperty("--sy", `${Math.round(60 + Math.random() * 220)}px`);
+        shard.style.setProperty("--sr", `${Math.round((Math.random() - 0.5) * 85)}deg`);
+        overlay.appendChild(shard);
+      }
+    });
   }
 
   function enhanceParticleHeading(heading, intensity = 0.65, speed = 1) {
@@ -379,16 +404,15 @@ export function createCinematicEngine({ getConfig } = {}) {
     heading.dataset.fxParticleReady = "true";
     heading.classList.add("fx-particle-heading");
     heading.setAttribute("aria-label", text);
-    const chars = [];
-    heading.replaceChildren(...Array.from(text).map((ch) => {
+    const chars = Array.from(text).map((ch) => {
       const span = document.createElement("span");
       span.className = ch === " " ? "fx-particle-char is-whitespace" : "fx-particle-char";
       span.textContent = ch;
       span.setAttribute("aria-hidden", "true");
       span.style.setProperty("--particle-duration", `${Math.round(520 / Math.max(0.4, speed))}ms`);
-      chars.push(span);
       return span;
-    }));
+    });
+    heading.replaceChildren(...chars);
     const onMove = (ev) => {
       const radius = 90 + intensity * 60;
       const force = 10 + intensity * 26;
@@ -401,19 +425,12 @@ export function createCinematicEngine({ getConfig } = {}) {
         if (dist < radius && dist > 0) {
           const factor = (1 - dist / radius) * force;
           span.style.transform = `translate(${((dx / dist) * factor).toFixed(1)}px, ${((dy / dist) * factor).toFixed(1)}px)`;
-          span.style.opacity = String(0.65 + (dist / radius) * 0.35);
         } else {
           span.style.transform = "";
-          span.style.opacity = "";
         }
       }
     };
-    const onLeave = () => {
-      for (const span of chars) {
-        span.style.transform = "";
-        span.style.opacity = "";
-      }
-    };
+    const onLeave = () => { for (const span of chars) span.style.transform = ""; };
     heading.addEventListener("pointermove", onMove);
     heading.addEventListener("pointerleave", onLeave);
     cleanups.push(() => {
@@ -455,72 +472,138 @@ export function createCinematicEngine({ getConfig } = {}) {
     });
   }
 
+  function enhanceMagneticButton(btn, intensity = 0.55) {
+    if (!btn || btn.dataset.fxMagnetic === "true" || reducedMotion() || config.profile === "low") return;
+    btn.dataset.fxMagnetic = "true";
+    const onMove = (ev) => {
+      const r = btn.getBoundingClientRect();
+      const dx = (ev.clientX - (r.left + r.width / 2)) * (0.18 + intensity * 0.22);
+      const dy = (ev.clientY - (r.top + r.height / 2)) * (0.18 + intensity * 0.22);
+      btn.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    };
+    const onLeave = () => { btn.style.transform = ""; };
+    btn.addEventListener("pointermove", onMove);
+    btn.addEventListener("pointerleave", onLeave);
+    cleanups.push(() => {
+      btn.removeEventListener("pointermove", onMove);
+      btn.removeEventListener("pointerleave", onLeave);
+      delete btn.dataset.fxMagnetic;
+      onLeave();
+    });
+  }
+
   function clearElementEffects() {
     while (cleanups.length) cleanups.pop()?.();
-    document.querySelectorAll('[data-fx-ink="true"]').forEach((el) => delete el.dataset.fxInk);
-    document.querySelectorAll('[data-fx-portal="true"]').forEach((el) => delete el.dataset.fxPortal);
+    const attrs = [
+      "data-fx-ink", "data-fx-portal", "data-fx-dot-matrix", "data-fx-liquid-distort",
+      "data-fx-particle-morph", "data-fx-record-wall", "data-fx-floral-scramble",
+      "data-fx-grid-collage", "data-fx-warped-grid", "data-fx-walkthrough",
+      "data-fx-parallax", "data-fx-scroll-video", "data-fx-rising-lines",
+      "data-fx-hero-zoom", "data-fx-circle-reveal", "data-fx-curved-text",
+      "data-fx-sticky-title", "data-fx-skeleton", "data-fx-velocity-tilt",
+    ];
+    for (const attr of attrs) {
+      document.querySelectorAll(`[${attr}]`).forEach((el) => el.removeAttribute(attr));
+    }
+  }
+
+  function observeReveal(el) {
+    if (!revealObserver && typeof IntersectionObserver !== "undefined") {
+      revealObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-ink-revealed", "is-revealed");
+            revealObserver.unobserve(entry.target);
+          }
+        }
+      }, { threshold: 0.12 });
+    }
+    if (revealObserver) revealObserver.observe(el);
+    else el.classList.add("is-ink-revealed", "is-revealed");
   }
 
   function applyPage(pageId, { transition = false } = {}) {
     clearElementEffects();
     const prevPage = activePage;
     activePage = pageId || "home";
-    const fx = getEffectsMap(activePage);
+    const fxMap = getEffectsMap(activePage);
 
-    document.body.classList.toggle("fx-liquid-glass", fx.has("liquid-glass"));
+    document.body.classList.toggle("fx-liquid-glass", fxMap.has("liquid-glass"));
+    document.body.classList.toggle("fx-logo-menu", fxMap.has("logo-menu"));
+    document.body.classList.toggle("fx-toggle-squash", fxMap.has("toggle-squash"));
+    document.body.classList.toggle("fx-tab-pill-glide", fxMap.has("tab-pill-glide"));
+    document.body.classList.toggle("fx-origin-menu", fxMap.has("origin-aware-menu"));
 
-    if (transition && prevPage !== activePage) {
-      if (fx.has("glass-shatter")) triggerGlassShatter(fx.get("glass-shatter").speed);
-      else if (fx.has("paper-burn")) triggerPaperBurn(fx.get("paper-burn").speed);
-    }
-
-    if (fx.get("flashlight-mode")?.trigger === "load") {
-      enableFlashlight(fx.get("flashlight-mode").intensity);
-    } else if (!fx.has("flashlight-mode")) {
-      disableFlashlight();
+    if (fxMap.has("film-grain") && config.profile !== "low" && !reducedMotion()) {
+      ensureFilmGrain(fxMap.get("film-grain").intensity);
+    } else if (filmGrainLayer) {
+      filmGrainLayer.remove();
+      filmGrainLayer = null;
     }
 
     const panel = document.getElementById(activePage);
+    if (transition && prevPage !== activePage) {
+      if (fxMap.has("glass-shatter")) triggerGlassShatter(fxMap.get("glass-shatter").speed);
+      else if (fxMap.has("rift-transition")) triggerRiftTransition(fxMap.get("rift-transition").speed);
+      else if (fxMap.has("paper-burn")) triggerPaperBurn(fxMap.get("paper-burn").speed);
+      else if (fxMap.has("book-flip") && panel) panel.classList.add("fx-book-flip-enter");
+    }
+
+    if (fxMap.get("flashlight-mode")?.trigger === "load") {
+      enableFlashlight(fxMap.get("flashlight-mode").intensity);
+    } else if (!fxMap.has("flashlight-mode")) {
+      disableFlashlight();
+    }
+
     if (panel) {
-      const particle = fx.get("particle-text");
-      if (particle) {
-        panel.querySelectorAll("h1, h2").forEach((h, i) => {
-          if (i < 2) enhanceParticleHeading(h, particle.intensity, particle.speed);
-        });
+      if (fxMap.has("particle-text")) {
+        const pt = fxMap.get("particle-text");
+        panel.querySelectorAll("h1, h2").forEach((h, i) => { if (i < 2) enhanceParticleHeading(h, pt.intensity, pt.speed); });
+      }
+      if (fxMap.has("silk-page")) {
+        const sp = fxMap.get("silk-page");
+        panel.querySelectorAll(".letter-card, .memory-card, .story-card, article").forEach((c) => enhanceSilkCard(c, sp.intensity));
+      }
+      if (fxMap.has("magnetic-button")) {
+        const mb = fxMap.get("magnetic-button");
+        panel.querySelectorAll(".entry-button, .primary-btn, button.cta").forEach((b) => enhanceMagneticButton(b, mb.intensity));
       }
 
-      const silk = fx.get("silk-page");
-      if (silk) {
-        panel.querySelectorAll(".letter-card, .memory-card, .story-card, article").forEach((card) => {
-          enhanceSilkCard(card, silk.intensity);
-        });
-      }
+      const mediaCards = panel.querySelectorAll("figure, .memory-card, .gallery-item, .photo-card");
+      mediaCards.forEach((el) => {
+        if (fxMap.has("ink-reveal")) { el.dataset.fxInk = "true"; observeReveal(el); }
+        if (fxMap.has("dot-matrix-reveal")) { el.dataset.fxDotMatrix = "true"; observeReveal(el); }
+        if (fxMap.has("circle-reveal")) { el.dataset.fxCircleReveal = "true"; observeReveal(el); }
+        if (fxMap.has("portal-zoom")) el.dataset.fxPortal = "true";
+        if (fxMap.has("liquid-distortion")) el.dataset.fxLiquidDistort = "true";
+        if (fxMap.has("grid-collage")) el.dataset.fxGridCollage = "true";
+        if (fxMap.has("velocity-tilt")) el.dataset.fxVelocityTilt = "true";
+        if (fxMap.has("skeleton-handoff")) el.dataset.fxSkeleton = "true";
+      });
 
-      const ink = fx.get("ink-reveal");
-      if (ink) {
-        if (!inkObserver && typeof IntersectionObserver !== "undefined") {
-          inkObserver = new IntersectionObserver((entries) => {
-            for (const entry of entries) {
-              if (entry.isIntersecting) {
-                entry.target.classList.add("is-ink-revealed");
-                inkObserver.unobserve(entry.target);
-              }
-            }
-          }, { threshold: 0.12 });
-        }
-        panel.querySelectorAll("figure, .memory-card, .gallery-item, .photo-card").forEach((el) => {
-          el.dataset.fxInk = "true";
-          el.style.setProperty("--fx-duration", `${Math.round(1100 / Math.max(0.4, ink.speed))}ms`);
-          if (inkObserver) inkObserver.observe(el);
-          else el.classList.add("is-ink-revealed");
-        });
+      if (fxMap.has("parallax-layers")) {
+        panel.querySelectorAll(".hero-visual, .eyebrow, .placeholder-copy").forEach((el) => { el.dataset.fxParallax = "true"; });
       }
-
-      const portal = fx.get("portal-zoom");
-      if (portal) {
-        panel.querySelectorAll("figure, .memory-card, .gallery-item, .hero-visual").forEach((el) => {
-          el.dataset.fxPortal = "true";
-        });
+      if (fxMap.has("hero-zoom")) {
+        panel.querySelectorAll(".hero-visual, .hero-card").forEach((el) => { el.dataset.fxHeroZoom = "true"; });
+      }
+      if (fxMap.has("rising-lines")) {
+        panel.querySelectorAll("p, blockquote").forEach((el, i) => { if (i < 8) el.dataset.fxRisingLines = "true"; });
+      }
+      if (fxMap.has("sticky-titles")) {
+        panel.querySelectorAll("h2").forEach((el) => { el.dataset.fxStickyTitle = "true"; });
+      }
+      if (fxMap.has("record-wall")) {
+        panel.querySelectorAll(".track-card, .playlist-item").forEach((el) => { el.dataset.fxRecordWall = "true"; });
+      }
+      if (fxMap.has("walkthrough-zoom")) {
+        panel.querySelectorAll(".story-card, .timeline-item").forEach((el) => { el.dataset.fxWalkthrough = "true"; observeReveal(el); });
+      }
+      if (fxMap.has("particle-morph")) {
+        panel.querySelectorAll("h1, .quote").forEach((el) => { el.dataset.fxParticleMorph = "true"; });
+      }
+      if (fxMap.has("curved-text")) {
+        panel.querySelectorAll(".eyebrow").forEach((el) => { el.dataset.fxCurvedText = "true"; });
       }
     }
 
@@ -531,6 +614,7 @@ export function createCinematicEngine({ getConfig } = {}) {
     const intensity = Number(options.intensity ?? 0.7);
     const speed = Number(options.speed ?? 1);
     if (type === "paper-burn") triggerPaperBurn(speed);
+    else if (type === "rift-transition") triggerRiftTransition(speed);
     else if (type === "glass-shatter") triggerGlassShatter(speed);
     else if (type === "flashlight-mode") {
       if (flashlightOverlay) disableFlashlight();
@@ -543,13 +627,28 @@ export function createCinematicEngine({ getConfig } = {}) {
       layer.style.setProperty("--sunset-intensity", String(intensity));
       layer.style.setProperty("--sunset-p", "0.62");
       window.setTimeout(() => updateScrollEffects(), 1600);
-    } else if (type === "liquid-glass") {
-      document.body.classList.add("fx-liquid-glass");
-    } else if (type === "ink-reveal") {
-      document.querySelectorAll(".is-ink-revealed").forEach((n) => n.classList.remove("is-ink-revealed"));
+    } else if (type === "film-grain") {
+      ensureFilmGrain(intensity);
+    } else if (type === "ink-reveal" || type === "circle-reveal" || type === "dot-matrix-reveal") {
+      document.querySelectorAll(".is-ink-revealed, .is-revealed").forEach((n) => n.classList.remove("is-ink-revealed", "is-revealed"));
       window.setTimeout(() => {
-        document.querySelectorAll('[data-fx-ink="true"]').forEach((n) => n.classList.add("is-ink-revealed"));
+        document.querySelectorAll('[data-fx-ink="true"], [data-fx-circle-reveal="true"], [data-fx-dot-matrix="true"]')
+          .forEach((n) => n.classList.add("is-ink-revealed", "is-revealed"));
       }, 120);
+    } else if (type === "book-flip") {
+      const p = document.getElementById(activePage);
+      if (p) {
+        p.classList.remove("fx-book-flip-enter");
+        void p.offsetWidth;
+        p.classList.add("fx-book-flip-enter");
+      }
+    } else if (type === "liquid-heart") {
+      const el = document.createElement("div");
+      el.className = "fx-liquid-heart-pulse";
+      el.textContent = "❤";
+      el.style.cssText = "position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);font-size:48px;z-index:920;pointer-events:none;color:#d64560;";
+      document.body.appendChild(el);
+      window.setTimeout(() => el.remove(), 700);
     }
   }
 
@@ -573,10 +672,12 @@ export function createCinematicEngine({ getConfig } = {}) {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
       if (rafScroll) window.cancelAnimationFrame(rafScroll);
-      inkObserver?.disconnect();
+      revealObserver?.disconnect();
       disableFlashlight();
       sunsetLayer?.remove();
-      while (cleanups.length) cleanups.pop()?.();
+      filmGrainLayer?.remove();
+      linkPreviewTip?.remove();
+      clearElementEffects();
     },
   };
 }

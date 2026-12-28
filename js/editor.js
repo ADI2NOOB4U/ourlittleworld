@@ -2426,6 +2426,8 @@ export function initEditor({
   }
 
   let activeAnimationPage = "home";
+  let activeAnimationCategory = "ALL";
+  let animationSearchQuery = "";
 
   function renderAnimations() {
     config.cinematic = normalizeCinematicConfig(config.cinematic);
@@ -2453,6 +2455,31 @@ export function initEditor({
       },
     })));
 
+    const catPills = el("div", { className: "studio-fx-cat-pills" }, [
+      { id: "ALL", label: `All (${EFFECT_CATALOG.length})` },
+      ...EFFECT_CATEGORIES.map((c) => ({ id: c, label: c })),
+    ].map((cat) => el("button", {
+      type: "button",
+      className: `studio-fx-cat-pill${activeAnimationCategory === cat.id ? " is-active" : ""}`,
+      textContent: cat.label,
+      onClick: () => {
+        activeAnimationCategory = cat.id;
+        renderStudio();
+      },
+    })));
+
+    const searchInput = el("input", {
+      type: "search",
+      className: "studio-fx-search-input",
+      placeholder: "Search all 40 effects (e.g. sunset, ink, flip, magnetic)...",
+      value: animationSearchQuery,
+      "aria-label": "Search cinematic effects",
+      onInput: (ev) => {
+        animationSearchQuery = ev.target.value || "";
+        renderStudio();
+      },
+    });
+
     const activeProfObj = PERFORMANCE_PROFILES.find((p) => p.id === fxConfig.profile) || PERFORMANCE_PROFILES[1];
     const blocks = [
       el("fieldset", {}, [
@@ -2465,10 +2492,21 @@ export function initEditor({
         pagePills,
         el("p", { className: "studio-fx-desc", textContent: "Configure distinct cinematic effects for each page. Changes save automatically to your website." }),
       ]),
+      el("fieldset", {}, [
+        el("legend", { textContent: "Browse 40 Effects by Category" }),
+        catPills,
+        searchInput,
+      ]),
     ];
 
-    for (const category of EFFECT_CATEGORIES) {
-      const items = EFFECT_CATALOG.filter((item) => item.category === category);
+    const q = animationSearchQuery.trim().toLowerCase();
+    const visibleCategories = activeAnimationCategory === "ALL"
+      ? EFFECT_CATEGORIES
+      : EFFECT_CATEGORIES.filter((c) => c === activeAnimationCategory);
+
+    for (const category of visibleCategories) {
+      const items = EFFECT_CATALOG.filter((item) => item.category === category
+        && (!q || item.name.toLowerCase().includes(q) || item.description.toLowerCase().includes(q)));
       if (!items.length) continue;
       blocks.push(el("div", { className: "studio-fx-category", textContent: category }));
       for (const item of items) {
