@@ -1,4 +1,5 @@
 import { normalizeCinematicConfig } from "../js/cinematic-effects.js";
+import { DEFAULT_JUST_US_CONFIG, normalizeJustUsConfig } from "../js/just-us.js";
 
 export const LOVE_LANGUAGES_50 = [
   { id: 1, lang: "English", code: "en", dir: "ltr", verified: true, phrase: "I love you" },
@@ -247,6 +248,7 @@ export const demoWebsite = {
     poseCamera: true,
     robloxSurprise: true,
     optionalSurprises: true,
+    justUs: false,
     museum: true,
   },
   heartRose: {
@@ -286,6 +288,7 @@ export const demoWebsite = {
       "I still catch myself smiling when I think of you.",
     ],
   },
+  justUs: DEFAULT_JUST_US_CONFIG,
   tracks: {
     entry: { title: "Entry", src: "" },
     home: { title: "Home", src: "" },
@@ -531,6 +534,11 @@ export function normalizeWebsiteConfig(raw) {
 
   // Keep schemaVersion updated and ensure cinematic animation config is always valid.
   merged.cinematic = normalizeCinematicConfig(raw?.cinematic);
+  merged.features.justUs = raw?.features?.justUs === true;
+  merged.justUs = normalizeJustUsConfig({
+    ...(raw?.justUs || {}),
+    enabled: Boolean(merged.features.justUs && raw?.justUs?.enabled === true),
+  });
   merged.metadata = {
     createdAt: merged.metadata?.createdAt || new Date().toISOString(),
     updatedAt: merged.metadata?.updatedAt || new Date().toISOString(),

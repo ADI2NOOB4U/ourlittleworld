@@ -243,6 +243,39 @@ export function sanitizePublishedConfig(rawConfig, { passwordEnabled = false, pa
     if (parsed.entry && typeof parsed.entry === 'object' && passwordHint) {
       parsed.entry.hint = passwordHint;
     }
+    if (parsed.justUs && typeof parsed.justUs === 'object') {
+      const ju = parsed.justUs;
+      const enabled = Boolean(parsed.features?.justUs === true && ju.enabled === true);
+      const ageConfirmed = ju.creatorAgeConfirmed === true;
+      const rawLevels = ju.levels && typeof ju.levels === 'object' ? ju.levels : {};
+      const flirty = enabled && rawLevels.flirty === true;
+      const spicy = enabled && rawLevels.spicy === true && ageConfirmed;
+      const allowedLevels = new Set(['sweet']);
+      if (flirty) allowedLevels.add('flirty');
+      if (spicy) allowedLevels.add('spicy');
+      delete ju.privateNotes;
+      parsed.justUs = {
+        ...ju,
+        enabled,
+        creatorAgeConfirmed: Boolean(spicy && ageConfirmed),
+        levels: {
+          sweet: rawLevels.sweet !== false,
+          flirty,
+          spicy,
+        },
+        openWhenNotes: Array.isArray(ju.openWhenNotes)
+          ? ju.openWhenNotes
+            .filter((n) => n && typeof n === 'object' && n.isPrivate !== true && allowedLevels.has(n.level || 'sweet'))
+            .map(({ isPrivate, ...rest }) => rest)
+          : [],
+        loveNotes: Array.isArray(ju.loveNotes)
+          ? ju.loveNotes.filter((n) => n && typeof n === 'object' && allowedLevels.has(n.level || 'sweet'))
+          : [],
+        coupons: Array.isArray(ju.coupons)
+          ? ju.coupons.filter((c) => c && typeof c === 'object' && allowedLevels.has(c.level || 'sweet'))
+          : [],
+      };
+    }
   }
   return parsed;
 }

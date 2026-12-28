@@ -37,6 +37,7 @@ import { initLetterExperience } from "./letter-experience.js";
 import { initProposal, cancelProposal } from "./proposal.js";
 import { initFlowerGarden, cancelFlowerGarden } from "./flower-garden.js?v=2";
 import { initHeartRose, initOptionalSurprises } from "./extras.js";
+import { initJustUs } from "./just-us.js";
 import { initTouchHearts } from "./touch-hearts.js";
 import { trackEvent } from "./analytics.js";
 import { initPoseCamera, stopPoseCamera } from "./pose-camera.js";
@@ -66,7 +67,7 @@ const creatorSession = creatorAuth.getSession();
 const requestedDraftKey = params.get("draftKey");
 const creatorId = params.get("creator") || creatorSession?.id;
 const previewMode = params.get("mode") === "preview";
-const hasRomanticHash = /^#(our-story|memories|music|game-zone|memory-match|love-quiz|catch-hearts|unscramble-love|surprises|heart-rose|flower-garden|pose-camera|roblox-surprise|optional-surprises|surprise|love-letter)$/.test(window.location.hash);
+const hasRomanticHash = /^#(our-story|memories|music|game-zone|memory-match|love-quiz|catch-hearts|unscramble-love|surprises|heart-rose|flower-garden|pose-camera|roblox-surprise|optional-surprises|just-us|surprise|love-letter)$/.test(window.location.hash);
 const hasPublicHash = /^#(feedback|contact|support)$/.test(window.location.hash);
 let inLandingMode = !isPublishedView && !editorMode && !previewMode && !requestedDraftKey && !params.get("creator") && viewParam !== "world" && (!hasRomanticHash || hasPublicHash);
 const draftKey = requestedDraftKey || (creatorId
@@ -914,6 +915,8 @@ function isActivityEnabled(route) {
       return Boolean(config.features.robloxSurprise && config.robloxVideo?.enabled !== false);
     case "optional-surprises":
       return Boolean(config.features.optionalSurprises && config.optionalSurprises?.enabled !== false);
+    case "just-us":
+      return Boolean(config.features.justUs && config.justUs?.enabled === true);
     case "surprise":
       return Boolean(config.features.surprise && config.features.proposal && config.proposal?.enabled);
     default:
@@ -943,6 +946,7 @@ function activeTabIds() {
     || isActivityEnabled("pose-camera")
     || isActivityEnabled("roblox-surprise")
     || isActivityEnabled("optional-surprises")
+    || isActivityEnabled("just-us")
   );
 
   return config.tabs
@@ -1030,6 +1034,7 @@ function renderWebsite() {
   const poseCard = document.querySelector("#pose-camera-card");
   const robloxCard = document.querySelector("#roblox-card");
   const optionalCard = document.querySelector("#optional-surprises-card");
+  const justUsCard = document.querySelector("#just-us-card");
   if (memoryCard) memoryCard.hidden = !config.features.memoryGame;
   if (quizCard) quizCard.hidden = !config.features.loveQuiz;
   if (catchCard) catchCard.hidden = !config.features.catchHearts;
@@ -1040,6 +1045,7 @@ function renderWebsite() {
   if (poseCard) poseCard.hidden = !config.features.poseCamera;
   if (robloxCard) robloxCard.hidden = !config.features.robloxSurprise;
   if (optionalCard) optionalCard.hidden = !config.features.optionalSurprises;
+  if (justUsCard) justUsCard.hidden = !isActivityEnabled("just-us");
   makeCopyButton.hidden = isPublishedView || !config.privacy.publicExample;
 
   const tabIds = activeTabIds();
@@ -1162,6 +1168,18 @@ function renderWebsite() {
   initOptionalSurprises({
     mount: document.querySelector("#optional-surprises-mount"),
     config: config.optionalSurprises,
+  });
+
+  initJustUs({
+    mount: document.querySelector("#just-us-mount"),
+    config: {
+      ...(config.justUs || {}),
+      enabled: Boolean(config.features.justUs && config.justUs?.enabled === true),
+    },
+    websiteKey: draftKey,
+    onSkip: () => {
+      window.location.hash = "#surprises";
+    },
   });
 
   // Proposal

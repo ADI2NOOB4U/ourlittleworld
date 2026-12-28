@@ -1,0 +1,328 @@
+.ju-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0.5rem 0 2.5rem;
+  animation: ju-fade-up 0.45s ease both;
+}
+
+@keyframes ju-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ju-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  padding: 1.25rem;
+  color: inherit;
+}
+
+.ju-enter-card {
+  text-align: center;
+  max-width: 600px;
+  margin: 1rem auto;
+  padding: 2.25rem 1.75rem;
+}
+
+.ju-eyebrow {
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  margin: 0 0 0.4rem;
+}
+
+.ju-title {
+  margin: 0 0 0.6rem;
+  font-size: clamp(1.6rem, 3.2vw, 2.25rem);
+}
+
+.ju-subtitle,
+.ju-boundary-note {
+  margin: 0 auto 1rem;
+  max-width: 48ch;
+  line-height: 1.6;
+  opacity: 0.86;
+}
+
+.ju-boundary-note {
+  font-size: 0.88rem;
+  opacity: 0.72;
+}
+
+.ju-badge-row,
+.ju-actions,
+.ju-toolbar-actions,
+.ju-level-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.ju-enter-card .ju-badge-row,
+.ju-enter-card .ju-actions {
+  justify-content: center;
+}
+
+.ju-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ju-pill {
+  display: inline-block;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ju-pill-flirty {
+  border-color: rgba(244, 152, 180, 0.45);
+  background: rgba(244, 152, 180, 0.14);
+}
+
+.ju-pill-spicy {
+  border-color: rgba(232, 180, 108, 0.5);
+  background: rgba(232, 180, 108, 0.16);
+}
+
+.ju-btn,
+.ju-level-btn,
+.ju-choice-btn {
+  cursor: pointer;
+  border-radius: 999px;
+  font: inherit;
+  padding: 0.6rem 1.2rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.07);
+  color: inherit;
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.ju-btn:focus-visible,
+.ju-level-btn:focus-visible,
+.ju-choice-btn:focus-visible,
+.ju-envelope:focus-visible {
+  outline: 2px solid #f4c29a;
+  outline-offset: 2px;
+}
+
+.ju-btn-sm {
+  padding: 0.45rem 0.95rem;
+  font-size: 0.9rem;
+}
+
+.ju-btn-primary,
+.ju-level-btn.is-active,
+.ju-choice-btn.is-picked {
+  background: rgba(232, 146, 168, 0.28);
+  border-color: rgba(244, 182, 198, 0.65);
+}
+
+.ju-btn-ghost {
+  background: transparent;
+}
+
+.ju-btn:hover,
+.ju-level-btn:hover,
+.ju-choice-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.ju-consent-gate {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  border-color: rgba(232, 180, 108, 0.45);
+  background: rgba(232, 180, 108, 0.08);
+}
+
+.ju-consent-gate p {
+  margin: 0;
+  font-size: 0.92rem;
+  opacity: 0.9;
+}
+
+.ju-section h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
+}
+
+.ju-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.9rem;
+}
+
+.ju-envelope {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  border-radius: 16px;
+  padding: 1.1rem;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.ju-envelope.is-open {
+  border-style: solid;
+  border-color: rgba(244, 182, 198, 0.55);
+  background: rgba(244, 182, 198, 0.08);
+}
+
+.ju-envelope-hint {
+  opacity: 0.68;
+  font-size: 0.8rem;
+}
+
+.ju-envelope-body {
+  margin: 0.35rem 0 0;
+  line-height: 1.55;
+  opacity: 0.92;
+}
+
+.ju-note-card,
+.ju-coupon {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.ju-note-card p,
+.ju-coupon p {
+  margin: 0;
+  line-height: 1.5;
+  opacity: 0.88;
+}
+
+.ju-coupon.is-redeemed {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.ju-message-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ju-quote {
+  margin: 0;
+  font-style: italic;
+  line-height: 1.55;
+  opacity: 0.92;
+}
+
+.ju-tod-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ju-result {
+  margin: 0;
+  line-height: 1.55;
+  font-size: 1rem;
+}
+
+.ju-tot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.ju-or {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  opacity: 0.6;
+}
+
+.ju-spinner-card {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.ju-spinner-wheel {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 2px dashed rgba(244, 182, 198, 0.55);
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, rgba(244, 182, 198, 0.22), rgba(255, 255, 255, 0.03));
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  flex-shrink: 0;
+}
+
+.ju-spinner-core {
+  font-size: 1.6rem;
+}
+
+.ju-spinner-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 200px;
+}
+
+@media (max-width: 480px) {
+  .ju-enter-card {
+    padding: 1.5rem 1.1rem;
+  }
+
+  .ju-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ju-spinner-card {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .ju-spinner-info {
+    align-items: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ju-shell,
+  .ju-spinner-wheel,
+  .ju-btn,
+  .ju-level-btn,
+  .ju-choice-btn,
+  .ju-envelope {
+    animation: none !important;
+    transition: none !important;
+  }
+}
