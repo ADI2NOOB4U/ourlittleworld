@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
+const FRONTEND_DIR = path.join(ROOT_DIR, "frontend");
 const HOST = process.env.DEV_PROXY_HOST || "127.0.0.1";
 const PORT = Number(process.env.DEV_PROXY_PORT || 8765);
 const BACKEND_HOST = process.env.DEV_BACKEND_HOST || "127.0.0.1";
@@ -95,8 +96,8 @@ function serveStatic(req, res, urlPath) {
     return;
   }
 
-  let filePath = path.join(ROOT_DIR, cleanPath === "/" ? "index.html" : cleanPath);
-  if (!filePath.startsWith(ROOT_DIR)) {
+  let filePath = path.join(FRONTEND_DIR, cleanPath === "/" ? "index.html" : cleanPath);
+  if (!filePath.startsWith(FRONTEND_DIR)) {
     res.writeHead(403);
     res.end("Forbidden");
     return;

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
+const SRC_DIR = path.join(ROOT_DIR, "frontend");
 const DIST_DIR = path.join(ROOT_DIR, "dist");
 
 const ALLOWED_DIRS = ["css", "js", "data", "assets"];
@@ -29,7 +30,7 @@ function copyDirRecursive(srcDir, destDir) {
     if (shouldSkipFile(entry.name)) continue;
     const srcPath = path.join(srcDir, entry.name);
     const destPath = path.join(destDir, entry.name);
-    const rel = path.relative(ROOT_DIR, srcPath).replace(/\\/g, "/");
+    const rel = path.relative(SRC_DIR, srcPath).replace(/\\/g, "/");
     if (entry.isDirectory()) {
       if (SKIP_RELATIVE_DIRS.has(rel)) continue;
       const sub = copyDirRecursive(srcPath, destPath);
@@ -51,22 +52,22 @@ function main() {
   let totalFiles = 0;
   let totalBytes = 0;
 
-  // 1. Copy root *.html + robots.txt + sitemap.xml
-  for (const entry of fs.readdirSync(ROOT_DIR, { withFileTypes: true })) {
+  // 1. Copy root *.html + robots.txt + sitemap.xml + _headers from frontend/
+  for (const entry of fs.readdirSync(SRC_DIR, { withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const isPublicHtml = entry.name.toLowerCase().endsWith(".html");
     if (!isPublicHtml && !ALLOWED_ROOT_FILES.has(entry.name)) continue;
     if (shouldSkipFile(entry.name)) continue;
-    const src = path.join(ROOT_DIR, entry.name);
+    const src = path.join(SRC_DIR, entry.name);
     const dest = path.join(DIST_DIR, entry.name);
     fs.copyFileSync(src, dest);
     totalFiles += 1;
     totalBytes += fs.statSync(dest).size;
   }
 
-  // 2. Copy strictly allowlisted frontend directories
+  // 2. Copy strictly allowlisted frontend directories from frontend/
   for (const dir of ALLOWED_DIRS) {
-    const srcDir = path.join(ROOT_DIR, dir);
+    const srcDir = path.join(SRC_DIR, dir);
     if (!fs.existsSync(srcDir)) continue;
     const res = copyDirRecursive(srcDir, path.join(DIST_DIR, dir));
     totalFiles += res.count;

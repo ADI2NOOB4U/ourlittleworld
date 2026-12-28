@@ -172,7 +172,7 @@ test('frontend displays local-test state and submits the fixed token without the
   });
 
   try {
-    const { createTurnstileWidget } = await import(`../../js/turnstile.js?local-mock-test=${Date.now()}`);
+    const { createTurnstileWidget } = await import(`../../frontend/js/turnstile.js?local-mock-test=${Date.now()}`);
     const container = { hidden: true, innerHTML: '' };
     const widget = createTurnstileWidget(container);
     assert.equal(await widget.mount(), true);
@@ -225,7 +225,7 @@ test('frontend Turnstile retries after config failure, catches render throws, an
   };
 
   try {
-    const { createTurnstileWidget } = await import(`../../js/turnstile.js?retry-test=${Date.now()}`);
+    const { createTurnstileWidget } = await import(`../../frontend/js/turnstile.js?retry-test=${Date.now()}`);
     const container = { hidden: true, innerHTML: '', querySelector: () => null };
     const widget = createTurnstileWidget(container);
 
@@ -259,7 +259,7 @@ test('frontend Turnstile retries after config failure, catches render throws, an
 });
 
 test('auth.js blocks login and signup submit without a Turnstile token when enabled', async () => {
-  const authSrc = await fs.readFile(new URL('../../js/auth.js', import.meta.url), 'utf8');
+  const authSrc = await fs.readFile(new URL('../../frontend/js/auth.js', import.meta.url), 'utf8');
   const matches = authSrc.match(/Please complete the security check before signing in\./g) || [];
   assert.equal(matches.length, 2);
 });

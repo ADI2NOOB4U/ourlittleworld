@@ -5,10 +5,10 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { buildPoolOptions } from '../src/config/database.js';
 import { buildRedisClientArgs } from '../src/config/redis.js';
-import { handleRequest } from '../../worker.mjs';
+import { handleRequest } from '../../worker/worker.mjs';
 
 test('production frontend source uses the same-origin API base', async () => {
-  const html = await fs.readFile(new URL('../../index.html', import.meta.url), 'utf8');
+  const html = await fs.readFile(new URL('../../frontend/index.html', import.meta.url), 'utf8');
   assert.match(html, /<meta name="api-base" content="">/);
   assert.doesNotMatch(html, /<meta name="api-base" content="https?:\/\/(?:127\.0\.0\.1|localhost)/i);
 });

@@ -4,7 +4,7 @@
 
 See [DOCKER.md](DOCKER.md) for Docker Compose setup and lifecycle commands.
 
-See `../docs/BACKEND_SETUP.md` for native setup, migrations, environment variables, and test commands.
+See `../docs/setup/BACKEND_SETUP.md` for native setup, migrations, environment variables, and test commands.
 
 ## Authentication upgrade
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { demoWebsite, normalizeWebsiteConfig } from '../../data/content.js';
-import { applyStarterDefaults } from '../../js/creator-template.js';
+import { demoWebsite, normalizeWebsiteConfig } from '../../frontend/data/content.js';
+import { applyStarterDefaults } from '../../frontend/js/creator-template.js';
 
 test('starter selection applies its section overrides and default theme', () => {
   const draft = applyStarterDefaults(normalizeWebsiteConfig(demoWebsite), 'our-story', {

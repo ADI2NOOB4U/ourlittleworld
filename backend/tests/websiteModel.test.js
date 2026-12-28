@@ -64,7 +64,7 @@ test('canonical SEO files use workers.dev URL and no stale ourlittleworld.app re
     'robots.txt',
   ];
   for (const file of seoFiles) {
-    const content = await fs.readFile(new URL(`../../${file}`, import.meta.url), 'utf8');
+    const content = await fs.readFile(new URL(`../../frontend/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(content, /https:\/\/ourlittleworld\.app/i, `${file} still references ourlittleworld.app`);
     assert.match(content, /https:\/\/ourlittleworld\.adityasam2007\.workers\.dev/, `${file} missing workers.dev canonical URL`);
   }

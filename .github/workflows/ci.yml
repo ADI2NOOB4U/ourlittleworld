@@ -33,10 +33,12 @@ jobs:
 
       - name: Syntax check key JS modules
         run: |
-          node --check js/app.js
-          node --check js/auth.js
-          node --check js/editor.js
-          node --check js/editor/panels/animations.js
-          node --check js/cinematic-effects.js
-          node --check js/turnstile.js
-          node --check worker.mjs
+          node --check frontend/js/app.js
+          node --check frontend/js/auth.js
+          node --check frontend/js/editor.js
+          node --check frontend/js/editor/panels/animations.js
+          node --check frontend/js/editor/panels/just-us.js
+          node --check frontend/js/just-us.js
+          node --check frontend/js/cinematic-effects.js
+          node --check frontend/js/turnstile.js
+          node --check worker/worker.mjs
