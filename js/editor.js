@@ -2142,6 +2142,15 @@ export function initEditor({
           }
 
           guestToggle.addEventListener("change", () => {
+            if (guestToggle.checked) {
+              const confirmed = window.confirm(
+                "Anyone visiting this website can see the displayed passcode. This makes the passcode non-secret. Do not use this option for confidential or private content.",
+              );
+              if (!confirmed) {
+                guestToggle.checked = false;
+                return;
+              }
+            }
             void updateGuestAccess(guestToggle.checked, false);
           });
 
@@ -2155,7 +2164,7 @@ export function initEditor({
           return el("div", { className: "studio-guest-access-wrap" }, [
             el("label", { className: "editor-check" }, [
               guestToggle,
-              document.createTextNode(" Allow guests to view using a public guest passcode"),
+              document.createTextNode(" Show guest passcode to visitors"),
             ]),
             makeField("Guest passcode (displayed on entry page)", guestCodeReadout),
             el("div", { className: "inline-upload-row" }, [regenBtn]),

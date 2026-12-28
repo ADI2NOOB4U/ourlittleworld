@@ -337,8 +337,14 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
     }
   }
 
+  function isOverlayOpen() {
+    const authEl = document.getElementById("auth-view");
+    const editorEl = document.getElementById("editor-panel");
+    return Boolean((authEl && !authEl.hidden) || (editorEl && !editorEl.hidden));
+  }
+
   function onScroll() {
-    if (destroyed || section.classList.contains("is-fallback")) return;
+    if (destroyed || section.classList.contains("is-fallback") || isOverlayOpen()) return;
     if (!loadStarted) startProgressiveLoad();
     if (!rafId) rafId = requestAnimationFrame(tick);
     if (queueTimer) clearTimeout(queueTimer);

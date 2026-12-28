@@ -27,8 +27,14 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
     });
   }
 
+  function isOverlayOpen() {
+    const authEl = document.getElementById("auth-view");
+    const editorEl = document.getElementById("editor-panel");
+    return Boolean((authEl && !authEl.hidden) || (editorEl && !editorEl.hidden));
+  }
+
   function advanceHero() {
-    if (heroPaused || platformView.hidden) return;
+    if (heroPaused || platformView.hidden || isOverlayOpen()) return;
     setHeroStep((currentStep + 1) % 5);
   }
 

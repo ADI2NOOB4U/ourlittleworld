@@ -22,7 +22,7 @@ soundtracks, games and hand-built animation, written in vanilla HTML, CSS and Ja
 ![MySQL](https://img.shields.io/badge/MySQL-8.4-e8c4a2?style=flat-square&logo=mysql&logoColor=e8c4a2&labelColor=1d131b)
 ![Redis](https://img.shields.io/badge/Redis-7-e8c4a2?style=flat-square&logo=redis&logoColor=e8c4a2&labelColor=1d131b)
 
-**[Live demo](#live-application)** · **[Features](#features)** · **[Animation engine](#the-animation-engine--small-interactions-big-feelings)** · **[Architecture](#architecture)** · **[Quick start](#getting-started)**
+**[Live demo](#live-application)** · **[Features](#features)** · **[Animation engine](#the-animation-engine--small-interactions-big-feelings)** · **[Architecture](#architecture)** · **[Development guide](DEVELOPMENT.md)** · **[Quick start](#getting-started)**
 
 </div>
 

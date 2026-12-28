@@ -1027,6 +1027,7 @@ function renderWebsite() {
         });
       }
     } else {
+      guestCodeEl.textContent = "";
       guestCard.hidden = true;
     }
   }

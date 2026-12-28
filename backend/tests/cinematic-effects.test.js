@@ -201,3 +201,38 @@ test('3D depth mode settings normalize safely and CSS defines fx-3d-enabled rule
   assert.match(fxCssSrc, /body\.fx-3d-enabled/);
   assert.match(fxCssSrc, /translateZ\(/);
 });
+
+test('GitHub Repository link, DEVELOPMENT.md, guest passcode warning, and idle overlay pauses are wired', async () => {
+  const [indexHtml, readmeMd, devMd, editorSrc, appSrc, landingSrc, scrollFilmSrc, fxCssSrc] = await Promise.all([
+    fs.readFile(new URL('../../index.html', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../README.md', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../DEVELOPMENT.md', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../js/editor.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../js/app.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../js/landing.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../js/scroll-film.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../css/cinematic-effects.css', import.meta.url), 'utf8'),
+  ]);
+
+  // 1. GitHub link in platform footer with safe external attributes
+  assert.match(indexHtml, /href="https:\/\/github\.com\/ADI2NOOB4U\/ourlittleworld"/);
+  assert.match(indexHtml, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(indexHtml, /GitHub Repository/);
+
+  // 2. Guest passcode card positioned before input + explicit non-secret confirmation warning + clear when hidden
+  assert.ok(indexHtml.indexOf('id="entry-guest-card"') < indexHtml.indexOf('id="entry-answer"'));
+  assert.match(editorSrc, /Show guest passcode to visitors/);
+  assert.match(editorSrc, /Anyone visiting this website can see the displayed passcode\. This makes the passcode non-secret\./);
+  assert.match(appSrc, /guestCodeEl\.textContent = "";\s*guestCard\.hidden = true;/);
+
+  // 3. DEVELOPMENT.md linked from README.md and documents missing LICENSE honestly
+  assert.match(readmeMd, /\[Development guide\]\(DEVELOPMENT\.md\)/);
+  assert.match(devMd, /does \*\*not\*\* include a `LICENSE` file/);
+  assert.match(devMd, /git remote add upstream https:\/\/github\.com\/ADI2NOOB4U\/ourlittleworld\.git/);
+
+  // 4. Performance: landing hero & scroll-film pause behind overlays; no blur keyframes on morph/skeleton
+  assert.match(landingSrc, /function isOverlayOpen\(\)/);
+  assert.match(scrollFilmSrc, /function isOverlayOpen\(\)/);
+  assert.doesNotMatch(fxCssSrc, /@keyframes fx-particle-morph-in\s*\{[^}]*filter:\s*blur/);
+  assert.doesNotMatch(fxCssSrc, /@keyframes fx-skeleton-fade\s*\{[^}]*filter:\s*blur/);
+});
