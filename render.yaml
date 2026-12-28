@@ -17,7 +17,7 @@ services:
       - key: HOST
         value: 0.0.0.0
       - key: STORAGE_DRIVER
-        value: r2
+        value: s3
       - key: MYSQL_SSL
         value: "true"
       - key: FRONTEND_ORIGIN
@@ -45,13 +45,15 @@ services:
           type: keyvalue
           name: our-little-world-redis
           property: connectionString
-      - key: R2_ACCOUNT_ID
+      - key: S3_ENDPOINT
         sync: false
-      - key: R2_BUCKET
+      - key: S3_REGION
         sync: false
-      - key: R2_ACCESS_KEY_ID
+      - key: S3_BUCKET
         sync: false
-      - key: R2_SECRET_ACCESS_KEY
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
         sync: false
       - key: RESEND_API_KEY
         sync: false

@@ -300,7 +300,10 @@ test('render.yaml targets always-on paid starter plan with readiness health chec
   assert.doesNotMatch(yaml, /plan:\s*free/);
   assert.match(yaml, /healthCheckPath:\s*\/api\/health\/ready/);
   assert.match(yaml, /key:\s*HOST[\s\S]*?value:\s*0\.0\.0\.0/);
-  assert.match(yaml, /key:\s*STORAGE_DRIVER[\s\S]*?value:\s*r2/);
+  assert.match(yaml, /key:\s*STORAGE_DRIVER[\s\S]*?value:\s*s3/);
+  assert.match(yaml, /key:\s*S3_ENDPOINT/);
+  assert.match(yaml, /key:\s*S3_REGION/);
+  assert.match(yaml, /key:\s*S3_BUCKET/);
   assert.match(yaml, /type:\s*keyvalue/);
   assert.match(yaml, /name:\s*our-little-world-redis/);
   assert.match(yaml, /ipAllowList:\s*\[\]/);
