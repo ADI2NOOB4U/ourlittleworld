@@ -20,22 +20,15 @@ test('published config never exposes private or hidden guest passcodes by defaul
   assert.equal(config.guestAccess.code, '');
 });
 
-test('published config returns guest passcode ONLY when owner explicitly sets showToVisitors=true', () => {
+test('published config never leaks guest passcode even if showToVisitors=true', () => {
   const config = sanitizePublishedConfig({
     password: { enabled: true },
     guestAccess: { enabled: true, showToVisitors: true, code: 'GUEST-5678' },
   }, { passwordEnabled: true });
 
   assert.equal(config.guestAccess.enabled, true);
-  assert.equal(config.guestAccess.showToVisitors, true);
-  assert.equal(config.guestAccess.code, 'GUEST-5678');
-
-  const disabled = sanitizePublishedConfig({
-    password: { enabled: true },
-    guestAccess: { enabled: false, showToVisitors: true, code: 'GUEST-5678' },
-  }, { passwordEnabled: true });
-  assert.equal(disabled.guestAccess.showToVisitors, false);
-  assert.equal(disabled.guestAccess.code, '');
+  assert.equal(config.guestAccess.showToVisitors, false);
+  assert.equal(config.guestAccess.code, '');
 });
 
 test('getGuestAccessFromConfig defaults showToVisitors to false', () => {
