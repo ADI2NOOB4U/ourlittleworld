@@ -378,9 +378,6 @@ function renderRelationshipCounter() {
     if (units.years !== false) specs.push({ key: "years", label: "years" });
     if (units.months !== false) specs.push({ key: "months", label: "months" });
     if (units.days !== false) specs.push({ key: "days", label: "days" });
-    if (units.hours !== false) specs.push({ key: "hours", label: "hours" });
-    if (units.minutes !== false) specs.push({ key: "minutes", label: "minutes" });
-    if (units.seconds !== false) specs.push({ key: "seconds", label: "seconds" });
     if (units.totalDays !== false) specs.push({ key: "totalDays", label: "total days" });
   }
   if (!specs.length) {
@@ -391,7 +388,7 @@ function renderRelationshipCounter() {
   const values = {};
   const labels = {};
   const grid = document.createElement("div");
-  grid.className = "counter-grid";
+  grid.className = "counter-grid counter-grid-compact";
 
   specs.forEach((s) => {
     const box = document.createElement("div");
@@ -406,26 +403,15 @@ function renderRelationshipCounter() {
     grid.append(box);
   });
 
-  const clockWrap = document.createElement("div");
-  clockWrap.className = "counter-live-clock";
-  clockWrap.setAttribute("aria-label", "Current local date and time");
-  const clockLabel = document.createElement("span");
-  clockLabel.className = "counter-clock-label";
-  clockLabel.textContent = "Current date & time";
-  const clockDate = document.createElement("strong");
-  clockDate.className = "counter-clock-date";
-  const clockTime = document.createElement("time");
-  clockTime.className = "counter-clock-time";
-  clockWrap.append(clockLabel, clockDate, clockTime);
-
   el.hidden = false;
-  el.replaceChildren(grid, clockWrap);
-  counterRefs = { values, labels, clockDate, clockTime };
+  el.replaceChildren(grid);
+  counterRefs = { values, labels, clockDate: null, clockTime: null };
   updateCounterValues();
 
+  const needsSecondTicks = specs.some((s) => s.key === "seconds" || s.key === "minutes");
   counterIntervalId = window.setInterval(() => {
     if (!document.hidden) updateCounterValues();
-  }, 1000);
+  }, needsSecondTicks ? 1000 : 60_000);
 }
 
 window.addEventListener("pagehide", stopRelationshipCounter);
