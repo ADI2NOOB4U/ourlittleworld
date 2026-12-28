@@ -176,6 +176,43 @@ test('closeRedis falls back to disconnect if quit rejects', async () => {
   assert.equal(disconnected, true);
 });
 
+test('buildRedisClientArgs accepts Render internal, authenticated, and TLS URLs', () => {
+  const internal = buildRedisClientArgs({ url: 'redis://red-abc123:6379' });
+  assert.equal(internal.url, 'redis://red-abc123:6379');
+  assert.equal(internal.options.tls, undefined);
+
+  const authInternal = buildRedisClientArgs({ url: 'redis://default:secretpw@red-abc123:6379' });
+  assert.equal(authInternal.url, 'redis://default:secretpw@red-abc123:6379');
+  assert.equal(authInternal.options.tls, undefined);
+
+  const extTls = buildRedisClientArgs({ url: '  rediss://user:secretpw@singapore-redis.render.com:6379  ' });
+  assert.equal(extTls.url, 'rediss://user:secretpw@singapore-redis.render.com:6379');
+  assert.deepEqual(extTls.options.tls, {});
+});
+
+test('buildRedisClientArgs rejects bare host:port, quoted URLs, unsupported protocols, missing host, invalid port, and prod localhost without leaking secrets', () => {
+  const cases = [
+    { url: 'red-abc123:6379', pattern: /must include the redis:\/\/ or rediss:\/\/ scheme/ },
+    { url: '"redis://default:supersecret@red-abc123:6379"', pattern: /Remove surrounding quotes/ },
+    { url: 'https://default:supersecret@red-abc123:6379', pattern: /must use the redis:\/\/ or rediss:\/\/ protocol/ },
+    { url: 'redis://:supersecret@:6379', pattern: /malformed|missing a hostname/ },
+    { url: 'redis://default:supersecret@red-abc123:99999', pattern: /malformed|port must be between 1 and 65535/ },
+    { url: 'redis://127.0.0.1:6380', nodeEnv: 'production', pattern: /must not point to localhost in production/ },
+  ];
+
+  for (const c of cases) {
+    assert.throws(
+      () => buildRedisClientArgs({ url: c.url, nodeEnv: c.nodeEnv }),
+      (error) => {
+        assert.equal(error.code, 'REDIS_CONFIG_INVALID');
+        assert.match(error.message, c.pattern);
+        assert.doesNotMatch(error.message, /supersecret|red-abc123/);
+        return true;
+      },
+    );
+  }
+});
+
 after(async () => {
   redis.disconnect();
   await fs.rm(isolatedEnvDir, { recursive: true, force: true });

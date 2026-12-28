@@ -11,9 +11,9 @@ export function redisRetryStrategy(times) {
   return Math.min(200 * (2 ** Math.max(0, times - 1)), REDIS_RECONNECT_MAX_DELAY_MS);
 }
 
-function redisConfigError() {
+function redisConfigError(reason = 'Check REDIS_URL or REDIS_HOST and REDIS_PORT.') {
   return Object.assign(
-    new Error('Redis configuration is invalid. Check REDIS_URL or REDIS_HOST and REDIS_PORT.'),
+    new Error(`Redis configuration is invalid. ${reason}`),
     { code: 'REDIS_CONFIG_INVALID' },
   );
 }
@@ -27,18 +27,42 @@ export function buildRedisClientArgs(redisConfig = env.redis) {
     retryStrategy: redisRetryStrategy,
   };
   if (redisConfig.url) {
+    const rawUrl = String(redisConfig.url).trim();
+    if (!rawUrl) {
+      throw redisConfigError('REDIS_URL is empty.');
+    }
+    if ((rawUrl.startsWith('"') && rawUrl.endsWith('"')) || (rawUrl.startsWith("'") && rawUrl.endsWith("'"))) {
+      throw redisConfigError('Remove surrounding quotes from REDIS_URL.');
+    }
+    if (!rawUrl.includes('://')) {
+      throw redisConfigError('REDIS_URL must include the redis:// or rediss:// scheme (do not pass bare host:port).');
+    }
     let parsedUrl;
     try {
-      parsedUrl = new URL(redisConfig.url);
+      parsedUrl = new URL(rawUrl);
     } catch {
-      throw redisConfigError();
+      throw redisConfigError('REDIS_URL is malformed.');
     }
-    if (!['redis:', 'rediss:'].includes(parsedUrl.protocol) || !parsedUrl.hostname) {
-      throw redisConfigError();
+    if (!['redis:', 'rediss:'].includes(parsedUrl.protocol)) {
+      throw redisConfigError('REDIS_URL must use the redis:// or rediss:// protocol.');
+    }
+    if (!parsedUrl.hostname) {
+      throw redisConfigError('REDIS_URL is missing a hostname.');
+    }
+    if (parsedUrl.port) {
+      const portNum = Number(parsedUrl.port);
+      if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+        throw redisConfigError('REDIS_URL port must be between 1 and 65535.');
+      }
+    }
+    const isProduction = (redisConfig.nodeEnv || env.nodeEnv) === 'production';
+    const hostLower = parsedUrl.hostname.toLowerCase();
+    if (isProduction && ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(hostLower)) {
+      throw redisConfigError('REDIS_URL must not point to localhost in production.');
     }
     const isTls = parsedUrl.protocol === 'rediss:';
     return {
-      url: redisConfig.url,
+      url: rawUrl,
       options: {
         ...baseOptions,
         connectTimeout: REDIS_READY_TIMEOUT_MS,
