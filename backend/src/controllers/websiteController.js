@@ -170,7 +170,17 @@ export async function unpublish(req, res, next) {
   } catch (error) { next(error); }
 }
 
-function buildLockedPublicConfig(cleanConfig, hint = '', guestAccess = { enabled: false, code: '' }) {
+function publicGuestPayload(guestAccess) {
+  const enabled = Boolean(guestAccess?.enabled && guestAccess?.code);
+  const showToVisitors = Boolean(enabled && guestAccess?.showToVisitors === true);
+  return {
+    enabled,
+    showToVisitors,
+    code: showToVisitors ? guestAccess.code : '',
+  };
+}
+
+function buildLockedPublicConfig(cleanConfig, hint = '', guestAccess = { enabled: false, showToVisitors: false, code: '' }) {
   return {
     title: cleanConfig?.title || 'Our Little World',
     entry: {
@@ -184,7 +194,7 @@ function buildLockedPublicConfig(cleanConfig, hint = '', guestAccess = { enabled
       label: cleanConfig?.password?.label || 'Our secret word',
       wrongMessage: cleanConfig?.password?.wrongMessage || 'Hmmmm... someone forgot our little secret?',
     },
-    guestAccess: guestAccess.enabled ? { enabled: true, code: guestAccess.code } : { enabled: false, code: '' },
+    guestAccess: publicGuestPayload(guestAccess),
     theme: cleanConfig?.theme || { preset: 'deep-wine' },
     appearance: cleanConfig?.appearance || { preset: 'deep-wine' },
     features: { entryLock: true },
@@ -193,13 +203,14 @@ function buildLockedPublicConfig(cleanConfig, hint = '', guestAccess = { enabled
 
 export async function setGuestAccess(req, res, next) {
   try {
-    const { enabled, regenerate } = req.body || {};
+    const { enabled, regenerate, showToVisitors } = req.body || {};
     if (typeof enabled !== 'boolean') {
       return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'enabled flag is required' });
     }
     const result = await setWebsiteGuestAccessByOwner(req.params.id, req.user.id, {
       enabled,
       regenerate: Boolean(regenerate),
+      showToVisitors: showToVisitors === undefined ? undefined : Boolean(showToVisitors),
     });
     if (!result) return websiteNotFound(res);
     return res.json({ website: result.website, guestAccess: result.guestAccess });
@@ -257,7 +268,7 @@ export async function getPublic(req, res, next) {
         slug: website.slug,
         passwordRequired,
         passwordHint: website.preview_password_hint || '',
-        guestAccess: guestAccess.enabled ? { enabled: true, code: guestAccess.code } : { enabled: false, code: '' },
+        guestAccess: publicGuestPayload(guestAccess),
         captchaRequired: failures >= 3,
         config: passwordRequired ? buildLockedPublicConfig(cleanConfig, website.preview_password_hint || '', guestAccess) : cleanConfig,
         publishedAt: website.published_at,

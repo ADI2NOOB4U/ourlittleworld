@@ -230,6 +230,16 @@ export function sanitizePublishedConfig(rawConfig, { passwordEnabled = false, pa
       delete parsed.password.placeholder;
       parsed.password.enabled = Boolean(passwordEnabled);
     }
+    if (parsed.guestAccess && typeof parsed.guestAccess === 'object') {
+      const displayAllowed = Boolean(parsed.guestAccess.enabled && parsed.guestAccess.showToVisitors === true);
+      parsed.guestAccess = {
+        enabled: Boolean(parsed.guestAccess.enabled && parsed.guestAccess.code),
+        showToVisitors: displayAllowed,
+        code: displayAllowed && typeof parsed.guestAccess.code === 'string'
+          ? parsed.guestAccess.code.trim().toUpperCase()
+          : '',
+      };
+    }
     if (parsed.entry && typeof parsed.entry === 'object' && passwordHint) {
       parsed.entry.hint = passwordHint;
     }
@@ -255,16 +265,17 @@ export function getGuestAccessFromConfig(rawConfig) {
     if (ga && typeof ga === 'object') {
       return {
         enabled: Boolean(ga.enabled && ga.code),
+        showToVisitors: Boolean(ga.showToVisitors === true),
         code: typeof ga.code === 'string' ? ga.code.trim().toUpperCase() : '',
       };
     }
   } catch {
     // Ignore malformed JSON
   }
-  return { enabled: false, code: '' };
+  return { enabled: false, showToVisitors: false, code: '' };
 }
 
-export async function setWebsiteGuestAccessByOwner(id, ownerId, { enabled, regenerate = false }) {
+export async function setWebsiteGuestAccessByOwner(id, ownerId, { enabled, regenerate = false, showToVisitors = undefined }) {
   const [rows] = await dbPool.execute(
     'SELECT id, draft_config, published_config FROM websites WHERE id = ? AND owner_id = ? LIMIT 1',
     [id, ownerId],
@@ -277,7 +288,10 @@ export async function setWebsiteGuestAccessByOwner(id, ownerId, { enabled, regen
   if (enabled && (regenerate || !current.enabled || !nextCode)) {
     nextCode = generateGuestCode(current.code);
   }
-  const nextGuest = { enabled: Boolean(enabled), code: nextCode };
+  const nextShow = enabled
+    ? (showToVisitors !== undefined ? Boolean(showToVisitors) : Boolean(current.showToVisitors))
+    : false;
+  const nextGuest = { enabled: Boolean(enabled), showToVisitors: nextShow, code: nextCode };
 
   const patchConfig = (raw) => {
     const obj = raw ? (typeof raw === 'string' ? JSON.parse(raw) : structuredClone(raw)) : {};

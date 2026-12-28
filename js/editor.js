@@ -2112,7 +2112,7 @@ export function initEditor({
             "aria-label": "Current guest passcode",
           });
 
-          async function updateGuestAccess(enabled, regenerate = false) {
+          async function updateGuestAccess(enabled, regenerate = false, showToVisitors = undefined) {
             try {
               guestStatus.textContent = "Updating guest access…";
               const csrfRes = await fetch(`${apiBase}/api/auth/csrf`, { credentials: "include" });
@@ -2122,7 +2122,7 @@ export function initEditor({
                 method: "PUT",
                 credentials: "include",
                 headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
-                body: JSON.stringify({ enabled, regenerate }),
+                body: JSON.stringify({ enabled, regenerate, ...(showToVisitors !== undefined ? { showToVisitors } : {}) }),
               });
               const data = await res.json().catch(() => null);
               if (!res.ok) throw new Error(data?.message || "Could not update guest access.");
@@ -2151,7 +2151,7 @@ export function initEditor({
                 return;
               }
             }
-            void updateGuestAccess(guestToggle.checked, false);
+            void updateGuestAccess(guestToggle.checked, false, guestToggle.checked);
           });
 
           const regenBtn = el("button", {
