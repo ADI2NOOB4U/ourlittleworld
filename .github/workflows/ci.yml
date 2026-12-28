@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Run unit & security tests
+        working-directory: backend
+        run: npm test
+
+      - name: Build production frontend
+        run: node scripts/build-dist.mjs
+
+      - name: Syntax check key JS modules
+        run: |
+          node --check js/app.js
+          node --check js/auth.js
+          node --check js/editor.js
+          node --check js/editor/panels/animations.js
+          node --check js/cinematic-effects.js
+          node --check js/turnstile.js
+          node --check worker.mjs

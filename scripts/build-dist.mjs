@@ -12,8 +12,9 @@ const ROOT_DIR = path.resolve(__dirname, "..");
 const DIST_DIR = path.join(ROOT_DIR, "dist");
 
 const ALLOWED_DIRS = ["css", "js", "data", "assets"];
-const ALLOWED_ROOT_FILES = new Set(["robots.txt", "sitemap.xml"]);
+const ALLOWED_ROOT_FILES = new Set(["robots.txt", "sitemap.xml", "_headers"]);
 const SKIP_BASENAMES = new Set([".gitkeep", ".DS_Store", "Thumbs.db"]);
+const SKIP_RELATIVE_DIRS = new Set(["assets/screenshots"]);
 
 function shouldSkipFile(name) {
   const lower = name.toLowerCase();
@@ -28,7 +29,9 @@ function copyDirRecursive(srcDir, destDir) {
     if (shouldSkipFile(entry.name)) continue;
     const srcPath = path.join(srcDir, entry.name);
     const destPath = path.join(destDir, entry.name);
+    const rel = path.relative(ROOT_DIR, srcPath).replace(/\\/g, "/");
     if (entry.isDirectory()) {
+      if (SKIP_RELATIVE_DIRS.has(rel)) continue;
       const sub = copyDirRecursive(srcPath, destPath);
       count += sub.count;
       bytes += sub.bytes;
