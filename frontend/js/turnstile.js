@@ -120,6 +120,7 @@ export function createTurnstileWidget(container) {
           },
           "expired-callback"() {
             token = "";
+            widgetId = null;
             renderFallback("Security check expired.");
           },
           "error-callback"() {

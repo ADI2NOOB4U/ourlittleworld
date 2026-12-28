@@ -888,7 +888,7 @@ export function initCreatorAuth() {
     await authTurnstile.mount();
     const turnstileToken = authTurnstile.getToken();
     if (authTurnstile.isEnabled() && !turnstileToken) {
-      authStatus.textContent = "Please complete the security check before signing in.";
+      authStatus.textContent = "Please complete the security check before creating your account.";
       return;
     }
     submit.disabled = true;
@@ -920,6 +920,7 @@ export function initCreatorAuth() {
         ? "An account with that email already exists."
         : error.message;
     } finally {
+      authTurnstile.reset();
       submit.disabled = false;
       submit.textContent = "Create account";
     }
@@ -1094,6 +1095,7 @@ export function initCreatorAuth() {
   });
 
   async function handleGoogleCredential(response) {
+    authStatus.textContent = "Signing in with Google…";
     try {
       const authenticated = Boolean(getCreatorSession());
       const result = await apiRequest(authenticated ? "/api/auth/google/link" : "/api/auth/google", {
