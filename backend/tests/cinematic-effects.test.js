@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {
+  EFFECT_CATEGORIES,
+  EFFECT_CATALOG,
+  CINEMATIC_PAGES,
+  PERFORMANCE_PROFILES,
+  DEFAULT_CINEMATIC_CONFIG,
+  normalizeCinematicConfig,
+  getPageEffect,
+  setPageEffect,
+  createCinematicEngine,
+} from '../../js/cinematic-effects.js';
+
+test('catalog includes all 10 required cinematic effects across 7 categories', () => {
+  const ids = EFFECT_CATALOG.map((e) => e.id).sort();
+  assert.deepEqual(ids, [
+    'flashlight-mode',
+    'glass-shatter',
+    'ink-reveal',
+    'liquid-glass',
+    'paper-burn',
+    'particle-text',
+    'pond-ripple',
+    'portal-zoom',
+    'silk-page',
+    'sunset-scroll',
+  ]);
+  assert.equal(EFFECT_CATEGORIES.length, 7);
+  for (const eff of EFFECT_CATALOG) {
+    assert.ok(EFFECT_CATEGORIES.includes(eff.category), `${eff.id} has valid category`);
+    assert.ok(eff.description.length > 10);
+  }
+});
+
+test('performance profiles include low, balanced, and cinematic', () => {
+  assert.deepEqual(PERFORMANCE_PROFILES.map((p) => p.id), ['low', 'balanced', 'cinematic']);
+});
+
+test('default config gives different effects to different pages and keeps glass-shatter optional', () => {
+  const home = getPageEffect(DEFAULT_CINEMATIC_CONFIG, 'home', 'sunset-scroll');
+  const memories = getPageEffect(DEFAULT_CINEMATIC_CONFIG, 'memories', 'ink-reveal');
+  const letter = getPageEffect(DEFAULT_CINEMATIC_CONFIG, 'love-letter', 'silk-page');
+  const shatter = getPageEffect(DEFAULT_CINEMATIC_CONFIG, 'surprises', 'glass-shatter');
+  const flashlight = getPageEffect(DEFAULT_CINEMATIC_CONFIG, 'surprises', 'flashlight-mode');
+
+  assert.equal(home?.enabled, true);
+  assert.equal(memories?.enabled, true);
+  assert.equal(letter?.enabled, true);
+  assert.equal(shatter?.enabled, false);
+  assert.equal(flashlight?.enabled, false);
+  assert.ok(CINEMATIC_PAGES.length >= 6);
+});
+
+test('normalizeCinematicConfig clamps values, drops invalid entries, and preserves valid overrides', () => {
+  const normalized = normalizeCinematicConfig({
+    profile: 'not-a-profile',
+    pages: {
+      memories: [
+        { type: 'ink-reveal', enabled: true, intensity: 99, speed: -2, trigger: 'invalid' },
+        { type: 'ink-reveal', enabled: false, intensity: 0.2, speed: 1 },
+        { type: 'unknown-fx', enabled: true, intensity: 0.5, speed: 1 },
+      ],
+    },
+  });
+
+  assert.equal(normalized.profile, 'balanced');
+  assert.equal(normalized.pages.memories.length, 1);
+  assert.equal(normalized.pages.memories[0].type, 'ink-reveal');
+  assert.equal(normalized.pages.memories[0].intensity, 1);
+  assert.equal(normalized.pages.memories[0].speed, 0.4);
+  assert.equal(normalized.pages.memories[0].trigger, 'scroll');
+});
+
+test('setPageEffect updates only the target page effect without leaking to other pages', () => {
+  const updated = setPageEffect(DEFAULT_CINEMATIC_CONFIG, 'memories', 'pond-ripple', {
+    enabled: false,
+    intensity: 0.85,
+    speed: 1.5,
+  });
+  const memRipple = getPageEffect(updated, 'memories', 'pond-ripple');
+  const homeRipple = getPageEffect(updated, 'home', 'pond-ripple');
+
+  assert.equal(memRipple?.enabled, false);
+  assert.equal(memRipple?.intensity, 0.85);
+  assert.equal(memRipple?.speed, 1.5);
+  assert.equal(homeRipple?.enabled, true);
+  assert.equal(homeRipple?.intensity, 0.4);
+});
+
+test('createCinematicEngine is safe in non-DOM environments', () => {
+  const engine = createCinematicEngine();
+  assert.doesNotThrow(() => {
+    engine.applyPage('home');
+    engine.updateConfig(DEFAULT_CINEMATIC_CONFIG);
+    engine.previewEffect('paper-burn');
+    engine.destroy();
+  });
+});
+
+test('editor and index.html wire Animation Studio and cinematic stylesheet', async () => {
+  const [editorSrc, htmlSrc, cssSrc] = await Promise.all([
+    fs.readFile(new URL('../../js/editor.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../index.html', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../css/cinematic-effects.css', import.meta.url), 'utf8'),
+  ]);
+  assert.match(editorSrc, /id:\s*"animations",\s*label:\s*"Animation Studio"/);
+  assert.match(editorSrc, /renderAnimations/);
+  assert.match(htmlSrc, /css\/cinematic-effects\.css/);
+  assert.match(cssSrc, /prefers-reduced-motion:\s*reduce/);
+});

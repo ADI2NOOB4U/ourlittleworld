@@ -1,18 +1,21 @@
-# Render Blueprint for Our Little World Backend (Free MVP)
+# Render Blueprint for Our Little World Backend (Always-On Paid Starter Service)
+# Paid Starter instances stay running 24/7 without inactivity spin-down.
 # All secret values are marked sync: false so credentials are never committed.
 services:
   - type: web
     name: our-little-world-api
     runtime: node
-    plan: free
+    plan: starter
     rootDir: backend
     buildCommand: npm install
     startCommand: npm start
-    healthCheckPath: /api/health
+    healthCheckPath: /api/health/ready
     autoDeploy: false
     envVars:
       - key: NODE_ENV
         value: production
+      - key: HOST
+        value: 0.0.0.0
       - key: STORAGE_DRIVER
         value: r2
       - key: MYSQL_SSL
@@ -38,7 +41,10 @@ services:
       - key: MYSQL_PASSWORD
         sync: false
       - key: REDIS_URL
-        sync: false
+        fromService:
+          type: keyvalue
+          name: our-little-world-redis
+          property: connectionString
       - key: R2_ACCOUNT_ID
         sync: false
       - key: R2_BUCKET
@@ -57,3 +63,11 @@ services:
         sync: false
       - key: TURNSTILE_SECRET_KEY
         sync: false
+
+  # Managed private Render Key Value (Redis-compatible) for sessions, OTP cooldowns, and rate limiting.
+  # Connected internally via REDIS_URL (never exposed publicly; never uses localhost).
+  - type: keyvalue
+    name: our-little-world-redis
+    plan: starter
+    ipAllowList: []
+    maxmemoryPolicy: noeviction

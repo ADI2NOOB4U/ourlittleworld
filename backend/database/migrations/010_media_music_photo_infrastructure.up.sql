@@ -1,14 +1,32 @@
 -- Enhance existing website_media metadata table
 ALTER TABLE website_media
-  ADD COLUMN checksum_sha256 CHAR(64) NULL AFTER size_bytes,
-  ADD COLUMN width INT UNSIGNED NULL AFTER checksum_sha256,
-  ADD COLUMN height INT UNSIGNED NULL AFTER width,
-  ADD COLUMN processing_status ENUM('pending','ready','failed') NOT NULL DEFAULT 'ready' AFTER height,
-  ADD COLUMN visibility ENUM('private','published') NOT NULL DEFAULT 'private' AFTER processing_status,
-  ADD COLUMN is_variant TINYINT(1) NOT NULL DEFAULT 0 AFTER visibility,
-  ADD COLUMN parent_media_id CHAR(36) NULL AFTER is_variant,
-  ADD KEY idx_media_website_category (website_id, category),
-  ADD KEY idx_media_owner_visibility (owner_id, visibility),
+  ADD COLUMN checksum_sha256 CHAR(64) NULL AFTER size_bytes;
+
+ALTER TABLE website_media
+  ADD COLUMN width INT UNSIGNED NULL AFTER checksum_sha256;
+
+ALTER TABLE website_media
+  ADD COLUMN height INT UNSIGNED NULL AFTER width;
+
+ALTER TABLE website_media
+  ADD COLUMN processing_status ENUM('pending','ready','failed') NOT NULL DEFAULT 'ready' AFTER height;
+
+ALTER TABLE website_media
+  ADD COLUMN visibility ENUM('private','published') NOT NULL DEFAULT 'private' AFTER processing_status;
+
+ALTER TABLE website_media
+  ADD COLUMN is_variant TINYINT(1) NOT NULL DEFAULT 0 AFTER visibility;
+
+ALTER TABLE website_media
+  ADD COLUMN parent_media_id CHAR(36) NULL AFTER is_variant;
+
+ALTER TABLE website_media
+  ADD KEY idx_media_website_category (website_id, category);
+
+ALTER TABLE website_media
+  ADD KEY idx_media_owner_visibility (owner_id, visibility);
+
+ALTER TABLE website_media
   ADD KEY idx_media_checksum (website_id, checksum_sha256);
 
 -- Music Space tracks table (ready for future source types)

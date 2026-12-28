@@ -14,6 +14,7 @@ import {
   restoreMusic,
 } from "./music.js";
 import { initEditor } from "./editor.js";
+import { createCinematicEngine, normalizeCinematicConfig } from "./cinematic-effects.js";
 import { initCreatorAuth } from "./auth.js";
 import { initLanding } from "./landing.js?v=2";
 import { initScrollFilm, destroyScrollFilm } from "./scroll-film.js?v=2";
@@ -39,7 +40,7 @@ import { initHeartRose, initOptionalSurprises } from "./extras.js";
 import { initTouchHearts } from "./touch-hearts.js";
 import { trackEvent } from "./analytics.js";
 import { initPoseCamera, stopPoseCamera } from "./pose-camera.js";
-import { getMediaUrl, pruneUnusedMediaUrls, decodePublishedWorld } from "./storage.js";
+import { getMediaUrl, pruneUnusedMediaUrls, decodePublishedWorld, saveDraftToStorage } from "./storage.js";
 import {
   calculateRelationshipDuration,
   formatLiveClock,
@@ -89,11 +90,13 @@ if (!savedDraft && publicSlug) {
       publicGuestAccess = result.website?.guestAccess?.enabled
         ? { enabled: true, code: String(result.website.guestAccess.code || "") }
         : { enabled: false, code: "" };
+      if (!savedDraft) publicUnavailable = true;
     } else {
       publicUnavailable = true;
     }
   } catch {
     savedDraft = null;
+    publicUnavailable = true;
   }
 }
 if (!savedDraft && websiteId) {
@@ -103,12 +106,15 @@ if (!savedDraft && websiteId) {
       const result = await response.json();
       savedDraft = result.website?.draft_config || null;
       serverDraftUpdatedAt = result.website?.updated_at || null;
+      if (!savedDraft) publicUnavailable = true;
+    } else if ([401, 403, 404].includes(response.status)) {
+      publicUnavailable = true;
     }
   } catch {
     savedDraft = null;
   }
 }
-if (!savedDraft) {
+if (!savedDraft && !publicUnavailable) {
   try {
     savedDraft = JSON.parse(localStorage.getItem(draftKey));
   } catch {
@@ -117,10 +123,18 @@ if (!savedDraft) {
 }
 
 let config = normalizeWebsiteConfig(savedDraft);
+const cinematicEngine = createCinematicEngine({ getConfig: () => config.cinematic });
 if (websiteId && !isPublishedView) {
   config.id = websiteId;
 }
 if (publicUnavailable) {
+  if (websiteId && !isPublishedView) {
+    const unavailable = document.querySelector("#public-unavailable");
+    const heading = unavailable?.querySelector("h1");
+    const message = unavailable?.querySelector("p:not(.eyebrow)");
+    if (heading) heading.textContent = "Creator draft unavailable";
+    if (message) message.textContent = "This draft could not be loaded for your account. It may have been removed or you may not have permission to access it.";
+  }
   document.querySelector("#public-unavailable")?.removeAttribute("hidden");
   document.querySelector("#entry-flow")?.setAttribute("hidden", "");
 }
@@ -1057,6 +1071,9 @@ function renderWebsite() {
       label.className = "tab-label";
       label.textContent = tab.label;
       link.append(label);
+      link.addEventListener("click", () => {
+        cinematicEngine.applyPage(tab.id, { transition: true });
+      });
       return link;
     }));
 
@@ -1343,6 +1360,7 @@ function refreshEntryState({ showPlatformClose = false } = {}) {
 
 initMusic(config.tracks, config.playlist);
 const tabIds = renderWebsite();
+cinematicEngine.applyPage(tabIds[0] || "home", { transition: false });
 
 initLanding({
   onExploreSample: (presetId) => {
@@ -1494,7 +1512,11 @@ if (!isPublicRoute) {
 initPublicPages();
 
 if (editorMode && !creatorAuth.isAuthenticated()) {
-  creatorAuth.requireAuth({ intent: "create", templateId: demoWebsite.publishing.slug });
+  creatorAuth.requireAuth(websiteId
+    ? { intent: "resume-editor" }
+    : { intent: "create", templateId: demoWebsite.publishing.slug });
+} else if (editorMode && !websiteId) {
+  creatorAuth.openDashboard();
 }
 
 async function websiteApi(path, options = {}) {
@@ -1525,7 +1547,7 @@ async function websiteApi(path, options = {}) {
 }
 
 const saveWebsiteDraft = async (draftConfig, options = {}) => {
-  if (!websiteId) throw new Error("Create a saved website before using Save Draft.");
+  if (!websiteId) return { localOnly: true };
   const title = draftConfig.title || draftConfig.identity?.browserTitle || "Untitled website";
   const body = { title, draftConfig };
   if (options.expectedUpdatedAt && !options.force) {
@@ -1558,7 +1580,8 @@ initEditor({
   freshTemplate: demoWebsite,
   draftKey,
   serverUpdatedAt: serverDraftUpdatedAt,
-  canEdit: !isPublishedView && creatorAuth.isAuthenticated() && (editorMode || Boolean(requestedDraftKey)),
+  canEdit: !publicUnavailable && !isPublishedView && creatorAuth.isAuthenticated()
+    && Boolean(websiteId || requestedDraftKey) && (editorMode || Boolean(requestedDraftKey)),
   onEditRequest: () => {
     creatorAuth.requireAuth({ intent: "create", templateId: demoWebsite.publishing.slug });
   },
@@ -1567,11 +1590,19 @@ initEditor({
     importedConfig,
   ),
   onChange: () => {
+    config.cinematic = normalizeCinematicConfig(config.cinematic);
+    cinematicEngine.updateConfig(config.cinematic);
     renderWebsite();
   },
+  onPreviewEffect: (type, opts) => {
+    if (opts?.pageId) cinematicEngine.applyPage(opts.pageId, { transition: false });
+    cinematicEngine.previewEffect(type, opts);
+  },
   onSave: saveWebsiteDraft,
-  onPublish: async (draftConfig) => {
-    await saveWebsiteDraft(draftConfig);
+  onPublish: async () => {
+    if (!websiteId) {
+      throw new Error("This is a browser-local draft. Create a saved website from your creator dashboard before publishing online.");
+    }
     const result = await websiteApi(`/api/websites/${encodeURIComponent(websiteId)}/publish`, {
       method: "POST",
       body: "{}",
@@ -1581,15 +1612,18 @@ initEditor({
     return { slug: result.website.slug, publicUrl: publicUrl.toString() };
   },
   onUnpublish: async () => {
+    if (!websiteId) {
+      throw new Error("This browser-local draft is not published online.");
+    }
     await websiteApi(`/api/websites/${encodeURIComponent(websiteId)}/unpublish`, {
       method: "POST",
       body: "{}",
     });
   },
-  onPreview: (draftConfig) => {
-    void saveWebsiteDraft(draftConfig).catch((error) => {
-      console.warn(error.message);
-    });
+  onPreview: async (draftConfig) => {
+    const localSave = saveDraftToStorage(draftKey, draftConfig);
+    if (!localSave.ok) throw new Error(localSave.error || "Could not save the local draft.");
+    await saveWebsiteDraft(draftConfig);
     const url = new URL(window.location.href);
     url.searchParams.delete("public");
     url.searchParams.set("mode", "preview");

@@ -2063,6 +2063,23 @@
   gap: var(--space-3);
 }
 
+.dashboard-message {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.dashboard-message.is-error {
+  color: #f29a9a;
+}
+
+.dashboard-message.is-success {
+  color: #86b89a;
+}
+
 .dashboard-item h3,
 .dashboard-empty h3 {
   margin: 0;

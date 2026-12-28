@@ -19,6 +19,15 @@ import {
 import { getApiBase } from "./api-base.js";
 import { previewTrack, stopPreview, setPlaylistConfig } from "./music.js";
 import { renderQrToCanvas, downloadQrPng } from "./qr-code.js";
+import {
+  EFFECT_CATEGORIES,
+  EFFECT_CATALOG,
+  CINEMATIC_PAGES,
+  PERFORMANCE_PROFILES,
+  normalizeCinematicConfig,
+  getPageEffect,
+  setPageEffect,
+} from "./cinematic-effects.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -45,6 +54,7 @@ const EDITOR_GROUPS = [
     items: [
       { id: "dates", label: "Special Dates" },
       { id: "appearance", label: "Appearance" },
+      { id: "animations", label: "Animation Studio" },
     ],
   },
   {
@@ -139,6 +149,7 @@ export function initEditor({
   onPublish = null,
   onUnpublish = null,
   onPreview = null,
+  onPreviewEffect = null,
 }) {
   const panel = document.querySelector("#editor-panel");
   const toggle = document.querySelector("#editor-toggle");
@@ -298,7 +309,7 @@ export function initEditor({
         isDirty = false;
         retryAttempts = 0;
         conflictServerWebsite = null;
-        setStatus(label, "saved");
+        setStatus(savedWebsite?.localOnly ? "Saved on this device" : label, "saved");
       }
       return localResult;
     } catch (error) {
@@ -352,6 +363,7 @@ export function initEditor({
   }
 
   async function publishOnline({ copyToClipboard = true } = {}) {
+    const previousPublishing = cloneConfig(config.publishing || {});
     config.publishing = {
       ...(config.publishing || {}),
       status: "published",
@@ -362,7 +374,14 @@ export function initEditor({
       customBaseUrl: config.publishing?.customBaseUrl || "",
     });
     config.publishing.publishedUrl = shareInfo.portableUrl;
-    await persistNow("Published online!");
+    const saved = await persistNow("Draft saved");
+    if (!saved?.ok || saved?.conflict || saved?.failed) {
+      config.publishing = previousPublishing;
+      saveDraftToStorage(draftKey, config);
+      syncPublishHeaderBtn();
+      onChange();
+      return null;
+    }
     try {
       const published = onPublish ? await onPublish(cloneConfig(config)) : null;
       if (published?.publicUrl) {
@@ -371,7 +390,17 @@ export function initEditor({
       }
       setStatus("Published online!", "saved");
     } catch (error) {
-      setStatus(error.message || "Could not publish", "error");
+      config.publishing = previousPublishing;
+      saveDraftToStorage(draftKey, config);
+      isDirty = true;
+      const restored = await persistNow("Draft restored");
+      const message = restored?.failed
+        ? `${error.message || "Could not publish."} The draft is saved locally; server sync will retry.`
+        : error.message || "Could not publish";
+      setStatus(message, "error");
+      syncPublishHeaderBtn();
+      onChange();
+      return null;
     }
     syncPublishHeaderBtn();
     onChange();
@@ -397,7 +426,15 @@ export function initEditor({
   previewBtn?.addEventListener("click", async () => {
     const ok = await confirmCanLeave();
     if (!ok) return;
-    if (onPreview) onPreview(cloneConfig(config));
+    if (!onPreview) return;
+    previewBtn.disabled = true;
+    try {
+      await onPreview(cloneConfig(config));
+    } catch (error) {
+      setStatus(error.message || "Could not save the draft before previewing.", "error");
+    } finally {
+      if (previewBtn.isConnected) previewBtn.disabled = false;
+    }
   });
 
   backButton?.addEventListener("click", async () => {
@@ -2388,6 +2425,144 @@ export function initEditor({
     ]);
   }
 
+  let activeAnimationPage = "home";
+
+  function renderAnimations() {
+    config.cinematic = normalizeCinematicConfig(config.cinematic);
+    const fxConfig = config.cinematic;
+
+    const profileRow = el("div", { className: "studio-fx-profile-row" }, PERFORMANCE_PROFILES.map((prof) => el("button", {
+      type: "button",
+      className: `studio-fx-profile-btn${fxConfig.profile === prof.id ? " is-active" : ""}`,
+      textContent: prof.label,
+      title: prof.description,
+      onClick: () => {
+        config.cinematic = { ...fxConfig, profile: prof.id };
+        scheduleUpdate({ immediateSave: false });
+        renderStudio();
+      },
+    })));
+
+    const pagePills = el("div", { className: "studio-fx-page-pills" }, CINEMATIC_PAGES.map((page) => el("button", {
+      type: "button",
+      className: `studio-fx-page-pill${activeAnimationPage === page.id ? " is-active" : ""}`,
+      textContent: page.label,
+      onClick: () => {
+        activeAnimationPage = page.id;
+        renderStudio();
+      },
+    })));
+
+    const activeProfObj = PERFORMANCE_PROFILES.find((p) => p.id === fxConfig.profile) || PERFORMANCE_PROFILES[1];
+    const blocks = [
+      el("fieldset", {}, [
+        el("legend", { textContent: "Performance Profile" }),
+        profileRow,
+        el("p", { className: "studio-fx-desc", textContent: activeProfObj.description }),
+      ]),
+      el("fieldset", {}, [
+        el("legend", { textContent: "Select Page or Section" }),
+        pagePills,
+        el("p", { className: "studio-fx-desc", textContent: "Configure distinct cinematic effects for each page. Changes save automatically to your website." }),
+      ]),
+    ];
+
+    for (const category of EFFECT_CATEGORIES) {
+      const items = EFFECT_CATALOG.filter((item) => item.category === category);
+      if (!items.length) continue;
+      blocks.push(el("div", { className: "studio-fx-category", textContent: category }));
+      for (const item of items) {
+        const current = getPageEffect(fxConfig, activeAnimationPage, item.id) || {
+          type: item.id,
+          enabled: false,
+          intensity: 0.65,
+          speed: 1,
+          trigger: item.defaultTrigger,
+        };
+
+        const toggleBtn = el("input", {
+          type: "checkbox",
+          "aria-label": `Enable ${item.name}`,
+          onChange: (ev) => {
+            config.cinematic = setPageEffect(config.cinematic, activeAnimationPage, item.id, { enabled: ev.target.checked });
+            scheduleUpdate({ immediateSave: false });
+            renderStudio();
+          },
+        });
+        toggleBtn.checked = Boolean(current.enabled);
+
+        const previewBtn = el("button", {
+          type: "button",
+          className: "editor-secondary",
+          textContent: "Preview",
+          onClick: () => {
+            if (typeof onPreviewEffect === "function") {
+              onPreviewEffect(item.id, { intensity: current.intensity, speed: current.speed, pageId: activeAnimationPage });
+            }
+          },
+        });
+
+        const intensityInput = el("input", {
+          type: "range",
+          min: "0.1",
+          max: "1",
+          step: "0.05",
+          value: String(current.intensity),
+          "aria-label": `${item.name} intensity`,
+          onInput: (ev) => {
+            config.cinematic = setPageEffect(config.cinematic, activeAnimationPage, item.id, { intensity: Number(ev.target.value) });
+            scheduleUpdate({ immediateSave: false });
+          },
+        });
+
+        const speedInput = el("input", {
+          type: "range",
+          min: "0.4",
+          max: "2",
+          step: "0.1",
+          value: String(current.speed),
+          "aria-label": `${item.name} speed`,
+          onInput: (ev) => {
+            config.cinematic = setPageEffect(config.cinematic, activeAnimationPage, item.id, { speed: Number(ev.target.value) });
+            scheduleUpdate({ immediateSave: false });
+          },
+        });
+
+        const triggerSelect = el("select", {
+          "aria-label": `${item.name} trigger`,
+          onChange: (ev) => {
+            config.cinematic = setPageEffect(config.cinematic, activeAnimationPage, item.id, { trigger: ev.target.value });
+            scheduleUpdate({ immediateSave: false });
+          },
+        }, item.allowedTriggers.map((tr) => {
+          const opt = el("option", { value: tr, textContent: tr });
+          if (current.trigger === tr) opt.selected = true;
+          return opt;
+        }));
+
+        blocks.push(el("div", { className: `studio-fx-card${current.enabled ? " is-enabled" : ""}` }, [
+          el("div", { className: "studio-fx-card-head" }, [
+            el("div", { className: "studio-fx-card-title" }, [
+              el("span", { className: "studio-fx-preview-dot", "data-fx-id": item.id, "aria-hidden": "true" }),
+              el("span", { textContent: item.name }),
+            ]),
+            el("div", { style: "display:flex;align-items:center;gap:8px" }, [previewBtn, toggleBtn]),
+          ]),
+          el("p", { className: "studio-fx-desc", textContent: item.description }),
+          current.enabled
+            ? el("div", { className: "studio-fx-controls" }, [
+              makeField(`Intensity (${current.intensity})`, intensityInput),
+              makeField(`Speed (${current.speed}x)`, speedInput),
+              item.allowedTriggers.length > 1 ? makeField("Trigger", triggerSelect) : null,
+            ])
+            : null,
+        ]));
+      }
+    }
+
+    return el("div", { className: "studio-section studio-animations" }, blocks);
+  }
+
   const RENDERERS = {
     identity: { title: "Website Identity", render: renderIdentity },
     home: { title: "Home Page", render: renderHome },
@@ -2397,6 +2572,7 @@ export function initEditor({
     letter: { title: "Love Letter", render: renderLetter },
     dates: { title: "Special Dates", render: renderDates },
     appearance: { title: "Appearance & Themes", render: renderAppearance },
+    animations: { title: "Animation Studio", render: renderAnimations },
     games: { title: "Games", render: renderGames },
     surprises: { title: "Surprises", render: renderSurprises },
     privacy: { title: "Privacy & Entry Gate", render: renderPrivacy },

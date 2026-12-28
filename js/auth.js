@@ -1,4 +1,5 @@
-import { demoWebsite, themePresets, STARTER_TEMPLATES, normalizeWebsiteConfig } from "../data/content.js";
+import { demoWebsite, STARTER_TEMPLATES, normalizeWebsiteConfig } from "../data/content.js";
+import { applyStarterDefaults } from "./creator-template.js";
 import {
   deleteWebsiteMedia,
   duplicateWebsiteMedia,
@@ -69,27 +70,11 @@ function createCreatorDraft(session, templateId = "our-little-world", initialCon
   const websiteId = createWebsiteId();
   const draftKey = `our-little-world:draft:creator:${session.id}:${websiteId}`;
   const now = new Date().toISOString();
-  const starter = STARTER_TEMPLATES[templateId];
   const base = initialConfig ? clone(initialConfig) : clone(demoWebsite);
-  const draft = normalizeWebsiteConfig(base);
-  if (!initialConfig && starter?.overrides) {
-    if (starter.overrides.memories) {
-      draft.memories = { ...draft.memories, ...starter.overrides.memories };
-    }
-    if (starter.overrides.features) {
-      draft.features = { ...draft.features, ...starter.overrides.features };
-    }
-  }
-  const chosenPreset = themePresetId || starter?.themePreset;
-  if (chosenPreset && themePresets[chosenPreset]) {
-    const p = themePresets[chosenPreset];
-    draft.appearance.preset = p.id;
-    draft.theme.preset = p.id;
-    draft.theme.blush = p.blush;
-    draft.theme.burgundy = p.burgundy;
-    draft.theme.cream = p.cream;
-    draft.theme.gold = p.gold;
-  }
+  const draft = applyStarterDefaults(normalizeWebsiteConfig(base), templateId, {
+    applyOverrides: !initialConfig,
+    themePresetId,
+  });
   draft.id = websiteId;
   draft.metadata = {
     schemaVersion: 2,
@@ -221,11 +206,16 @@ export function initCreatorAuth() {
     updateAccountLabel(session.name || "Account");
   }
 
-  async function createBackendWebsite(templateId, rawConfig = null) {
-    const starter = STARTER_TEMPLATES[templateId] || STARTER_TEMPLATES["our-little-world"];
-    const draft = rawConfig ? clone(rawConfig) : clone(demoWebsite);
+  async function createBackendWebsite(templateId, rawConfig = null, themePresetId = null) {
+    const selectedTemplateId = STARTER_TEMPLATES[templateId] ? templateId : "our-little-world";
+    const starter = STARTER_TEMPLATES[selectedTemplateId];
+    const draft = applyStarterDefaults(
+      normalizeWebsiteConfig(rawConfig ? clone(rawConfig) : clone(demoWebsite)),
+      selectedTemplateId,
+      { applyOverrides: !rawConfig, themePresetId },
+    );
     if (!draft.publishing) draft.publishing = {};
-    draft.publishing.templateId = templateId || starter?.id || "our-little-world";
+    draft.publishing.templateId = selectedTemplateId || starter?.id || "our-little-world";
     draft.publishing.status = "draft";
     draft.publishing.publishedUrl = null;
     const result = await apiRequest("/api/websites", {
@@ -260,6 +250,10 @@ export function initCreatorAuth() {
 
     if (pending?.intent === "dashboard") {
       openDashboard();
+    } else if (pending?.intent === "resume-editor") {
+      sessionStorage.removeItem(PENDING_KEY);
+      window.location.reload();
+      return;
     } else if (pending?.intent === "edit-draft") {
       const url = new URL(window.location.href);
       url.searchParams.set("mode", "editor");
@@ -272,7 +266,7 @@ export function initCreatorAuth() {
       const templateId = pending?.templateId || "our-little-world";
       try {
         authStatus.textContent = "Creating your private website…";
-        const website = await createBackendWebsite(templateId);
+        const website = await createBackendWebsite(templateId, null, pending?.themePreset || null);
         await openBackendEditor(website);
       } catch (error) {
         authStatus.textContent = error.message;
@@ -287,7 +281,7 @@ export function initCreatorAuth() {
       if (pending?.intent === "create") {
         const templateId = pending.templateId || "our-little-world";
         try {
-          const website = await createBackendWebsite(templateId);
+          const website = await createBackendWebsite(templateId, null, pending.themePreset || null);
           await openBackendEditor(website);
         } catch (error) {
           if (authStatus) authStatus.textContent = error.message;
@@ -324,6 +318,17 @@ export function initCreatorAuth() {
     dashboardView.hidden = true;
     if (lastDashboardFocus?.focus) lastDashboardFocus.focus();
     lastDashboardFocus = null;
+  }
+
+  function setDashboardMessage(message, tone = "error") {
+    const current = dashboardList.querySelector("[data-dashboard-message]");
+    current?.remove();
+    const notice = document.createElement("p");
+    notice.className = `dashboard-message is-${tone}`;
+    notice.dataset.dashboardMessage = "";
+    notice.setAttribute("role", tone === "error" ? "alert" : "status");
+    notice.textContent = message;
+    dashboardList.prepend(notice);
   }
 
   function listCreatorDrafts(session) {
@@ -422,14 +427,18 @@ export function initCreatorAuth() {
         publish.type = "button";
         publish.textContent = website.status === "published" ? "Republish" : "Publish";
         publish.addEventListener("click", async () => {
+          publish.disabled = true;
           try {
             const result = await apiRequest(`/api/websites/${website.id}/publish`, { method: "POST", body: "{}" });
             const url = new URL(window.location.origin + window.location.pathname);
             url.searchParams.set("public", result.website.slug);
             await navigator.clipboard?.writeText(url.toString()).catch(() => {});
-            openDashboard();
+            await openDashboard();
+            setDashboardMessage("Website published.", "success");
           } catch (error) {
-            authStatus.textContent = error.message;
+            setDashboardMessage(error.message || "The website could not be published.");
+          } finally {
+            if (publish.isConnected) publish.disabled = false;
           }
         });
 
@@ -451,8 +460,16 @@ export function initCreatorAuth() {
         duplicate.type = "button";
         duplicate.textContent = "Duplicate";
         duplicate.addEventListener("click", async () => {
-          await apiRequest(`/api/websites/${website.id}/duplicate`, { method: "POST", body: "{}" });
-          openDashboard();
+          duplicate.disabled = true;
+          try {
+            await apiRequest(`/api/websites/${website.id}/duplicate`, { method: "POST", body: "{}" });
+            await openDashboard();
+            setDashboardMessage("Website duplicated.", "success");
+          } catch (error) {
+            setDashboardMessage(error.message || "The website could not be duplicated.");
+          } finally {
+            if (duplicate.isConnected) duplicate.disabled = false;
+          }
         });
 
         const remove = document.createElement("button");
@@ -461,8 +478,16 @@ export function initCreatorAuth() {
         remove.textContent = "Delete";
         remove.addEventListener("click", async () => {
           if (!window.confirm(`Delete "${website.title || "Untitled website"}"? This cannot be undone.`)) return;
-          await apiRequest(`/api/websites/${website.id}`, { method: "DELETE" });
-          openDashboard();
+          remove.disabled = true;
+          try {
+            await apiRequest(`/api/websites/${website.id}`, { method: "DELETE" });
+            await openDashboard();
+            setDashboardMessage("Website deleted.", "success");
+          } catch (error) {
+            setDashboardMessage(error.message || "The website could not be deleted.");
+          } finally {
+            if (remove.isConnected) remove.disabled = false;
+          }
         });
 
         actions.append(edit, preview, publish, copy, duplicate, remove);
@@ -475,7 +500,16 @@ export function initCreatorAuth() {
       dashboardList.replaceChildren();
       const failed = document.createElement("article");
       failed.className = "dashboard-empty";
-      failed.innerHTML = "<h3>Could not load websites</h3><p>The account server may be unavailable. Try again in a moment.</p>";
+      const heading = document.createElement("h3");
+      heading.textContent = "Could not load websites";
+      const message = document.createElement("p");
+      message.textContent = error.message || "The account server may be unavailable. Try again in a moment.";
+      const retry = document.createElement("button");
+      retry.className = "entry-button";
+      retry.type = "button";
+      retry.textContent = "Try again";
+      retry.addEventListener("click", () => openDashboard());
+      failed.append(heading, message, retry);
       dashboardList.append(failed);
     }
   }
@@ -1060,23 +1094,27 @@ export function initCreatorAuth() {
 
   document.querySelector("#dashboard-close").addEventListener("click", closeDashboard);
   document.querySelector("#dashboard-create").addEventListener("click", async () => {
+    const button = document.querySelector("#dashboard-create");
+    button.disabled = true;
     try {
       const website = await createBackendWebsite("our-little-world");
       await openBackendEditor(website);
     } catch (error) {
-      authStatus.textContent = error.message;
+      setDashboardMessage(error.message || "A new website could not be created.");
+    } finally {
+      if (button.isConnected) button.disabled = false;
     }
   });
   document.querySelector("#dashboard-logout").addEventListener("click", async () => {
     try {
       await apiRequest("/api/auth/logout", { method: "POST", body: "{}" });
     } catch (error) {
-      authStatus.textContent = error.message;
-    } finally {
-      sessionStorage.removeItem(SESSION_KEY);
-      updateAccountLabel("Account");
-      closeDashboard();
+      setDashboardMessage(error.message || "Could not sign out. Please try again.");
+      return;
     }
+    sessionStorage.removeItem(SESSION_KEY);
+    updateAccountLabel("Account");
+    closeDashboard();
   });
 
   window.addEventListener("our-world:create-template", (event) => {

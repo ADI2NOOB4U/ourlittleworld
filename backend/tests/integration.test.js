@@ -1,21 +1,51 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 
+const EXPECTED_TEST_DATABASE = 'our_little_world_rehearsal';
 const baseUrl = process.env.TEST_API_BASE || 'http://127.0.0.1:3001';
 
-async function probe() {
+function isLoopbackTestUrl(value) {
   try {
-    const response = await fetch(`${baseUrl}/api/health`);
-    return response.ok;
+    const url = new URL(value);
+    return ['127.0.0.1', 'localhost'].includes(url.hostname);
   } catch {
     return false;
   }
 }
 
+async function probe() {
+  if (process.env.TEST_DATABASE !== EXPECTED_TEST_DATABASE || !isLoopbackTestUrl(baseUrl)) {
+    return false;
+  }
+  try {
+    const [healthResponse, turnstileResponse] = await Promise.all([
+      fetch(`${baseUrl}/api/health`),
+      fetch(`${baseUrl}/api/auth/turnstile/config`),
+    ]);
+    const [health, turnstile] = await Promise.all([
+      healthResponse.json(),
+      turnstileResponse.json(),
+    ]);
+    return healthResponse.ok
+      && health.rehearsalDatabase === true
+      && turnstileResponse.ok
+      && turnstile.localMock === true;
+  } catch {
+    return false;
+  }
+}
+
+async function getTestTurnstileToken() {
+  const response = await fetch(`${baseUrl}/api/auth/turnstile/config`);
+  if (!response.ok) throw new Error('Could not read test Turnstile configuration');
+  const config = await response.json();
+  if (config.localMock !== true) throw new Error('Integration tests require the isolated local Turnstile mock');
+  return 'OLW-LOCAL-TURNSTILE-MOCK-ONLY';
+}
+
 test('real registration, login, me and logout flow', { timeout: 20_000 }, async (t) => {
   if (!(await probe())) {
-    t.skip('MySQL and Redis services are not currently reachable');
+    t.skip('Requires a loopback backend reporting the rehearsal database with the local Turnstile mock enabled');
     return;
   }
 
@@ -38,7 +68,7 @@ test('real registration, login, me and logout flow', { timeout: 20_000 }, async 
   assert.equal(csrf.response.ok, true);
   const csrfToken = csrf.data.csrfToken;
 
-  const TEST_TURNSTILE = 'XXXX.DUMMY.TOKEN.XXXX';
+  const TEST_TURNSTILE = await getTestTurnstileToken();
   const email = `test-${Date.now()}@example.com`;
   const password = 'A-Strong!Pass123';
 
@@ -150,7 +180,7 @@ test('real registration, login, me and logout flow', { timeout: 20_000 }, async 
 
 test('two creators can manage and publish separate owned websites', { timeout: 30_000 }, async (t) => {
   if (!(await probe())) {
-    t.skip('MySQL and Redis services are not currently reachable');
+    t.skip('Requires a loopback backend reporting the rehearsal database with the local Turnstile mock enabled');
     return;
   }
 
@@ -181,7 +211,7 @@ test('two creators can manage and publish separate owned websites', { timeout: 3
     const registered = await client.request('/api/auth/register', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-csrf-token': token },
-      body: JSON.stringify({ username: `Creator ${suffix}`, email, password, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' }),
+      body: JSON.stringify({ username: `Creator ${suffix}`, email, password, turnstileToken: testTurnstileToken }),
     });
     assert.equal(registered.response.status, 201);
     const devCode = await client.request(`/api/auth/dev/verification/${encodeURIComponent(email)}`);
@@ -197,6 +227,7 @@ test('two creators can manage and publish separate owned websites', { timeout: 3
 
   const creatorA = createClient();
   const creatorB = createClient();
+  const testTurnstileToken = await getTestTurnstileToken();
   await registerCreator(creatorA, 'A');
   await registerCreator(creatorB, 'B');
 
@@ -307,7 +338,7 @@ test('two creators can manage and publish separate owned websites', { timeout: 3
     return creatorA.request(`/api/public/websites/${encodeURIComponent(slug)}/unlock`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ password: passcode, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' }),
+      body: JSON.stringify({ password: passcode, turnstileToken: testTurnstileToken }),
     });
   }
 

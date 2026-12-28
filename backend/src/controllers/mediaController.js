@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { env } from '../config/env.js';
 import { findWebsiteByOwner } from '../models/websiteModel.js';
 import {
   createWebsiteMedia,
@@ -14,6 +15,7 @@ import {
   ALLOWED_VIDEO_TYPES,
   LocalMediaStorageAdapter,
   computeSha256,
+  createMediaStorageAdapter,
   createStorageKey,
   detectRealMediaType,
   ensureStorageDirectories,
@@ -22,8 +24,10 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const storageRoot = path.resolve(__dirname, '../../storage');
-const storage = new LocalMediaStorageAdapter(storageRoot);
-await ensureStorageDirectories(storageRoot);
+const storage = createMediaStorageAdapter(env.storage, storageRoot);
+if (storage instanceof LocalMediaStorageAdapter) {
+  await ensureStorageDirectories(storageRoot);
+}
 
 function categoryForMime(mimeType) {
   if (ALLOWED_IMAGE_TYPES.has(mimeType)) return 'images';
@@ -32,9 +36,16 @@ function categoryForMime(mimeType) {
   return null;
 }
 
+async function openMediaStream(storageKey, options) {
+  if (typeof storage.openReadStreamAsync === 'function') {
+    return storage.openReadStreamAsync(storageKey, options);
+  }
+  return storage.openReadStream(storageKey, options);
+}
+
 function streamMediaWithRange(req, res, media, cacheControl) {
   return storage.stat(media.storage_key)
-    .then((stat) => {
+    .then(async (stat) => {
       const totalSize = stat.size;
       res.set('Content-Type', media.mime_type);
       res.set('Accept-Ranges', 'bytes');
@@ -57,26 +68,30 @@ function streamMediaWithRange(req, res, media, cacheControl) {
         res.status(206);
         res.set('Content-Range', `bytes ${start}-${end}/${totalSize}`);
         res.set('Content-Length', String(chunkSize));
-        const stream = storage.openReadStream(media.storage_key, { start, end });
-        req.on('close', () => stream.destroy());
-        stream.on('error', () => {
-          if (!res.headersSent) res.status(404).end();
-          else res.destroy();
-        });
+        const stream = await openMediaStream(media.storage_key, { start, end });
+        if (typeof stream.destroy === 'function') req.on('close', () => stream.destroy());
+        if (typeof stream.on === 'function') {
+          stream.on('error', () => {
+            if (!res.headersSent) res.status(404).end();
+            else res.destroy();
+          });
+        }
         return stream.pipe(res);
       }
 
       res.set('Content-Length', String(totalSize));
-      const stream = storage.openReadStream(media.storage_key);
-      req.on('close', () => stream.destroy());
-      stream.on('error', () => {
-        if (!res.headersSent) res.status(404).end();
-        else res.destroy();
-      });
+      const stream = await openMediaStream(media.storage_key);
+      if (typeof stream.destroy === 'function') req.on('close', () => stream.destroy());
+      if (typeof stream.on === 'function') {
+        stream.on('error', () => {
+          if (!res.headersSent) res.status(404).end();
+          else res.destroy();
+        });
+      }
       return stream.pipe(res);
     })
     .catch((err) => {
-      if (err?.code === 'ENOENT') {
+      if (err?.code === 'ENOENT' || err?.name === 'NoSuchKey' || err?.$metadata?.httpStatusCode === 404) {
         return res.status(404).json({ error: 'MEDIA_FILE_MISSING', message: 'Stored media file is unavailable' });
       }
       throw err;
@@ -109,7 +124,7 @@ export async function upload(req, res, next) {
 
     const checksumSha256 = computeSha256(bytes);
     const storageKey = createStorageKey(category, req.user.id, name, { isVariant: Boolean(isVariant) });
-    await storage.put(storageKey, bytes);
+    await storage.put(storageKey, bytes, canonicalMime);
     try {
       const media = await createWebsiteMedia({
         websiteId: website.id,

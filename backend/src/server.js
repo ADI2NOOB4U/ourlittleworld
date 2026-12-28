@@ -5,8 +5,9 @@ import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { env, assertProductionSecrets } from './config/env.js';
-import { checkDatabase } from './config/database.js';
-import { checkRedis } from './config/redis.js';
+import { checkDatabase, dbPool } from './config/database.js';
+import { checkRedis, closeRedis, getRedisErrorDetails, redis } from './config/redis.js';
+import { startListeningAfterRedisReady } from './services/serverStartup.js';
 import { authRoutes } from './routes/authRoutes.js';
 import { feedbackRoutes } from './routes/feedbackRoutes.js';
 import { websiteRoutes, publicWebsiteRoutes } from './routes/websiteRoutes.js';
@@ -44,7 +45,10 @@ app.use(cors({
     if (env.allowTryCloudflareTunnel && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin)) {
       return callback(null, true);
     }
-    callback(new Error('Origin not allowed'));
+    const corsError = new Error('Origin not allowed');
+    corsError.status = 403;
+    corsError.code = 'CORS_ORIGIN_DENIED';
+    callback(corsError);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -54,11 +58,30 @@ app.use(express.json({ limit: '40mb' }));
 app.use(cookieParser());
 app.use(verifyCsrf);
 
-app.get('/api/health', async (req, res) => {
-  const health = { status: 'ok', mysql: 'unknown', redis: 'unknown' };
+async function buildHealthStatus() {
+  const health = {
+    status: 'ok',
+    mysql: 'unknown',
+    redis: 'unknown',
+    storageDriver: env.storage.driver,
+    rehearsalDatabase: env.mysql.database === 'our_little_world_rehearsal',
+  };
   try { await checkDatabase(); health.mysql = 'ok'; } catch { health.mysql = 'unavailable'; health.status = 'degraded'; }
   try { await checkRedis(); health.redis = 'ok'; } catch { health.redis = 'unavailable'; health.status = 'degraded'; }
+  return health;
+}
+
+app.get('/api/health', async (req, res) => {
+  const health = await buildHealthStatus();
   res.status(health.status === 'ok' ? 200 : 503).json(health);
+});
+
+app.get('/api/health/ready', async (req, res) => {
+  const health = await buildHealthStatus();
+  res.status(health.status === 'ok' ? 200 : 503).json({
+    ready: health.status === 'ok',
+    ...health,
+  });
 });
 
 app.use('/api/auth', authRoutes);
@@ -70,16 +93,48 @@ app.use('/api/feedback', feedbackRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-const listenHost = process.env.HOST || (env.nodeEnv === 'development' ? '0.0.0.0' : '127.0.0.1');
-const server = app.listen(env.port, listenHost, () => {
-  console.log(`Our Little World backend listening on http://${listenHost}:${env.port}`);
-});
+async function startServer() {
+  const server = await startListeningAfterRedisReady({
+    checkRedis,
+    listen: () => app.listen(env.port, env.host, () => {
+      console.log(`Our Little World backend listening on http://${env.host}:${env.port}`);
+    }),
+    onRedisError: (error) => {
+      const details = getRedisErrorDetails(error);
+      console.error(`Backend startup aborted. ${details.code}: ${details.action}`);
+      redis.disconnect();
+      process.exitCode = 1;
+    },
+  });
+  if (!server) return;
 
-async function shutdown(signal) {
-  console.log(`${signal} received; shutting down`);
-  server.close(() => process.exit(0));
-  setTimeout(() => process.exit(1), 10_000).unref();
+  let shuttingDown = false;
+  async function shutdown(signal) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(JSON.stringify({ level: 'info', event: 'shutdown_started', signal }));
+    const forceExit = setTimeout(() => {
+      console.error(JSON.stringify({ level: 'error', event: 'shutdown_timeout', signal }));
+      process.exit(1);
+    }, 10_000);
+    forceExit.unref();
+
+    server.close(async () => {
+      try {
+        await Promise.allSettled([
+          closeRedis(redis),
+          dbPool.end(),
+        ]);
+      } finally {
+        clearTimeout(forceExit);
+        console.log(JSON.stringify({ level: 'info', event: 'shutdown_complete', signal }));
+        process.exit(0);
+      }
+    });
+  }
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
+await startServer();

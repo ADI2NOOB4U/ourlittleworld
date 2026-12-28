@@ -7,11 +7,16 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "db:migrate": "node database/migrate.js up",
+    "db:migrate:tidb": "node scripts/migrate-tidb.js",
+    "db:migrate:tidb:rehearsal": "node scripts/migrate-tidb-rehearsal.js",
     "db:rollback": "node database/migrate.js down",
+    "db:test-tidb": "node scripts/test-tidb-connection.js",
+    "db:test-tidb:rehearsal": "node scripts/test-tidb-rehearsal-connection.js",
     "db:seed": "node database/seed.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",

@@ -1,5 +1,6 @@
 import { getApiBase } from "./api-base.js";
 const API_BASE = getApiBase();
+const LOCAL_MOCK_TOKEN = "OLW-LOCAL-TURNSTILE-MOCK-ONLY";
 let configPromise = null;
 
 export async function getTurnstileConfig() {
@@ -31,6 +32,7 @@ export function createTurnstileWidget(container) {
   let widgetId = null;
   let token = "";
   let enabled = false;
+  let localMock = false;
   let mountPromise = null;
 
   async function mount() {
@@ -38,12 +40,18 @@ export function createTurnstileWidget(container) {
     if (mountPromise) return mountPromise;
     mountPromise = (async () => {
       const cfg = await getTurnstileConfig();
-      enabled = Boolean(cfg?.enabled && cfg?.siteKey);
+      localMock = cfg?.localMock === true;
+      enabled = localMock || Boolean(cfg?.enabled && cfg?.siteKey);
       if (!enabled) {
         container.hidden = true;
         return false;
       }
       container.hidden = false;
+      if (localMock) {
+        token = LOCAL_MOCK_TOKEN;
+        container.innerHTML = '<small class="field-hint">Local Turnstile mock active (rehearsal only).</small>';
+        return true;
+      }
       const api = await waitForTurnstileGlobal();
       if (!api) {
         container.innerHTML = '<small class="field-hint">Security check could not load. Please check your connection and reload.</small>';
@@ -76,6 +84,10 @@ export function createTurnstileWidget(container) {
   }
 
   function reset() {
+    if (localMock) {
+      token = LOCAL_MOCK_TOKEN;
+      return;
+    }
     token = "";
     if (widgetId !== null && window.turnstile) {
       try { window.turnstile.reset(widgetId); } catch {}

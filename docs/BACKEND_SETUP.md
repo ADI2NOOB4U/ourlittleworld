@@ -58,7 +58,24 @@ APP_URL=http://127.0.0.1:3001
 FRONTEND_URL=http://127.0.0.1:8765
 EMAIL_DEV_MODE=false
 LOCAL_TEST_MODE=
+TURNSTILE_LOCAL_MOCK=false
 ```
+
+#### Local rehearsal Turnstile mock
+
+When the Cloudflare browser script is blocked, the optional local mock lets the frontend continue registration testing without loading that script. Enable it only in the backend process environment for the rehearsal session:
+
+```powershell
+$env:NODE_ENV = "development"
+$env:LOCAL_TEST_MODE = "isolated"
+$env:TURNSTILE_LOCAL_MOCK = "true"
+$env:HOST = "127.0.0.1"
+$env:MYSQL_DATABASE = "our_little_world_rehearsal"
+```
+
+All five values are required. The server must bind to `127.0.0.1` or `localhost`, and the database must be exactly `our_little_world_rehearsal`. If any check fails, the frontend receives the normal non-mock config and the backend follows its existing Siteverify path (or fails closed if real verification is not configured); it never falls back to the mock. Confirm the backend's other `MYSQL_*` settings point only to the rehearsal instance before starting it. Do not set these values in production configuration or expose a mock-enabled server through a tunnel.
+
+In mock mode the Turnstile widget displays **“Local Turnstile mock active (rehearsal only)”** and submits the fixed token `OLW-LOCAL-TURNSTILE-MOCK-ONLY`. The backend accepts that token only when every gate above passes; other tokens are rejected. The frontend/backend mock is for local development only and must never be deployed. Disable it by setting `TURNSTILE_LOCAL_MOCK=false` (or removing it), then restart the backend and reload the browser page. The ordinary Cloudflare verification flow remains in effect when disabled.
 
 Google setup:
 
@@ -84,6 +101,65 @@ npm.cmd install
 npm.cmd run db:migrate
 npm.cmd run dev
 ```
+
+For a managed MySQL service that requires TLS, set `MYSQL_SSL=true` before running migrations. Both the application pool and standalone migration connection then require TLS 1.2 or newer and verify the server certificate. Set `MYSQL_SSL_CA` to the CA certificate path when the service requires a specific CA; relative paths are resolved from the backend directory. Leave `MYSQL_SSL` unset or set it to `false` for local MySQL; TLS is not enabled in that case. The migration connection keeps `multipleStatements` enabled because migration files contain multiple SQL statements.
+
+### TiDB Cloud connectivity check
+
+The optional connection test uses only `backend/.env.tidb.local`; it does not load `backend/.env`, the rehearsal config, or inherited MySQL settings. This file is ignored by Git. Set the database to `our_little_world`, provide the generated TiDB password locally, keep TLS enabled, and ensure the CA file exists at the configured path:
+
+```env
+MYSQL_HOST=gateway01.ap-southeast-1.prod.aws.tidbcloud.com
+MYSQL_PORT=4000
+MYSQL_DATABASE=our_little_world
+MYSQL_USER=35n8811ZNB2Wzc1.root
+MYSQL_PASSWORD=<your-generated-password>
+MYSQL_SSL=true
+MYSQL_SSL_CA=certs/isrgrootx1.pem
+```
+
+From the `backend` directory, run `npm.cmd run db:test-tidb`. Before opening a connection, the script requires the approved TiDB host, port `4000`, database `our_little_world`, non-empty credentials, and `MYSQL_SSL=true`. It reads and parses the configured PEM CA, requires a valid CA certificate, and fails closed on missing, malformed, or currently invalid CA data. The TLS connection uses TLS 1.2 or newer and certificate verification. The test does not load `.env`, the rehearsal file, or inherited MySQL settings; invalid or missing settings never fall back to local MySQL or another database. After validation, it performs only `SELECT VERSION(), DATABASE(), CURRENT_USER()` and closes the connection; it does not run migrations or modify database data. Its success output omits credentials.
+
+#### Rehearsal connection check
+
+Run `npm.cmd run db:test-tidb:rehearsal` from `backend` to check the isolated rehearsal target. It reads only the ignored `backend/.env.tidb.rehearsal.local` file and requires the approved TiDB host, port `4000`, database `our_little_world_rehearsal`, TLS enabled, non-empty credentials, and a readable, valid CA certificate. It rejects the production database, `sys`, local MySQL and inherited environment values; it does not fall back to `.env` or the production TiDB config. The check performs only `SELECT VERSION(), DATABASE(), CURRENT_USER()` followed by `SHOW TABLES`, then closes the connection. It does not run migrations, DDL, DML, seeds, or rollbacks.
+
+### TiDB Cloud migrations
+
+The dedicated production command is `npm.cmd run db:migrate:tidb`. It reads only `backend/.env.tidb.local`; it does not load `.env` or use inherited MySQL settings as fallbacks. Before it can run, it requires the approved TiDB host, port `4000`, database `our_little_world`, `MYSQL_SSL=true`, a non-empty user/password, and a readable PEM CA file. Relative CA paths are resolved from the backend directory. If any value is missing or unexpected, the command fails before opening a database connection. The existing `db:migrate` and `db:rollback` commands continue to load the ordinary `.env` for local development.
+
+#### Safe rehearsal on a separate TiDB database
+
+Use the TiDB Cloud SQL Editor or another approved administrative workflow to create a separate rehearsal database. Do not use the production database or `sys`:
+
+```sql
+CREATE DATABASE our_little_world_rehearsal;
+```
+
+Before rehearsal, verify that it contains no base tables:
+
+```sql
+SELECT COUNT(*) AS base_table_count
+FROM information_schema.tables
+WHERE table_schema = 'our_little_world_rehearsal'
+  AND table_type = 'BASE TABLE';
+```
+
+Proceed only when the result is `0`. The rehearsal migration runner will create `schema_migrations` and apply the same migration files as the production command; check emptiness before running it. After a partial failure, stop and reconcile manually rather than treating the database as empty or blindly retrying.
+
+Create a separate ignored local file at `backend/.env.tidb.rehearsal.local` using the verified TiDB host, port `4000`, TLS settings and CA path. Put credentials there locally; do not edit or reuse the production database setting in `backend/.env.tidb.local`. Set `MYSQL_DATABASE=our_little_world_rehearsal`. The rehearsal command reads only this rehearsal file, requires exactly that database name, and rejects production, `sys`, local hosts, unexpected ports, missing credentials, missing TLS or an unreadable/non-PEM CA before the migration runner is imported. Both commands share the same migration runner and files, but each has a fixed database allowlist:
+
+```powershell
+npm.cmd run db:migrate:tidb:rehearsal
+```
+
+Run this command only after confirming the rehearsal database is empty and the local rehearsal config is correct. It is implemented but has not been run as part of this change.
+
+The TiDB command performs only the `up` direction. Do not point it at the temporary `sys` connection-test database; set `MYSQL_DATABASE=our_little_world` in the ignored local file before migration. Review the migration SQL and take a recoverable snapshot first. Run one migration process at a time; a per-checkout local lock prevents concurrent runs on the same host. A stale lock is not removed automatically: verify no migration is active before removing it.
+
+Migrations run in a transaction where possible, but TiDB/MySQL DDL commits automatically and cannot be rolled back by the surrounding transaction. Migration statements execute individually so a failure reports the migration ID and statement number. A failure after earlier DDL statements can leave schema changes in place without a corresponding `schema_migrations` row. Stop after any failure; inspect the schema, DDL state, and migration records, compare them with the SQL, and manually reconcile or restore from a known-good snapshot. Do not blindly retry or treat a down migration as automatic recovery. The runner does not drop, reset, or repair objects automatically.
+
+Migrations 007 and 008 both mark every user present when each migration runs as a legacy account and verified, and fill missing verification/provider metadata. The authentication code creates password registrations with `email_verified=0` and verifies them only after a valid OTP; Google accounts are created verified from Google's verified-email claim. No stable cutoff or other safe discriminator for pre-feature legacy accounts is recorded in the migrations or repository history. Therefore 007/008 remain unchanged, but their broad updates are unsafe for a populated database if pending registrations might exist. On a truly empty database migrated before the app accepts registrations, both updates affect zero rows. Reassess this data migration using deployment/account history before any populated upgrade.
 
 Rollback the latest migration:
 
@@ -112,12 +188,18 @@ Register and login require the CSRF token header `X-CSRF-Token`. The frontend ob
 
 ## Tests
 
+The default test run is database-free; database integration tests are skipped unless explicitly enabled. To enable them, start the backend against the rehearsal database and Redis with `NODE_ENV=development`, `LOCAL_TEST_MODE=isolated`, and the rehearsal-only Turnstile mock enabled. Then set the exact rehearsal database name and a loopback API URL:
+
 ```powershell
 cd C:\Users\maste\Desktop\code\backend
+$env:TEST_DATABASE = "our_little_world_rehearsal"
+$env:TEST_API_BASE = "http://127.0.0.1:3001"
 npm.cmd test
+Remove-Item Env:TEST_DATABASE
+Remove-Item Env:TEST_API_BASE
 ```
 
-Unit tests run without external services. Integration tests run only when `/api/health` reports both MySQL and Redis available.
+The integration tests first require `/api/health` to confirm the running backend is configured for `our_little_world_rehearsal`, and `/api/auth/turnstile/config` to confirm the local mock is active; otherwise they skip. This prevents the suite from attempting real Cloudflare Siteverify. They exercise real registration and website operations, so run them only against the isolated rehearsal instance. Test accounts may remain afterward. Do not run them against production or a database containing user data.
 
 ## Frontend
 

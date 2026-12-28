@@ -3,16 +3,20 @@ import 'dotenv/config';
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT || 3001),
+  host: process.env.HOST || '0.0.0.0',
   frontendOrigin: process.env.FRONTEND_ORIGIN || 'http://127.0.0.1:8765',
-  allowedOrigins: (process.env.ALLOWED_FRONTEND_ORIGINS || 'http://127.0.0.1:8765,http://localhost:8765')
-    .split(',')
-    .map((value) => value.trim())
-    .filter(Boolean)
-    .concat(
-      (process.env.NODE_ENV || 'development') === 'development'
-        ? ['http://172.25.246.27:8765']
-        : [],
-    ),
+  allowedOrigins: Array.from(new Set(
+    (process.env.ALLOWED_FRONTEND_ORIGINS || 'http://127.0.0.1:8765,http://localhost:8765')
+      .split(',')
+      .concat([process.env.FRONTEND_ORIGIN || '', process.env.FRONTEND_URL || ''])
+      .map((value) => value.trim())
+      .filter(Boolean)
+      .concat(
+        (process.env.NODE_ENV || 'development') === 'development'
+          ? ['http://172.25.246.27:8765']
+          : [],
+      ),
+  )),
   allowTryCloudflareTunnel: (process.env.NODE_ENV || 'development') === 'development'
     && process.env.ALLOW_TRYCLOUDFLARE_TUNNEL === 'true',
   mysql: {
@@ -22,6 +26,7 @@ export const env = {
     user: process.env.MYSQL_USER || 'our_little_world',
     password: process.env.MYSQL_PASSWORD || '',
     ssl: process.env.MYSQL_SSL === 'true',
+    sslCa: process.env.MYSQL_SSL_CA || '',
   },
   redis: {
     url: process.env.REDIS_URL || '',
@@ -51,6 +56,7 @@ export const env = {
     clientId: process.env.GOOGLE_CLIENT_ID || '',
   },
   turnstile: {
+    localMockRequested: process.env.TURNSTILE_LOCAL_MOCK === 'true',
     siteKey: process.env.TURNSTILE_SITE_KEY
       || (process.env.NODE_ENV !== 'production' ? '1x00000000000000000000AA' : ''),
     secretKey: process.env.TURNSTILE_SECRET_KEY
@@ -70,14 +76,41 @@ export const env = {
     && process.env.EMAIL_DEV_MODE === 'true',
 };
 
-export function assertProductionSecrets() {
-  if (env.nodeEnv === 'production' && env.sessionSecret === 'development-only-change-this-secret') {
+export function assertProductionSecrets(config = env) {
+  if (config.nodeEnv !== 'production') return;
+  if (!config.sessionSecret || config.sessionSecret === 'development-only-change-this-secret') {
     throw new Error('SESSION_SECRET must be configured in production');
   }
-  if (env.nodeEnv === 'production' && !env.email.resendApiKey) {
+  if (!config.email.resendApiKey) {
     throw new Error('RESEND_API_KEY must be configured in production');
   }
-  if (env.nodeEnv === 'production' && !env.email.senderAddress) {
+  if (!config.email.senderAddress) {
     throw new Error('EMAIL_FROM must be configured in production');
+  }
+  const redisHost = String(config.redis?.host || '').trim().toLowerCase();
+  if (!config.redis?.url && (!redisHost || ['127.0.0.1', 'localhost', '::1'].includes(redisHost))) {
+    throw new Error('REDIS_URL must be configured in production (localhost Redis is not allowed)');
+  }
+  if (config.redis?.url) {
+    let parsed;
+    try {
+      parsed = new URL(config.redis.url);
+    } catch {
+      throw new Error('REDIS_URL is invalid in production');
+    }
+    if (['127.0.0.1', 'localhost', '::1'].includes(parsed.hostname.toLowerCase())) {
+      throw new Error('REDIS_URL must not point to localhost in production');
+    }
+  }
+  if (config.storage.driver === 'r2' || config.storage.driver === 's3') {
+    const r2 = config.storage.r2 || {};
+    const missing = [];
+    if (!r2.bucket) missing.push('R2_BUCKET');
+    if (!r2.accessKeyId) missing.push('R2_ACCESS_KEY_ID');
+    if (!r2.secretAccessKey) missing.push('R2_SECRET_ACCESS_KEY');
+    if (!r2.endpoint && !r2.accountId) missing.push('R2_ACCOUNT_ID or R2_ENDPOINT');
+    if (missing.length) {
+      throw new Error(`R2 storage is enabled but missing required settings: ${missing.join(', ')}`);
+    }
   }
 }

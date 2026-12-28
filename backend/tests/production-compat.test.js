@@ -52,6 +52,9 @@ test('REDIS_URL rediss:// enables TLS automatically', () => {
   assert.equal(args.url, 'rediss://default:secret@redis.example.com:6379');
   assert.deepEqual(args.options.tls, {});
   assert.equal(args.options.lazyConnect, true);
+  assert.equal(args.options.enableOfflineQueue, false);
+  assert.equal(args.options.host, undefined);
+  assert.equal(args.options.port, undefined);
 });
 
 test('local Redis host/port config stays intact when REDIS_URL is empty', () => {
@@ -66,6 +69,34 @@ test('local Redis host/port config stays intact when REDIS_URL is empty', () => 
   assert.equal(args.options.port, 6379);
   assert.equal(args.options.password, 'local');
   assert.equal(args.options.tls, undefined);
+  assert.equal(args.options.enableOfflineQueue, false);
+});
+
+test('rehearsal Redis config uses the authenticated loopback endpoint', () => {
+  const args = buildRedisClientArgs({
+    url: '',
+    host: '127.0.0.1',
+    port: 6380,
+    password: 'test-only-rehearsal-password',
+  });
+  assert.equal(args.url, null);
+  assert.equal(args.options.host, '127.0.0.1');
+  assert.equal(args.options.port, 6380);
+  assert.equal(args.options.password, 'test-only-rehearsal-password');
+  assert.equal(args.options.enableOfflineQueue, false);
+});
+
+test('invalid Redis URL or host/port fails without exposing the supplied URL', () => {
+  assert.throws(
+    () => buildRedisClientArgs({ url: 'redis://user:private-password@', host: '127.0.0.1', port: 6379 }),
+    (error) => error.code === 'REDIS_CONFIG_INVALID'
+      && !error.message.includes('private-password')
+      && !error.message.includes('redis://'),
+  );
+  assert.throws(
+    () => buildRedisClientArgs({ url: '', host: '', port: 70000 }),
+    { code: 'REDIS_CONFIG_INVALID' },
+  );
 });
 
 test('createMediaStorageAdapter defaults to local storage', () => {
@@ -205,4 +236,82 @@ test('Cloudflare worker fails closed when the API origin is missing or unsafe', 
     assert.match(await response.text(), /API service is not configured/);
     assert.equal(response.headers.get('cache-control'), 'no-store');
   }
+});
+
+test('assertProductionSecrets validates R2 settings when STORAGE_DRIVER=r2', async () => {
+  const { assertProductionSecrets } = await import('../src/config/env.js');
+  const baseProd = {
+    nodeEnv: 'production',
+    sessionSecret: 'a-strong-session-secret-for-tests',
+    email: { resendApiKey: 're_test_key', senderAddress: 'no-reply@example.test' },
+    redis: { url: 'rediss://default:secret@internal-redis.example:6379', host: '', port: 6379 },
+    storage: {
+      driver: 'r2',
+      r2: { accountId: '', endpoint: '', bucket: '', accessKeyId: '', secretAccessKey: '' },
+    },
+  };
+  assert.throws(
+    () => assertProductionSecrets(baseProd),
+    /R2 storage is enabled but missing required settings:.*R2_BUCKET.*R2_ACCESS_KEY_ID.*R2_SECRET_ACCESS_KEY/,
+  );
+
+  assert.doesNotThrow(() => assertProductionSecrets({
+    ...baseProd,
+    storage: {
+      driver: 'r2',
+      r2: {
+        accountId: 'acct123',
+        endpoint: '',
+        bucket: 'olw-media',
+        accessKeyId: 'ak_test',
+        secretAccessKey: 'sk_test',
+      },
+    },
+  }));
+});
+
+test('assertProductionSecrets rejects missing or localhost Redis in production', async () => {
+  const { assertProductionSecrets } = await import('../src/config/env.js');
+  const baseProd = {
+    nodeEnv: 'production',
+    sessionSecret: 'a-strong-session-secret-for-tests',
+    email: { resendApiKey: 're_test_key', senderAddress: 'no-reply@example.test' },
+    storage: { driver: 'local', r2: {} },
+  };
+  assert.throws(
+    () => assertProductionSecrets({ ...baseProd, redis: { url: '', host: '127.0.0.1', port: 6379 } }),
+    /REDIS_URL must be configured in production/,
+  );
+  assert.throws(
+    () => assertProductionSecrets({ ...baseProd, redis: { url: 'redis://127.0.0.1:6380', host: '', port: 6380 } }),
+    /REDIS_URL must not point to localhost in production/,
+  );
+});
+
+test('mediaController uses createMediaStorageAdapter instead of hardcoding LocalMediaStorageAdapter', async () => {
+  const source = await fs.readFile(new URL('../src/controllers/mediaController.js', import.meta.url), 'utf8');
+  assert.match(source, /createMediaStorageAdapter\(env\.storage,\s*storageRoot\)/);
+  assert.doesNotMatch(source, /new LocalMediaStorageAdapter\(storageRoot\)/);
+});
+
+test('render.yaml targets always-on paid starter plan with readiness health check', async () => {
+  const yaml = await fs.readFile(new URL('../../render.yaml', import.meta.url), 'utf8');
+  assert.match(yaml, /plan:\s*starter/);
+  assert.doesNotMatch(yaml, /plan:\s*free/);
+  assert.match(yaml, /healthCheckPath:\s*\/api\/health\/ready/);
+  assert.match(yaml, /key:\s*HOST[\s\S]*?value:\s*0\.0\.0\.0/);
+  assert.match(yaml, /key:\s*STORAGE_DRIVER[\s\S]*?value:\s*r2/);
+  assert.match(yaml, /type:\s*keyvalue/);
+  assert.match(yaml, /name:\s*our-little-world-redis/);
+  assert.match(yaml, /ipAllowList:\s*\[\]/);
+  assert.match(yaml, /maxmemoryPolicy:\s*noeviction/);
+  assert.match(yaml, /key:\s*REDIS_URL[\s\S]*?property:\s*connectionString/);
+});
+
+test('server exposes /api/health/ready and closes both dbPool and redis on shutdown', async () => {
+  const source = await fs.readFile(new URL('../src/server.js', import.meta.url), 'utf8');
+  assert.match(source, /app\.get\('\/api\/health\/ready'/);
+  assert.match(source, /dbPool\.end\(\)/);
+  assert.match(source, /closeRedis\(redis\)/);
+  assert.match(source, /corsError\.status = 403/);
 });

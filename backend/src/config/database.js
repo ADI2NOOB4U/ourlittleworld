@@ -1,5 +1,6 @@
 import mysql from 'mysql2/promise';
 import { env } from './env.js';
+import { buildMysqlTlsOptions } from './mysqlTls.js';
 
 export function buildPoolOptions(mysqlConfig = env.mysql) {
   const options = {
@@ -16,12 +17,8 @@ export function buildPoolOptions(mysqlConfig = env.mysql) {
     decimalNumbers: true,
     allowPublicKeyRetrieval: true,
   };
-  if (mysqlConfig.ssl) {
-    options.ssl = {
-      minVersion: 'TLSv1.2',
-      rejectUnauthorized: true,
-    };
-  }
+  const ssl = buildMysqlTlsOptions({ enabled: mysqlConfig.ssl, caPath: mysqlConfig.sslCa });
+  if (ssl) options.ssl = ssl;
   return options;
 }
 

@@ -4,15 +4,39 @@ import { redis } from '../config/redis.js';
 
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const TOKEN_REPLAY_TTL_SECONDS = 600;
+export const LOCAL_TURNSTILE_TEST_TOKEN = 'OLW-LOCAL-TURNSTILE-MOCK-ONLY';
+
+const LOCAL_MOCK_HOSTS = new Set(['127.0.0.1', 'localhost']);
+
+export function isLocalTurnstileMockEnabled(config = env) {
+  return config.nodeEnv === 'development'
+    && config.localTestMode === true
+    && config.turnstile.localMockRequested === true
+    && LOCAL_MOCK_HOSTS.has(config.host)
+    && config.mysql.database === 'our_little_world_rehearsal';
+}
 
 export function getTurnstilePublicConfig() {
+  const localMock = isLocalTurnstileMockEnabled();
   return {
-    enabled: Boolean(env.turnstile.siteKey && env.turnstile.secretKey),
-    siteKey: env.turnstile.siteKey || '',
+    enabled: localMock || Boolean(env.turnstile.siteKey && env.turnstile.secretKey),
+    localMock,
+    siteKey: localMock ? '' : env.turnstile.siteKey || '',
   };
 }
 
 export async function verifyTurnstileToken({ token, remoteIp = '' }) {
+  if (isLocalTurnstileMockEnabled()) {
+    const localToken = String(token || '').trim();
+    if (!localToken || localToken.length > 2048) {
+      return { ok: false, code: 'CAPTCHA_REQUIRED', message: 'Please complete the security check and try again.' };
+    }
+    if (localToken !== LOCAL_TURNSTILE_TEST_TOKEN) {
+      return { ok: false, code: 'CAPTCHA_FAILED', message: 'The local security test token is invalid.' };
+    }
+    return { ok: true };
+  }
+
   const secret = env.turnstile.secretKey;
   if (!secret) {
     return { ok: false, code: 'TURNSTILE_NOT_CONFIGURED', message: 'Security verification is not configured.' };
