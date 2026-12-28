@@ -34,7 +34,7 @@ function createCertificate(config, names, dateValue) {
   const divider = document.createElement("div");
   divider.className = "certificate-ornament";
   divider.setAttribute("aria-hidden", "true");
-  divider.innerHTML = '<span></span><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg><span></span>';
+  divider.innerHTML = '<span></span><svg viewBox="0 0 40 40" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21.5c-8 0-13-3.7-13-8.7C7 8.9 10 6 13.2 6c2.8 0 5 1.8 6.8 4.2C21.8 7.8 24 6 26.8 6 30 6 33 8.9 33 12.8c0 5-5 8.7-13 8.7Z"/><path d="M20 18c-4 0-7-2.4-7-5.1 0-2 1.5-3.7 3.5-3.7 1.5 0 2.6 1 3.5 2.2.9-1.2 2-2.2 3.5-2.2 2 0 3.5 1.7 3.5 3.7 0 2.7-3 5.1-7 5.1Zm0 3.5c-.4 4.5-.5 8.5 0 13.5m-.3-7c-4.2-3.2-8-3-10.6-.2 4 3 7.6 2.4 10.6.2Zm.3 3c4-3.8 8.6-4 11.2-1.2-4.2 3.2-7.5 3.3-11.2 1.2Z"/></svg><span></span>';
 
   const title = document.createElement("h2");
   title.textContent = config.certificateTitle || "Certificate of Bond — 2027";
@@ -46,10 +46,12 @@ function createCertificate(config, names, dateValue) {
   const namesLine = document.createElement("p");
   namesLine.className = "certificate-names";
   namesLine.textContent = [names.first, names.second].filter(Boolean).join(" & ") || "Two people, one little world";
+  namesLine.dir = "auto";
 
   const dateLine = document.createElement("p");
   dateLine.className = "certificate-date";
   dateLine.textContent = `${config.certificateDateLabel || "Chosen on"}: ${dateValue}`;
+  dateLine.dir = "auto";
 
   const acceptance = document.createElement("p");
   acceptance.className = "certificate-message";
@@ -117,24 +119,44 @@ function createCertificate(config, names, dateValue) {
   disclaimer.className = "certificate-disclaimer";
   disclaimer.textContent = config.certificateDisclaimer || "Legally invalid, emotionally binding 😂";
 
+  const signatures = document.createElement("div");
+  signatures.className = "certificate-signatures";
+  signatures.setAttribute("aria-label", "A place for two signatures");
+  [names.first || "With love", names.second || "For always"].forEach((name) => {
+    const signature = document.createElement("div");
+    signature.className = "certificate-signature";
+    const line = document.createElement("span");
+    line.setAttribute("aria-hidden", "true");
+    const label = document.createElement("small");
+    label.textContent = name;
+    label.dir = "auto";
+    signature.append(line, label);
+    signatures.append(signature);
+  });
+
   const actions = document.createElement("div");
   actions.className = "certificate-actions-bar";
 
   const replay = createButton(config.replayLabel || "Replay moment", "editor-reset proposal-replay");
   const print = createButton(config.printLabel || "Print / Save PDF", "entry-button proposal-print");
 
+  let printTimeout = null;
   print.addEventListener("click", () => {
+    if (printTimeout) window.clearTimeout(printTimeout);
     playPrinterFeed();
     certificate.classList.remove("is-printing");
     void certificate.offsetWidth;
     certificate.classList.add("is-printing");
-    window.setTimeout(() => {
+    printTimeout = window.setTimeout(() => {
+      printTimeout = null;
+      if (!certificate.isConnected) return;
+      certificate.classList.remove("is-printing");
       window.print();
     }, 620);
   });
 
   actions.append(replay, print);
-  certificate.append(crest, divider, title, special, namesLine, dateLine, acceptance, verifyWrap, finalMsg, disclaimer, actions);
+  certificate.append(crest, divider, title, special, namesLine, dateLine, acceptance, verifyWrap, finalMsg, signatures, disclaimer, actions);
 
   return certificate;
 }

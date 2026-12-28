@@ -30,13 +30,31 @@ function collectConfigMediaIds(cfg) {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const storageRoot = path.resolve(__dirname, '../../storage');
 
+function getLegacyPreviewPassword(rawConfig) {
+  const parsed = rawConfig
+    ? (typeof rawConfig === 'string' ? JSON.parse(rawConfig) : rawConfig)
+    : {};
+  const password = parsed?.password;
+  return password?.enabled && typeof password.placeholder === 'string'
+    ? password.placeholder.trim()
+    : '';
+}
+
 export async function createWebsite({ ownerId, title = 'Untitled website', draftConfig = null }) {
   const id = crypto.randomUUID();
+  const legacyPassword = getLegacyPreviewPassword(draftConfig);
+  const passwordHash = legacyPassword ? await bcrypt.hash(legacyPassword, 10) : null;
+  const passwordHint = legacyPassword && typeof draftConfig?.entry?.hint === 'string'
+    ? draftConfig.entry.hint.trim().slice(0, 255)
+    : null;
+  const cleanDraft = draftConfig
+    ? sanitizePublishedConfig(draftConfig, { passwordEnabled: Boolean(passwordHash), passwordHint: passwordHint || '' })
+    : null;
   await dbPool.execute(
     `INSERT INTO websites
-      (id, owner_id, title, status, draft_config)
-     VALUES (?, ?, ?, 'draft', CAST(? AS JSON))`,
-    [id, ownerId, title, draftConfig ? JSON.stringify(draftConfig) : null],
+      (id, owner_id, title, status, draft_config, preview_password_hash, preview_password_enabled, preview_password_hint)
+     VALUES (?, ?, ?, 'draft', CAST(? AS JSON), ?, ?, ?)`,
+    [id, ownerId, title, cleanDraft ? JSON.stringify(cleanDraft) : null, passwordHash, passwordHash ? 1 : 0, passwordHint],
   );
   return findWebsiteByOwner(id, ownerId);
 }
@@ -52,7 +70,22 @@ export async function findWebsiteByOwner(id, ownerId) {
      LIMIT 1`,
     [id, ownerId],
   );
-  return rows[0] || null;
+  const website = rows[0] || null;
+  if (!website) return null;
+  const passwordEnabled = Number(website.preview_password_enabled) === 1 && Boolean(website.has_preview_password);
+  if (website.draft_config) {
+    website.draft_config = sanitizePublishedConfig(website.draft_config, {
+      passwordEnabled,
+      passwordHint: website.preview_password_hint || '',
+    });
+  }
+  if (website.published_config) {
+    website.published_config = sanitizePublishedConfig(website.published_config, {
+      passwordEnabled,
+      passwordHint: website.preview_password_hint || '',
+    });
+  }
+  return website;
 }
 
 export async function listWebsitesByOwner(ownerId) {
@@ -80,9 +113,39 @@ export async function updateWebsiteByOwner(id, ownerId, updates) {
     }
   }
 
+  let draftConfig = updates.draftConfig;
+  let passwordUpdate = null;
+  if (draftConfig !== undefined) {
+    const [rows] = await dbPool.execute(
+      `SELECT preview_password_hash, preview_password_enabled, preview_password_hint
+       FROM websites WHERE id = ? AND owner_id = ? LIMIT 1`,
+      [id, ownerId],
+    );
+    const current = rows[0];
+    if (!current) return null;
+
+    const legacyPassword = getLegacyPreviewPassword(draftConfig);
+    const passwordEnabled = legacyPassword
+      ? true
+      : Number(current.preview_password_enabled) === 1 && Boolean(current.preview_password_hash);
+    const passwordHint = legacyPassword && typeof draftConfig?.entry?.hint === 'string'
+      ? draftConfig.entry.hint.trim().slice(0, 255)
+      : current.preview_password_hint || '';
+    draftConfig = sanitizePublishedConfig(draftConfig, { passwordEnabled, passwordHint });
+
+    if (legacyPassword) {
+      passwordUpdate = {
+        preview_password_hash: await bcrypt.hash(legacyPassword, 10),
+        preview_password_enabled: 1,
+        preview_password_hint: passwordHint || null,
+      };
+    }
+  }
+
   const allowed = {
     title: updates.title,
-    draft_config: updates.draftConfig === undefined ? undefined : JSON.stringify(updates.draftConfig),
+    draft_config: draftConfig === undefined ? undefined : JSON.stringify(draftConfig),
+    ...passwordUpdate,
   };
   const assignments = [];
   const params = [];
@@ -174,9 +237,13 @@ export function sanitizePublishedConfig(rawConfig, { passwordEnabled = false, pa
   return parsed;
 }
 
-export function generateGuestCode() {
-  const num = crypto.randomInt(1000, 10000);
-  return `GUEST-${num}`;
+export function generateGuestCode(excludedCode = '') {
+  const excluded = String(excludedCode || '').trim().toUpperCase();
+  let code = '';
+  do {
+    code = `GUEST-${crypto.randomInt(1000, 10000)}`;
+  } while (code === excluded);
+  return code;
 }
 
 export function getGuestAccessFromConfig(rawConfig) {
@@ -207,8 +274,8 @@ export async function setWebsiteGuestAccessByOwner(id, ownerId, { enabled, regen
 
   const current = getGuestAccessFromConfig(existing.draft_config);
   let nextCode = current.code;
-  if (regenerate || (enabled && !nextCode)) {
-    nextCode = generateGuestCode();
+  if (enabled && (regenerate || !current.enabled || !nextCode)) {
+    nextCode = generateGuestCode(current.code);
   }
   const nextGuest = { enabled: Boolean(enabled), code: nextCode };
 
@@ -275,13 +342,18 @@ export async function publishWebsiteByOwner(id, ownerId) {
   const slug = website.slug || `${slugify(website.title)}-${crypto.randomBytes(4).toString('hex')}`;
 
   // Migrate any legacy plaintext password from draft_config on publish
-  const rawDraft = website.draft_config
-    ? (typeof website.draft_config === 'string' ? JSON.parse(website.draft_config) : website.draft_config)
+  const [draftRows] = await dbPool.execute(
+    'SELECT draft_config FROM websites WHERE id = ? AND owner_id = ? LIMIT 1',
+    [id, ownerId],
+  );
+  const rawDraft = draftRows[0]?.draft_config
+    ? (typeof draftRows[0].draft_config === 'string' ? JSON.parse(draftRows[0].draft_config) : draftRows[0].draft_config)
     : {};
-  let pwEnabled = Boolean(website.preview_password_enabled);
+  let pwEnabled = Number(website.preview_password_enabled) === 1 && Boolean(website.has_preview_password);
   let pwHint = website.preview_password_hint || '';
-  if (!website.has_preview_password && rawDraft?.password?.enabled && rawDraft?.password?.placeholder) {
-    const legacyHash = await bcrypt.hash(String(rawDraft.password.placeholder).trim(), 10);
+  const legacyPassword = getLegacyPreviewPassword(rawDraft);
+  if (!website.has_preview_password && legacyPassword) {
+    const legacyHash = await bcrypt.hash(legacyPassword, 10);
     pwEnabled = true;
     pwHint = rawDraft?.entry?.hint || pwHint;
     await dbPool.execute(
@@ -290,12 +362,14 @@ export async function publishWebsiteByOwner(id, ownerId) {
     );
   }
 
+  const cleanDraft = sanitizePublishedConfig(rawDraft, { passwordEnabled: pwEnabled, passwordHint: pwHint });
   const cleanPublished = sanitizePublishedConfig(rawDraft, { passwordEnabled: pwEnabled, passwordHint: pwHint });
   await dbPool.execute(
     `UPDATE websites
-     SET slug = ?, status = 'published', published_config = CAST(? AS JSON), published_at = CURRENT_TIMESTAMP(3)
+     SET slug = ?, status = 'published', draft_config = CAST(? AS JSON),
+         published_config = CAST(? AS JSON), published_at = CURRENT_TIMESTAMP(3)
      WHERE id = ? AND owner_id = ?`,
-    [slug, JSON.stringify(cleanPublished), id, ownerId],
+    [slug, JSON.stringify(cleanDraft), JSON.stringify(cleanPublished), id, ownerId],
   );
   await syncPublishedTracks(id, ownerId, true);
   await syncPublishedPageAssignments(id, ownerId, true);

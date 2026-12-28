@@ -1463,6 +1463,11 @@
 }
 
 @media (max-width: 47.999rem) {
+  .landing-nav {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
   .scroll-film-poster {
     object-position: 50% 50%;
   }

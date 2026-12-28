@@ -586,6 +586,16 @@ canvas {
   }
 }
 
+@media (max-width: 47.999rem) {
+  body {
+    background-attachment: scroll;
+  }
+
+  body::before {
+    display: none;
+  }
+}
+
 @supports (height: 100dvh) {
   .auth-card {
     max-height: calc(100dvh - 1.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));

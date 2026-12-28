@@ -2,36 +2,51 @@ import { SUPPORT_CONFIG } from "../data/support-config.js";
 
 const PUBLIC_ROUTES = new Set(["feedback", "contact", "support"]);
 const UPI_PLACEHOLDER = "ADD_YOUR_UPI_ID";
+const copyFeedbackTimers = new WeakMap();
 
 import { getApiBase } from "./api-base.js";
 import { createTurnstileWidget } from "./turnstile.js";
 
 function apiBase() {
-  return getApiBase() || "http://127.0.0.1:3001";
+  return getApiBase();
 }
 
 async function copyText(text, button) {
+  let copied = false;
   try {
     await navigator.clipboard.writeText(text);
+    copied = true;
   } catch {
-    const textarea = document.createElement("textarea");
-    textarea.value = text;
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    document.body.append(textarea);
-    textarea.select();
-    document.execCommand("copy");
-    textarea.remove();
+    try {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.append(textarea);
+      try {
+        textarea.select();
+        copied = document.execCommand("copy");
+      } finally {
+        textarea.remove();
+      }
+    } catch {
+      copied = false;
+    }
   }
-  if (button) {
-    const original = button.textContent;
-    button.textContent = "Copied";
-    button.classList.add("is-copied");
-    setTimeout(() => {
-      button.textContent = original;
-      button.classList.remove("is-copied");
-    }, 1800);
-  }
+  if (!button) return copied;
+
+  if (!button.dataset.copyOriginalText) button.dataset.copyOriginalText = button.textContent;
+  const original = button.dataset.copyOriginalText;
+  const previousTimer = copyFeedbackTimers.get(button);
+  if (previousTimer) window.clearTimeout(previousTimer);
+  button.textContent = copied ? "Copied" : "Copy unavailable";
+  button.classList.toggle("is-copied", copied);
+  copyFeedbackTimers.set(button, window.setTimeout(() => {
+    button.textContent = original;
+    button.classList.remove("is-copied");
+    copyFeedbackTimers.delete(button);
+  }, 1800));
+  return copied;
 }
 
 function initRouteSections() {

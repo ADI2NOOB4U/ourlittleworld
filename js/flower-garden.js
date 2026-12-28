@@ -163,7 +163,7 @@ function createBotanicalSvg(flowerId, palette, showLanguages, onPetalSelect) {
   const svg = svgEl("svg", {
     class: `botanical-svg ${palette.lightTextOnPetal ? "is-rich-petal" : "is-soft-petal"}`,
     viewBox: "0 0 460 500",
-    role: "img",
+    role: "group",
     "aria-label": `Animated ${flowerId} blooming with 50 languages of I love you`,
   });
 
@@ -193,11 +193,7 @@ function createBotanicalSvg(flowerId, palette, showLanguages, onPetalSelect) {
     svgEl("stop", { offset: "100%", "stop-color": "transparent" }),
   ]);
 
-  const shadowFilter = svgEl("filter", { id: `${uid}-shadow`, x: "-20%", y: "-20%", width: "140%", height: "140%" }, [
-    svgEl("feDropShadow", { dx: "0", dy: "3", stdDeviation: "3.5", "flood-color": "#000000", "flood-opacity": "0.32" }),
-  ]);
-
-  defs.append(petalGrad, outerPetalGrad, leafGrad, haloGrad, shadowFilter);
+  defs.append(petalGrad, outerPetalGrad, leafGrad, haloGrad);
   svg.append(defs);
 
   // Stage 1: Atmospheric glow & seed base
@@ -276,10 +272,14 @@ function createBotanicalSvg(flowerId, palette, showLanguages, onPetalSelect) {
     { count: 8, len: flowerId === "sunflower" ? 74 : 64, wid: flowerId === "sunflower" ? 20 : 34, offset: 22, fill: `url(#${uid}-petal)` },
   ];
 
-  const bloomCrown = svgEl("g", { class: "fg-bloom-crown", filter: `url(#${uid}-shadow)` });
+  const bloomCrown = svgEl("g", { class: "fg-bloom-crown" });
   let langIndex = 0;
 
   whorls.forEach((whorl, wIdx) => {
+    const whorlGroup = svgEl("g", {
+      class: `fg-whorl fg-whorl-${wIdx}`,
+      style: `--whorl-delay:${wIdx * 190}ms;`,
+    });
     const localCy = flowerId === "tulip" ? cy + 28 - wIdx * 12 : cy;
     for (let i = 0; i < whorl.count; i += 1) {
       const entry = LOVE_LANGUAGES_50[langIndex % LOVE_LANGUAGES_50.length];
@@ -294,11 +294,10 @@ function createBotanicalSvg(flowerId, palette, showLanguages, onPetalSelect) {
       const geom = buildPetalGeometry(flowerId, len, wid, langIndex);
 
       const petalGroup = svgEl("g", {
-        class: `fg-petal fg-whorl-${wIdx}`,
+        class: "fg-petal",
         tabindex: "0",
         role: "button",
         "aria-label": `${entry.lang}: ${entry.phrase}`,
-        style: `--petal-delay:${(wIdx * 360 + i * 32)}ms; --petal-rot:${angle}deg;`,
       });
 
       const petalShape = svgEl("path", {
@@ -356,9 +355,10 @@ function createBotanicalSvg(flowerId, palette, showLanguages, onPetalSelect) {
         }
       });
 
-      bloomCrown.append(petalGroup);
+      whorlGroup.append(petalGroup);
       langIndex += 1;
     }
+    bloomCrown.append(whorlGroup);
   });
 
   svg.append(bloomCrown);
@@ -431,6 +431,12 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
     timers: [],
     selectedLangId: null,
     themeObserver: null,
+    particleRaf: null,
+    particleObserver: null,
+    particleResizeObserver: null,
+    onResize: null,
+    resumeParticles: null,
+    mount,
   };
   gardenStates.set(websiteKey, state);
 
@@ -570,63 +576,120 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
     return svg;
   }
 
-  // Lightweight ambient particle canvas (capped 150 desktop / 70 mobile)
+  // Keep ambient motion lightweight on compact and memory-constrained devices.
   function startParticles() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const isMob = window.matchMedia("(max-width: 47.999rem)").matches;
-    const cap = isMob ? 40 : 72; // well under 70 mobile / 150 desktop caps
-    const particles = Array.from({ length: cap }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      r: 0.7 + Math.random() * 1.4,
-      vy: 0.008 + Math.random() * 0.016,
-      vx: (Math.random() - 0.5) * 0.006,
-      a: 0.14 + Math.random() * 0.34,
-    }));
-
+    const compact = window.matchMedia("(max-width: 47.999rem)").matches;
+    const constrained = compact
+      || (navigator.deviceMemory > 0 && navigator.deviceMemory <= 4)
+      || (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4);
+    const particleGroups = [[], [], []];
+    Array.from({ length: constrained ? 18 : 36 }, () => {
+      const group = Math.floor(Math.random() * particleGroups.length);
+      const particle = {
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.7 + Math.random() * 1.4,
+        vy: 0.008 + Math.random() * 0.016,
+        vx: (Math.random() - 0.5) * 0.006,
+      };
+      particleGroups[group].push(particle);
+      return particle;
+    });
     let inView = true;
-    const draw = () => {
-      state.particleRaf = null;
-      if (state.paused || document.hidden || !inView) return;
+    let width = 0;
+    let height = 0;
+    let lastFrame = 0;
+    const dpr = Math.min(window.devicePixelRatio || 1, constrained ? 1 : 1.5);
+    const particleFrameInterval = 1000 / 30;
+    const ctx = particleCanvas.getContext("2d", { alpha: true });
+    if (!ctx) return;
+
+    function resizeCanvas() {
       const rect = svgHost.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.round(rect.width * dpr);
-      const h = Math.round(rect.height * dpr);
-      if (particleCanvas.width !== w || particleCanvas.height !== h) {
-        particleCanvas.width = w;
-        particleCanvas.height = h;
+      if (!rect.width || !rect.height) {
+        width = 0;
+        height = 0;
+        return false;
       }
-      const ctx = particleCanvas.getContext("2d");
-      if (!ctx) return;
-      ctx.clearRect(0, 0, w, h);
+      width = rect.width;
+      height = rect.height;
+      const pixelWidth = Math.round(width * dpr);
+      const pixelHeight = Math.round(height * dpr);
+      if (particleCanvas.width !== pixelWidth || particleCanvas.height !== pixelHeight) {
+        particleCanvas.width = pixelWidth;
+        particleCanvas.height = pixelHeight;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      return true;
+    }
+
+    function stopParticles() {
+      if (state.particleRaf) cancelAnimationFrame(state.particleRaf);
+      state.particleRaf = null;
+      lastFrame = 0;
+    }
+
+    const draw = (timestamp) => {
+      state.particleRaf = null;
+      if (state.paused || document.hidden || !inView || !width || !height) {
+        lastFrame = 0;
+        return;
+      }
+      if (lastFrame && timestamp - lastFrame < particleFrameInterval) {
+        state.particleRaf = requestAnimationFrame(draw);
+        return;
+      }
+      const frameStep = lastFrame ? Math.min((timestamp - lastFrame) / 16.67, 2) : 1;
+      lastFrame = timestamp;
+      ctx.clearRect(0, 0, width, height);
       const palette = resolvePalette(config?.palette, state.flower);
       ctx.fillStyle = palette.rim;
-      particles.forEach((p) => {
-        p.y -= p.vy * 0.04;
-        p.x += p.vx * 0.04;
-        if (p.y < -0.02) { p.y = 1.02; p.x = Math.random(); }
-        if (p.x < 0) p.x = 1;
-        if (p.x > 1) p.x = 0;
-        ctx.globalAlpha = p.a;
+      particleGroups.forEach((group, index) => {
         ctx.beginPath();
-        ctx.arc(p.x * w, p.y * h, p.r * dpr, 0, Math.PI * 2);
+        group.forEach((particle) => {
+          particle.y -= particle.vy * 0.04 * frameStep;
+          particle.x += particle.vx * 0.04 * frameStep;
+          if (particle.y < -0.02) { particle.y = 1.02; particle.x = Math.random(); }
+          if (particle.x < 0) particle.x = 1;
+          if (particle.x > 1) particle.x = 0;
+          ctx.moveTo(particle.x * width + particle.r, particle.y * height);
+          ctx.arc(particle.x * width, particle.y * height, particle.r, 0, Math.PI * 2);
+        });
+        ctx.globalAlpha = [0.2, 0.34, 0.48][index];
         ctx.fill();
       });
+      ctx.globalAlpha = 1;
       state.particleRaf = requestAnimationFrame(draw);
     };
 
     const resume = () => {
-      if (!state.particleRaf && !state.paused && !document.hidden && inView) {
+      if (!state.particleRaf && !state.paused && !document.hidden && inView && width && height) {
         state.particleRaf = requestAnimationFrame(draw);
       }
     };
 
-    state.onVisChange = resume;
-    document.addEventListener("visibilitychange", resume);
+    state.onVisChange = () => {
+      stageWrap.classList.toggle("is-page-hidden", document.hidden);
+      if (document.hidden) stopParticles();
+      else resume();
+    };
+    stageWrap.classList.toggle("is-page-hidden", document.hidden);
+    document.addEventListener("visibilitychange", state.onVisChange);
+    state.onResize = () => {
+      if (resizeCanvas()) resume();
+    };
+    if ("ResizeObserver" in window) {
+      state.particleResizeObserver = new ResizeObserver(state.onResize);
+      state.particleResizeObserver.observe(svgHost);
+    } else {
+      window.addEventListener("resize", state.onResize);
+    }
+    resizeCanvas();
     if ("IntersectionObserver" in window) {
       state.particleObserver = new IntersectionObserver((entries) => {
         inView = entries.some((e) => e.isIntersecting);
+        if (!inView) stopParticles();
         resume();
       }, { threshold: 0.05 });
       state.particleObserver.observe(svgHost);
@@ -640,6 +703,7 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
     state.paused = false;
     pauseBtn.textContent = "Pause";
     stageWrap.classList.remove("is-paused");
+    state.resumeParticles?.();
     detailCard.hidden = true;
 
     const svg = renderSvg();
@@ -662,7 +726,6 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
     }
 
     subtitleEl.classList.remove("is-visible");
-    void svg.offsetWidth;
     svg.classList.add("is-blooming");
     state.bloomed = false;
 
@@ -717,6 +780,14 @@ export function cancelFlowerGarden(websiteKey) {
     state.particleObserver.disconnect();
     state.particleObserver = null;
   }
+  if (state.particleResizeObserver) {
+    state.particleResizeObserver.disconnect();
+    state.particleResizeObserver = null;
+  }
+  if (state.onResize) {
+    window.removeEventListener("resize", state.onResize);
+    state.onResize = null;
+  }
   if (state.onVisChange) {
     document.removeEventListener("visibilitychange", state.onVisChange);
     state.onVisChange = null;
@@ -725,4 +796,6 @@ export function cancelFlowerGarden(websiteKey) {
     state.themeObserver.disconnect();
     state.themeObserver = null;
   }
+  state.mount?.replaceChildren();
+  gardenStates.delete(websiteKey);
 }

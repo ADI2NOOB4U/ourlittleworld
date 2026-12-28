@@ -183,9 +183,33 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && mobileMenu && !mobileMenu.hidden) {
+    if (!mobileMenu || mobileMenu.hidden) return;
+
+    if (e.key === "Escape") {
       e.preventDefault();
       closeMobileMenu({ restoreFocus: true });
+      return;
+    }
+
+    if (e.key === "Tab") {
+      const focusable = [...mobileMenu.querySelectorAll(
+        "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])",
+      )].filter((el) => !el.hidden && el.getClientRects().length);
+      if (!focusable.length) {
+        e.preventDefault();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const focusOutsideMenu = !mobileMenu.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || focusOutsideMenu)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || focusOutsideMenu)) {
+        e.preventDefault();
+        first.focus();
+      }
     }
   });
 }

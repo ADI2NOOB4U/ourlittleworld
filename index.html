@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0e080c">
-  <meta name="api-base" content="http://127.0.0.1:3001">
+  <meta name="api-base" content="">
   <meta name="google-client-id" content="">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
@@ -36,10 +36,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="css/base.css?v=4">
-  <link rel="stylesheet" href="css/layout.css?v=4">
-  <link rel="stylesheet" href="css/animations.css?v=4">
-  <link rel="stylesheet" href="css/platform.css?v=4">
+  <link rel="stylesheet" href="css/base.css?v=5">
+  <link rel="stylesheet" href="css/layout.css?v=11">
+  <link rel="stylesheet" href="css/animations.css?v=10">
+  <link rel="stylesheet" href="css/platform.css?v=5">
   <link rel="stylesheet" href="css/public-pages.css?v=4">
 
   <script type="application/ld+json">
@@ -102,7 +102,10 @@
 </head>
 <body>
   <div class="scroll-film-background" id="scroll-film-background" aria-hidden="true" hidden>
-    <img id="scroll-film-poster" class="scroll-film-poster" src="assets/images/scroll-film/ezgif-frame-001.jpg" alt="" loading="eager" decoding="async">
+    <picture>
+      <source media="(max-width: 47.999rem)" srcset="assets/images/scroll-film/mobile/ezgif-frame-001.webp" type="image/webp">
+      <img id="scroll-film-poster" class="scroll-film-poster" src="assets/images/scroll-film/ezgif-frame-001.jpg" alt="" loading="eager" decoding="async">
+    </picture>
     <canvas id="scroll-film-canvas"></canvas>
     <div class="scroll-film-vignette"></div>
   </div>
@@ -163,12 +166,13 @@
           <button class="entry-button" type="submit">Open our world</button>
 
           <div class="entry-guest-card" id="entry-guest-card" hidden>
-            <p class="entry-guest-heading">Visiting as a guest?</p>
-            <p class="entry-guest-sub">Have a personal passcode? Enter it above.<br>Just visiting? Use the guest passcode below.</p>
+            <p class="entry-guest-heading">Just visiting as a guest? Use this guest passcode.</p>
+            <p class="entry-guest-sub">Read it here or copy it, then type it into the passcode field above. Guest access is view-only.</p>
             <div class="entry-guest-code-row">
               <code class="entry-guest-code" id="entry-guest-code"></code>
-              <button class="editor-reset entry-guest-copy" id="entry-guest-copy" type="button">Copy Guest Passcode</button>
+              <button class="editor-reset entry-guest-copy" id="entry-guest-copy" type="button">Copy guest passcode</button>
             </div>
+            <p class="entry-guest-copy-status" id="entry-guest-copy-status" role="status" aria-live="polite"></p>
           </div>
         </form>
       </div>
@@ -1759,6 +1763,6 @@
       </div>
     </aside>
   </div>
-  <script type="module" src="js/app.js?v=2"></script>
+  <script type="module" src="js/app.js?v=4"></script>
 </body>
 </html>

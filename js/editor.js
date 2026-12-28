@@ -2058,7 +2058,7 @@ export function initEditor({
           const guestCodeReadout = el("input", {
             type: "text",
             readonly: "readonly",
-            value: ga.code || "(enable to generate)",
+            value: ga.enabled && ga.code ? ga.code : "(disabled; previous code invalid)",
             "aria-label": "Current guest passcode",
           });
 
@@ -2078,7 +2078,9 @@ export function initEditor({
               if (!res.ok) throw new Error(data?.message || "Could not update guest access.");
               config.guestAccess = data.guestAccess;
               guestToggle.checked = Boolean(data.guestAccess.enabled);
-              guestCodeReadout.value = data.guestAccess.code || "(none)";
+              guestCodeReadout.value = data.guestAccess.enabled
+                ? data.guestAccess.code || "(enable to generate)"
+                : "(disabled; previous code invalid)";
               guestStatus.textContent = data.guestAccess.enabled
                 ? `Guest access is ON. Current guest code: ${data.guestAccess.code}. Anyone who opens the entry page can see this code.`
                 : "Guest access is OFF. Previous guest codes no longer work.";

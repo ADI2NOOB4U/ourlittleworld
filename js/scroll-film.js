@@ -8,7 +8,7 @@
  * Mobile-first performance strategy:
  * - Shows ezgif-frame-001.jpg immediately as static poster (no layout shift).
  * - Never downloads all 180 frames (~50 MB) upfront.
- * - Loads every 12th keyframe first (16 frames) once near viewport.
+ * - Waits for the first scroll before fetching keyframes.
  * - Progressively fetches only a small sliding window around scroll position.
  * - Keeps bounded decoded ImageBitmap LRU cache (14 mobile / 24 desktop),
  *   calling .close() on evicted bitmaps immediately.
@@ -27,8 +27,8 @@ function getAnimationTier() {
   if (navigator.deviceMemory && navigator.deviceMemory <= 2) return "mobile";
   if (conn?.saveData || /(^|-)2g$/.test(effectiveType) || effectiveType === "slow-2g") return "mobile";
   if (effectiveType === "2g" || effectiveType === "3g") return "mobile";
-  if (effectiveType === "4g" && window.matchMedia("(max-width: 47.999rem)").matches) return "compact";
-  if (window.matchMedia("(max-width: 47.999rem)").matches) return "compact";
+  if (window.matchMedia("(max-width: 47.999rem)").matches) return "mobile";
+  if (window.matchMedia("(max-width: 60rem)").matches) return "compact";
   return "original";
 }
 
@@ -121,7 +121,6 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
 
   let destroyed = false;
   let rafId = null;
-  let observer = null;
   let loadStarted = false;
   let targetFrame = 1;
   let currentFrameFloat = 1;
@@ -340,6 +339,7 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
 
   function onScroll() {
     if (destroyed || section.classList.contains("is-fallback")) return;
+    if (!loadStarted) startProgressiveLoad();
     if (!rafId) rafId = requestAnimationFrame(tick);
     if (queueTimer) clearTimeout(queueTimer);
     queueTimer = window.setTimeout(() => queueNearbyFrames(targetFrame), 90);
@@ -362,10 +362,8 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
     if (stickyWrap) stickyWrap.hidden = false;
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
-    startProgressiveLoad();
-    // Preload frame 001 quietly right away so poster renders crisp
-    fetchFrame(1);
-    tick();
+    updateCaption(getProgress());
+    if (window.scrollY > 0) onScroll();
   }
 
   skipLink?.addEventListener("click", onSkip);
@@ -375,7 +373,6 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
     section.hidden = true;
     if (rafId) cancelAnimationFrame(rafId);
     if (queueTimer) clearTimeout(queueTimer);
-    observer?.disconnect();
     window.removeEventListener("scroll", onScroll);
     window.removeEventListener("resize", onResize);
     skipLink?.removeEventListener("click", onSkip);

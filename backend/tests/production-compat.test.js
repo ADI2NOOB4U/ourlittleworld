@@ -5,6 +5,13 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { buildPoolOptions } from '../src/config/database.js';
 import { buildRedisClientArgs } from '../src/config/redis.js';
+import { handleRequest } from '../../worker.mjs';
+
+test('production frontend source uses the same-origin API base', async () => {
+  const html = await fs.readFile(new URL('../../index.html', import.meta.url), 'utf8');
+  assert.match(html, /<meta name="api-base" content="">/);
+  assert.doesNotMatch(html, /<meta name="api-base" content="https?:\/\/(?:127\.0\.0\.1|localhost)/i);
+});
 import {
   LocalMediaStorageAdapter,
   R2MediaStorageAdapter,
@@ -138,5 +145,64 @@ test('dev auth routes are disabled when NODE_ENV=production', async () => {
   } finally {
     process.env.NODE_ENV = prevEnv;
     process.env.LOCAL_TEST_MODE = prevTest;
+  }
+});
+
+test('Cloudflare worker serves frontend requests through the assets binding', async () => {
+  let assetRequest = null;
+  const response = await handleRequest(
+    new Request('https://ourlittleworld.example/'),
+    { ASSETS: { fetch: async (request) => { assetRequest = request; return new Response('frontend'); } } },
+  );
+
+  assert.equal(await response.text(), 'frontend');
+  assert.equal(assetRequest.url, 'https://ourlittleworld.example/');
+});
+
+test('Cloudflare worker proxies API requests to a validated HTTPS origin', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    let upstreamRequest = null;
+    globalThis.fetch = async (request) => {
+      upstreamRequest = request;
+      return new Response('ok', { status: 200 });
+    };
+
+    const request = new Request('https://ourlittleworld.example/api/auth/login?flow=creator', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://ourlittleworld.example',
+        Cookie: 'olw_csrf=test-token',
+        'X-CSRF-Token': 'test-token',
+      },
+      body: JSON.stringify({ email: 'creator@example.test', password: 'not-a-real-password' }),
+    });
+    const response = await handleRequest(request, {
+      API_ORIGIN: 'https://api.example.test',
+      ASSETS: { fetch: async () => new Response('unexpected asset request', { status: 500 }) },
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(upstreamRequest.url, 'https://api.example.test/api/auth/login?flow=creator');
+    assert.equal(upstreamRequest.method, 'POST');
+    assert.equal(upstreamRequest.headers.get('origin'), 'https://ourlittleworld.example');
+    assert.equal(upstreamRequest.headers.get('cookie'), 'olw_csrf=test-token');
+    assert.equal(upstreamRequest.headers.get('x-csrf-token'), 'test-token');
+    assert.deepEqual(await upstreamRequest.json(), { email: 'creator@example.test', password: 'not-a-real-password' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('Cloudflare worker fails closed when the API origin is missing or unsafe', async () => {
+  for (const API_ORIGIN of ['', 'http://api.example.test', 'https://api.example.test/private']) {
+    const response = await handleRequest(
+      new Request('https://ourlittleworld.example/api/health'),
+      { API_ORIGIN, ASSETS: { fetch: async () => new Response('unexpected asset request') } },
+    );
+    assert.equal(response.status, 503);
+    assert.match(await response.text(), /API service is not configured/);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
   }
 });

@@ -50,34 +50,55 @@ soundtracks, games and hand-built animation, written in vanilla HTML, CSS and Ja
 ## Live application
 
 > [!NOTE]
-> The project is not yet deployed. Replace the placeholders below when it is.
+> The static frontend is deployed at the Workers URL below. Backend connectivity and production account flows still depend on environment configuration and have not been verified from this repository.
 
 | | |
 |---|---|
-| **Live demo** | `[ LIVE DEMO — ADD DEPLOYMENT URL ]` |
+| **Live demo** | [ourlittleworld.adityasam2007.workers.dev](https://ourlittleworld.adityasam2007.workers.dev) |
 | **Production website** | `[ PRODUCTION WEBSITE URL ]` |
 | **Demo video** | `[ PROJECT DEMO VIDEO URL ]` |
-| **Screenshots** | `[ SCREENSHOTS DIRECTORY ]` (suggested: `docs/screenshots/`) |
+| **Screenshots** | [`assets/screenshots/`](assets/screenshots/) |
 
-### Preview
+### Visual showcase
 
-| View | Screenshot | Motion |
-|---|---|---|
-| Homepage | *coming soon* | *GIF: scroll film* |
-| Creator dashboard | *coming soon* | |
-| Website editor | *coming soon* | *GIF: live preview while typing* |
-| Recipient experience | *coming soon* | *GIF: breaking the wax seal* |
-| Mobile | *coming soon* | *GIF: heart to rose* |
-
-<!-- After adding the files, delete the table above and remove these comment markers.
-<p align="center">
-  <img src="docs/screenshots/homepage.png" alt="Homepage" width="49%">
-  <img src="docs/screenshots/dashboard.png" alt="Creator dashboard" width="49%">
-  <img src="docs/screenshots/editor.png" alt="Website editor" width="49%">
-  <img src="docs/screenshots/recipient-entry.png" alt="Recipient entry screen" width="49%">
-  <img src="docs/screenshots/mobile.png" alt="Mobile view" width="30%">
-</p>
--->
+<table>
+<tr>
+<td width="50%" valign="top">
+<h3>Homepage</h3>
+<img src="assets/screenshots/homepage.png" alt="Our Little World landing page with its romantic hero and feature previews" width="100%">
+<p>A first look at the keepsake-site experience.</p>
+</td>
+<td width="50%" valign="top">
+<h3>Creator dashboard</h3>
+<img src="assets/screenshots/creator-dashboard.png" alt="Creator dashboard showing website projects and creation controls" width="100%">
+<p>Manage, preview and open personal website projects.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<h3>Website editor</h3>
+<img src="assets/screenshots/website-editor.png" alt="Website editor with customization controls and a live website preview" width="100%">
+<p>Shape the story and see the site take form in the studio.</p>
+</td>
+<td width="50%" valign="top">
+<h3>Recipient preview</h3>
+<img src="assets/screenshots/recipient-experience.png" alt="Recipient view of a personalized Our Little World website" width="100%">
+<p>The finished, recipient-facing keepsake.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<h3>Recipient entry</h3>
+<img src="assets/screenshots/recipient-entry.png" alt="Recipient entry screen before opening a personalized website" width="100%">
+<p>The welcome gate before entering a private site.</p>
+</td>
+<td width="50%" valign="top">
+<h3>Mobile homepage</h3>
+<img src="assets/screenshots/mobile-homepage.png" alt="Mobile layout of the Our Little World homepage" width="100%">
+<p>A narrow-screen view of the landing experience.</p>
+</td>
+</tr>
+</table>
 
 ---
 
@@ -91,10 +112,10 @@ A love letter in a chat thread gets buried. **Our Little World** gives it a plac
 
 1. Create an account.
 2. Start from a template and edit it in the Creator Studio.
-3. Copy a share link. The website's content travels inside the link itself.
+3. Publish a recipient site or share a portable link. Portable links encode their content in the URL; published sites use server-backed access controls.
 
 > [!IMPORTANT]
-> **Current scope.** The backend handles **accounts and sessions only**. Website drafts and uploaded media live in the creator's browser. Text, settings and external media URLs travel in a share link; **uploaded photos and audio do not**. Server-side publishing is on the [roadmap](#roadmap).
+> **Current scope.** The backend supports creator accounts, server-backed website drafts, publishing, guest passcodes and media routes. Guest passcodes are deliberately visible to anyone on the published entry page and grant recipient access only; the creator's private passcode is separate. Portable `?w=` links are encoded, not encrypted, and should not be used to protect secrets.
 
 ---
 
@@ -161,8 +182,8 @@ A love letter in a chat thread gets buried. **Our Little World** gives it a plac
 | Export / import website JSON | ✅ |
 | Print or save the certificate as PDF | ✅ |
 | Download a pose composition (PNG) | ✅ |
-| Email invitations, QR codes, WhatsApp or native share sheet, gift cards | Not implemented |
-| Guest accounts or server-enforced recipient permissions | Not implemented |
+| Email invitations, QR codes, WhatsApp or native share sheet, gift cards | ✅ (email delivery requires provider configuration; development mode has a fallback) |
+| Guest passcode for a published website | ✅ Creator-controlled, publicly displayed, view-only recipient access; separate from the private passcode |
 
 ---
 
@@ -334,20 +355,26 @@ flowchart LR
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#f5ebe6','primaryTextColor':'#3d0f1c','primaryBorderColor':'#8e3b4f','lineColor':'#b55d6e'}}}%%
 flowchart LR
-    U([Creator or recipient]) --> FE
+    U([Creator or recipient]) -->|HTTPS| CF
+    CF -->|HTML, modules and assets| FE
+    FE -->|same-origin /api/*| CF
+    CF -->|HTTPS API_ORIGIN| API
     subgraph Browser
         FE[Static frontend<br/>ES modules]
-        LS[(localStorage<br/>drafts)]
-        IDB[(IndexedDB<br/>media)]
+        LS[(localStorage<br/>local drafts)]
+        IDB[(IndexedDB<br/>local media)]
         FE <--> LS
         FE <--> IDB
     end
-    FE -->|auth only| API
+    subgraph Edge
+        CF[Cloudflare Worker<br/>static assets and API proxy]
+    end
     subgraph Server
         API[Express API] --> MW[CORS, Helmet, CSRF, validation]
-        MW --> SVC[Auth, session and<br/>rate-limit services]
-        SVC --> DB[(MySQL<br/>users)]
+        MW --> SVC[Auth, website, media<br/>and recipient routes]
+        SVC --> DB[(MySQL<br/>users, websites, media)]
         SVC --> R[(Redis<br/>sessions, limits)]
+        SVC --> MS[Private local media storage]
     end
 ```
 
@@ -376,7 +403,7 @@ sequenceDiagram
     A-->>B: User profile
 ```
 
-Email verification is **not** implemented; the database column exists but nothing sets it.
+Creator accounts, website records and media metadata are stored server-side. Local drafts and portable websites can also use browser storage.
 
 ### Creating and publishing
 
@@ -384,56 +411,65 @@ Email verification is **not** implemented; the database column exists but nothin
 flowchart TD
     A[Creator] --> B[Pick template]
     B --> C[Creator Studio]
-    C -->|350 ms debounce| D[(localStorage)]
-    C --> E[Live preview]
-    C --> F[Publish]
-    F --> G[Mark draft published]
-    G --> H[Remove local media IDs]
-    H --> I[Keep only differences from defaults]
-    I --> J[Base64url into ?w= link]
+    C -->|Local autosave| D[(Browser storage)]
+    C -->|Save draft and upload media| E[Authenticated API]
+    E --> F[(MySQL website draft)]
+    E --> G[(Private media storage)]
+    C --> H[Publish request]
+    H --> E
+    E --> I[Copy draft to published config]
+    I --> J[Recipient URL: ?public=slug]
     J --> K[Recipient]
+    C --> L[Portable share]
+    L --> M[Encode config into ?w= URL]
+    M --> N[Recipient browser decodes content]
 ```
 
 ### Recipient access
 
 ```mermaid
 flowchart TD
-    A[Open shared link] --> B[Decode content in browser]
-    B --> C[Merge with defaults]
-    C --> D{Entry screen and secret word on?}
-    D -- No --> G[Website]
-    D -- Yes --> E[Tap to begin]
-    E --> F{Word matches, checked in browser?}
-    F -- No --> E
-    F -- Yes --> G
+    A[Open published URL] --> B[GET published config]
+    B --> C{Private passcode enabled?}
+    C -- No --> H[Published website]
+    C -- Yes --> D[Entry gate and enabled public guest code]
+    D --> E[Visitor types a passcode]
+    E --> F{Private hash or active guest code matches?}
+    F -- No --> D
+    F -- Yes --> G[Return published config]
+    G --> H
+    I[Open portable ?w= link] --> J[Decode content in browser]
+    J --> K[Merge with defaults]
 ```
 
-No account is needed to view. The secret word is a **playful gate, not security**.
+Published recipients do not need an account. Private passcodes are verified server-side; guest passcodes are intentionally public and provide view-only access to the published site. Portable `?w=` links contain encoded content and do not provide secure access control.
 
 ### Media handling
 
 ```mermaid
 flowchart TD
-    A[Choose file] --> B{Type and size valid?}
-    B -- No --> X[Show error]
-    B -- Yes --> C{Image?}
-    C -- Yes --> D[Canvas resize to 1600 px max<br/>if the result is smaller]
-    C -- No --> E[Keep audio as is]
-    D --> F[(IndexedDB)]
-    E --> F
-    F --> G[Object URL]
-    G --> H[Gallery, timeline, cards or player]
+    A[Choose file] --> B[Validate type, size and file content]
+    B --> C{Valid?}
+    C -- No --> X[Show error]
+    C -- Yes --> D[Upload to authenticated media route]
+    D --> E[(Private server storage)]
+    D --> F[(MySQL media metadata)]
+    E --> G[Publish only when referenced by published content]
+    G --> H[Published media route]
+    H --> I[Gallery, timeline, cards or player]
 ```
 
-Limits: images 10 MB (JPG, PNG, WEBP), audio 25 MB. A server-side storage adapter exists in `backend/src/services/` but **no API route uses it yet**.
+Creator uploads use authenticated website media routes and are stored by the backend's local media adapter. Public media lookup is limited to media associated with a published website; drafts remain behind creator authentication.
 
 ### Sharing
 
 ```mermaid
 flowchart LR
-    A[Website config] --> B[Portable link] --> C[Copy and send by any app]
-    A --> D[Local preview link] --> E[This browser only]
-    A --> F[JSON export] --> G[Import elsewhere]
+    A[Website config] --> B[Portable ?w= link] --> C[Encoded content in URL]
+    A --> D[Publish] --> E[Server-backed ?public=slug URL]
+    E --> F[Guest or private passcode gate]
+    E --> G[Email, QR, WhatsApp or native share]
+    A --> H[JSON export] --> I[Import elsewhere]
 ```
 
 ---
@@ -467,6 +503,7 @@ ourlittleworld/
 │   ├── extras.js                   # Heart rose, scratch, hug, compliments
 │   ├── pose-camera.js              # On-device camera
 │   └── memory-game.js · love-quiz.js · catch-hearts.js · unscramble-game.js
+├── worker.mjs                      # Cloudflare static assets and same-origin API proxy
 ├── data/
 │   ├── content.js                  # Defaults, templates, themes, languages, schema merge
 │   └── tracks.js                   # Default track map
@@ -479,11 +516,11 @@ ourlittleworld/
 │   │   ├── server.js               # Express app and health check
 │   │   ├── config/                 # Environment, MySQL, Redis
 │   │   ├── middleware/             # Auth, CSRF, validation, errors
-│   │   ├── routes/ · controllers/  # Auth endpoints
-│   │   ├── models/                 # User queries
-│   │   └── services/               # Auth, sessions, rate limit, media adapter
+│   │   ├── routes/ · controllers/  # Auth, websites, media and recipient APIs
+│   │   ├── models/                 # Users, websites, media, photos and tracks
+│   │   └── services/               # Auth, sessions, verification, email and media storage
 │   ├── database/                   # Migration runner, SQL, seed notice
-│   ├── storage/                    # Reserved private media root
+│   ├── storage/                    # Private local media root
 │   ├── tests/                      # Unit and integration tests
 │   └── .env.example
 ├── docs/                           # Backend setup, performance, PRD stub
@@ -497,19 +534,20 @@ ourlittleworld/
 
 | Layer | Technology | Role |
 |---|---|---|
-| Frontend | HTML, CSS, JavaScript ES modules | No framework, no build step |
+| Frontend | HTML, CSS, JavaScript ES modules | No framework or frontend build step |
+| Edge | Cloudflare Worker Static Assets | Static frontend and same-origin `/api/*` proxy |
 | Browser APIs | localStorage, IndexedDB, Canvas, SVG, Web Audio, Web Animations, View Transitions, MediaDevices | Storage, rendering, sound, camera |
 | Fonts | Cormorant Garamond, DM Sans, Caveat (Google Fonts) | Typography |
 | Backend | Node.js, Express 5 | REST API |
-| Database | MySQL 8.4 via `mysql2` 3 | User accounts |
-| Sessions and limits | Redis 7 via `ioredis` 5 | Server-side sessions, login throttling |
+| Database | MySQL 8.4 via `mysql2` 3 | Accounts, website configs and media metadata |
+| Sessions and limits | Redis 7 via `ioredis` 5 | Server-side sessions and rate limits |
 | Security | `bcryptjs` 3, `helmet` 8, `cors` 2, `cookie-parser` 1 | Hashing, headers, origins, cookies |
 | Validation | Zod 4 | Request schemas |
 | Config | `dotenv` 17 | Environment variables |
 | Testing | `node:test` | Unit and integration |
 | Local services | Docker Compose | MySQL and Redis |
 
-Email and cloud storage: none yet.
+Transactional email requires provider credentials. The active media API uses private local storage; the R2 adapter is present but is not wired into the current media controller.
 
 ---
 
@@ -597,7 +635,13 @@ The integration test skips unless the API, MySQL and Redis are reachable.
 
 ### Deploying
 
-The frontend is static. The `api-base` meta tag in `index.html` points to the local API by default; set it for your environment (empty for same-origin). Also set `NODE_ENV=production`, `ALLOWED_FRONTEND_ORIGINS` and strong secrets, and serve over HTTPS. Update the canonical URLs, Open Graph tags, `robots.txt` and `sitemap.xml` to your real domain.
+The Cloudflare Worker serves the static frontend and proxies same-origin `/api/*` requests to the backend. Set the Worker variable `API_ORIGIN` to the backend's HTTPS origin before deploying; until it is set, API requests fail closed with HTTP 503. Do not put a localhost or backend URL in the frontend's `api-base` meta tag.
+
+Set `API_ORIGIN` as a Cloudflare Worker secret (for example, with `npx wrangler secret put API_ORIGIN`; Wrangler prompts for the value) to keep the origin available across deployments without committing it. Use the actual Render HTTPS origin, with no path or credentials.
+
+In Render, configure `ALLOWED_FRONTEND_ORIGINS` to the exact HTTPS frontend origin (currently `https://ourlittleworld.adityasam2007.workers.dev`) and set `FRONTEND_ORIGIN`, `FRONTEND_URL` and `APP_URL` to the appropriate public URLs. The same-origin proxy keeps browser session and CSRF cookies on the frontend origin; Render must still allow the browser's frontend `Origin` for API mutations. `render.yaml` marks these values for dashboard configuration.
+
+Before production use, verify the Render database and Redis connections, run migrations through the approved release process, configure OAuth and Turnstile for the deployed domain, and confirm the selected persistent media storage is actually wired into the media controller. The current controller writes to local disk; Render local files should not be assumed persistent. Update canonical URLs, Open Graph tags, `robots.txt` and `sitemap.xml` only after the permanent domain is confirmed.
 
 <details>
 <summary><b>Troubleshooting</b></summary>
@@ -627,9 +671,15 @@ The frontend is static. The `api-base` meta tag in `index.html` points to the lo
 | `POST` | `/api/auth/login` | CSRF | Log in (rate limited) |
 | `POST` | `/api/auth/logout` | Session and CSRF | End session |
 | `GET` | `/api/auth/me` | Session | Current user |
+| `PUT` | `/api/websites/:id/guest-access` | Owner session and CSRF | Enable, disable or regenerate a guest passcode |
+| `PUT` | `/api/websites/:id/preview-password` | Owner session and CSRF | Set or disable the private passcode; only a hash is stored |
+| `GET` | `/api/public/websites/:slug` | None | Return published recipient data and the guest passcode when enabled |
+| `POST` | `/api/public/websites/:slug/unlock` | Passcode | Accept the guest or private passcode; return published content |
 
 ```mermaid
 erDiagram
+    users ||--o{ websites : owns
+    websites ||--o{ website_media : contains
     users {
         char id PK
         varchar username
@@ -640,14 +690,34 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    websites {
+        char id PK
+        char owner_id FK
+        varchar title
+        varchar slug UK
+        enum status
+        json draft_config
+        json published_config
+        varchar preview_password_hash
+        tinyint preview_password_enabled
+    }
+    website_media {
+        char id PK
+        char website_id FK
+        char owner_id FK
+        varchar category
+        varchar mime_type
+        varchar storage_key
+    }
     schema_migrations {
         varchar id PK
         datetime applied_at
     }
 ```
 
-- **Migrations:** paired `.up.sql` / `.down.sql` files, tracked in `schema_migrations`. `npm run db:rollback` reverts the latest one (the only current rollback **drops the users table**).
-- **Ownership:** there are no server-side website or media records, so no server-side ownership checks exist for them yet.
+- **Migrations:** paired `.up.sql` / `.down.sql` files, tracked in `schema_migrations`. `npm run db:rollback` reverts the latest migration; review its `.down.sql` before running it.
+- **Ownership:** website and media records belong to creator accounts. Creator changes require an authenticated session; recipient routes expose published content only.
+- **Guest access:** an enabled guest passcode is intentionally public on the recipient entry page. It unlocks published content as `accessType: "guest"` and grants no creator session or edit permissions. It is separate from the bcrypt-hashed private passcode.
 - **Sessions:** stored in Redis, not MySQL.
 
 ---
@@ -656,21 +726,21 @@ erDiagram
 
 **In place**
 
-- Passwords hashed with bcrypt (cost 12) and a strength policy
+- Account passwords hashed with bcrypt (cost 12) and a strength policy; published-site private passcodes are stored as bcrypt hashes
 - Random server-side sessions in an `HttpOnly` cookie; `Secure` and strict same-site in production
 - CSRF protection on state-changing requests
-- Login throttling
+- Login and recipient-unlock throttling
 - Schema validation, parameterised queries, request size limit
 - Origin allow-list and security headers on the API
 - Camera opens only on request and images stay on the device
 
 **Know before you share**
 
-- A share link is **encoded, not encrypted**. Anyone with it can read its contents.
-- The secret word is not protection. Do not reuse a real password.
-- Drafts and media are stored in the browser; avoid shared computers.
+- A portable `?w=` share link is **encoded, not encrypted**. Anyone with it can read its contents.
+- Published-site private passcodes are checked server-side; guest passcodes are public by design, view-only, and can be disabled or regenerated by the creator.
+- Creator uploads are stored by the backend's private local media adapter. Portable links do not include uploaded media.
 
-**Not yet covered:** registration rate limiting, email verification, password reset, account deletion, server-side media protection, a security audit.
+**Not yet covered:** registration rate limiting, account deletion, a security audit.
 
 **Reporting a vulnerability:** there is no security policy yet. Please do not post exploit details publicly; open an issue asking the maintainer for a private channel.
 
@@ -700,22 +770,21 @@ erDiagram
 
 **Implemented**
 - [x] Accounts, sessions, login throttling
-- [x] Creator dashboard and studio with local autosave
+- [x] Email verification and password reset
+- [x] Creator dashboard and studio with server-backed drafts
+- [x] Website publishing, private passcodes and view-only guest passcodes
+- [x] Authenticated media uploads and published-media routes
 - [x] Portable share links
 - [x] Letter, timeline, gallery, games, surprises, themes and templates
 
 **Groundwork present, not wired up**
-- [ ] Server media storage (adapter and validation tested, no routes)
-- [ ] Email verification (database column only)
+- [ ] Cloudflare R2 media storage (the active media controller currently uses local storage)
 
 **Planned**
-- [ ] Server-side website storage and public URLs
 - [ ] Cross-device sync and cloud media
 - [ ] Spotify playback integration
 
 **Future possibilities**
-- [ ] Server-enforced private access
-- [ ] Email invitations, QR codes, native sharing
 - [ ] More templates, custom domains, creator analytics
 - [ ] Native-speaker review of the Flower Garden translations
 
@@ -741,9 +810,11 @@ Built with Express, Zod, ioredis, mysql2, bcryptjs and Helmet. Fonts served by G
 
 <div align="center">
 
-**Developer / Creator:** `[ADD YOUR NAME AND PROFILE LINK]`
+**Developer / Creator:** `[ADD YOUR NAME]` · [GitHub](https://github.com/ADI2NOOB4U)
 
 `[ LIVE DEMO — ADD DEPLOYMENT URL ]` · `[ PROJECT DEMO VIDEO URL ]`
+
+**Contact:** `[ADD CONTACT INFORMATION]`
 
 *Make something they will open twice.*
 

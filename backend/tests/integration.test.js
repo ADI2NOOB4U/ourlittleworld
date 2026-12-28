@@ -262,6 +262,116 @@ test('two creators can manage and publish separate owned websites', { timeout: 3
   const liveAfter = await creatorA.request(`/api/public/websites/${encodeURIComponent(slug)}`);
   assert.equal(liveAfter.data.website.config.title, 'Republished version');
 
+  const privatePasscode = 'CreatorPrivateOnly-4821';
+  const privateDraft = await creatorA.request(`/api/websites/${websiteId}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': tokenA },
+    body: JSON.stringify({
+      draftConfig: {
+        title: 'Private passcode test',
+        password: { enabled: true, placeholder: privatePasscode },
+      },
+    }),
+  });
+  assert.equal(privateDraft.response.status, 200);
+  assert.equal(Boolean(privateDraft.data.website.has_preview_password), true);
+  assert.equal(privateDraft.data.website.draft_config.password.placeholder, undefined);
+  assert.equal(JSON.stringify(privateDraft.data).includes(privatePasscode), false);
+
+  const previewPassword = await creatorA.request(`/api/websites/${websiteId}/preview-password`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': tokenA },
+    body: JSON.stringify({ enabled: true, password: privatePasscode }),
+  });
+  assert.equal(previewPassword.response.status, 200);
+  assert.equal(JSON.stringify(previewPassword.data).includes(privatePasscode), false);
+
+  const guestEnabled = await creatorA.request(`/api/websites/${websiteId}/guest-access`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': tokenA },
+    body: JSON.stringify({ enabled: true }),
+  });
+  assert.equal(guestEnabled.response.status, 200);
+  const firstGuestCode = guestEnabled.data.guestAccess.code;
+  assert.match(firstGuestCode, /^GUEST-\d{4}$/);
+  assert.equal(JSON.stringify(guestEnabled.data).includes(privatePasscode), false);
+
+  const publicLocked = await creatorA.request(`/api/public/websites/${encodeURIComponent(slug)}`);
+  assert.equal(publicLocked.response.status, 200);
+  assert.equal(publicLocked.data.website.passwordRequired, true);
+  assert.equal(publicLocked.data.website.config.title, 'Republished version');
+  assert.equal(publicLocked.data.website.guestAccess.code, firstGuestCode);
+  assert.equal(JSON.stringify(publicLocked.data).includes(privatePasscode), false);
+
+  async function tryPublicUnlock(passcode) {
+    return creatorA.request(`/api/public/websites/${encodeURIComponent(slug)}/unlock`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: passcode, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' }),
+    });
+  }
+
+  const invalidGuest = await tryPublicUnlock('GUEST-0000');
+  assert.equal(invalidGuest.response.status, 401);
+  assert.equal(JSON.stringify(invalidGuest.data).includes(privatePasscode), false);
+
+  const guestUnlock = await tryPublicUnlock(firstGuestCode);
+  assert.equal(guestUnlock.response.status, 200);
+  assert.equal(guestUnlock.data.accessType, 'guest');
+  assert.equal(guestUnlock.data.config.title, 'Republished version');
+  assert.equal(guestUnlock.response.headers.get('set-cookie'), null);
+  assert.equal(JSON.stringify(guestUnlock.data).includes(privatePasscode), false);
+
+  const privateUnlock = await tryPublicUnlock(privatePasscode);
+  assert.equal(privateUnlock.response.status, 200);
+  assert.equal(privateUnlock.data.accessType, 'private');
+  assert.equal(JSON.stringify(privateUnlock.data).includes(privatePasscode), false);
+
+  const guestDisabled = await creatorA.request(`/api/websites/${websiteId}/guest-access`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': tokenA },
+    body: JSON.stringify({ enabled: false }),
+  });
+  assert.equal(guestDisabled.response.status, 200);
+  assert.equal(guestDisabled.data.guestAccess.enabled, false);
+  assert.equal(guestDisabled.data.guestAccess.code, firstGuestCode);
+  const disabledPublic = await creatorA.request(`/api/public/websites/${encodeURIComponent(slug)}`);
+  assert.equal(disabledPublic.data.website.guestAccess.enabled, false);
+  assert.equal(disabledPublic.data.website.guestAccess.code, '');
+  assert.equal((await tryPublicUnlock(firstGuestCode)).response.status, 401);
+  assert.equal((await tryPublicUnlock(privatePasscode)).data.accessType, 'private');
+
+  const guestReenabled = await creatorA.request(`/api/websites/${websiteId}/guest-access`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': tokenA },
+    body: JSON.stringify({ enabled: true }),
+  });
+  assert.equal(guestReenabled.response.status, 200);
+  const secondGuestCode = guestReenabled.data.guestAccess.code;
+  assert.notEqual(secondGuestCode, firstGuestCode);
+  assert.equal((await tryPublicUnlock(firstGuestCode)).response.status, 401);
+  assert.equal((await tryPublicUnlock(secondGuestCode)).data.accessType, 'guest');
+
+  const guestRegenerated = await creatorA.request(`/api/websites/${websiteId}/guest-access`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': tokenA },
+    body: JSON.stringify({ enabled: true, regenerate: true }),
+  });
+  assert.equal(guestRegenerated.response.status, 200);
+  const thirdGuestCode = guestRegenerated.data.guestAccess.code;
+  assert.notEqual(thirdGuestCode, secondGuestCode);
+  assert.equal((await tryPublicUnlock(secondGuestCode)).response.status, 401);
+  assert.equal((await tryPublicUnlock(thirdGuestCode)).data.accessType, 'guest');
+
+  const anonymous = createClient();
+  const anonymousCsrf = await anonymous.request('/api/auth/csrf');
+  const guestEditAttempt = await anonymous.request(`/api/websites/${websiteId}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': anonymousCsrf.data.csrfToken },
+    body: JSON.stringify({ title: 'Guest must not edit' }),
+  });
+  assert.equal(guestEditAttempt.response.status, 401);
+
   const duplicated = await creatorA.request(`/api/websites/${websiteId}/duplicate`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-csrf-token': tokenA },

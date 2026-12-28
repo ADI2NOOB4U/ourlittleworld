@@ -15,10 +15,10 @@ import {
 } from "./music.js";
 import { initEditor } from "./editor.js";
 import { initCreatorAuth } from "./auth.js";
-import { initLanding } from "./landing.js";
-import { initScrollFilm, destroyScrollFilm } from "./scroll-film.js";
+import { initLanding } from "./landing.js?v=2";
+import { initScrollFilm, destroyScrollFilm } from "./scroll-film.js?v=2";
 import { initAppLoader, initNetworkStatus } from "./loader.js";
-import { initPublicPages } from "./public-pages.js";
+import { initPublicPages } from "./public-pages.js?v=3";
 import { getApiBase } from "./api-base.js";
 import { createTurnstileWidget } from "./turnstile.js";
 import { getPreferredVariantId } from "./storage.js";
@@ -34,7 +34,7 @@ import { initCatchHearts, cancelCatchHearts } from "./catch-hearts.js";
 import { initUnscrambleGame } from "./unscramble-game.js";
 import { initLetterExperience } from "./letter-experience.js";
 import { initProposal, cancelProposal } from "./proposal.js";
-import { initFlowerGarden, cancelFlowerGarden } from "./flower-garden.js";
+import { initFlowerGarden, cancelFlowerGarden } from "./flower-garden.js?v=2";
 import { initHeartRose, initOptionalSurprises } from "./extras.js";
 import { initTouchHearts } from "./touch-hearts.js";
 import { trackEvent } from "./analytics.js";
@@ -116,7 +116,7 @@ if (!savedDraft) {
   }
 }
 
-const config = normalizeWebsiteConfig(savedDraft);
+let config = normalizeWebsiteConfig(savedDraft);
 if (websiteId && !isPublishedView) {
   config.id = websiteId;
 }
@@ -985,7 +985,8 @@ function renderWebsite() {
   const guestCard = document.querySelector("#entry-guest-card");
   const guestCodeEl = document.querySelector("#entry-guest-code");
   const guestCopyBtn = document.querySelector("#entry-guest-copy");
-  const activeGuest = publicSlug ? publicGuestAccess : (config.guestAccess || { enabled: false, code: "" });
+  const guestCopyStatus = document.querySelector("#entry-guest-copy-status");
+  const activeGuest = publicSlug ? publicGuestAccess : { enabled: false, code: "" };
   if (guestCard && guestCodeEl) {
     if (activeGuest?.enabled && activeGuest.code) {
       guestCodeEl.textContent = activeGuest.code;
@@ -996,11 +997,15 @@ function renderWebsite() {
           const code = guestCodeEl.textContent.trim();
           if (!code) return;
           try {
+            if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable.");
             await navigator.clipboard.writeText(code);
-          } catch {}
-          if (passwordInput) passwordInput.value = code;
-          guestCopyBtn.textContent = "Copied!";
-          window.setTimeout(() => { guestCopyBtn.textContent = "Copy Guest Passcode"; }, 1800);
+            guestCopyBtn.textContent = "Copied!";
+            if (guestCopyStatus) guestCopyStatus.textContent = "Passcode copied. You can also type it manually.";
+          } catch {
+            guestCopyBtn.textContent = "Copy unavailable";
+            if (guestCopyStatus) guestCopyStatus.textContent = "Clipboard unavailable. Read the passcode above and type it into the field.";
+          }
+          window.setTimeout(() => { guestCopyBtn.textContent = "Copy guest passcode"; }, 1800);
         });
       }
     } else {
@@ -1428,11 +1433,12 @@ passwordForm.addEventListener("submit", async (event) => {
       }
       if (data?.config) {
         config = normalizeWebsiteConfig(data.config);
-        applyAllConfig();
+        renderWebsite();
       }
       publicPasswordRequired = false;
       unlockEntry();
-    } catch {
+    } catch (error) {
+      console.error("Public passcode verification failed", error);
       errorMessage.textContent = "Could not verify secret word. Please try again.";
     }
     return;
