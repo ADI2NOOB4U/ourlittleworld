@@ -908,15 +908,84 @@ export function initCreatorAuth() {
     }
   });
 
+  const signupPwInput = document.querySelector("#auth-signup-password");
+  const signupConfirmInput = document.querySelector("#auth-signup-confirm-password");
+  const signupChecklist = document.querySelector("#signup-password-checklist");
+  const signupMatchHint = document.querySelector("#signup-password-match");
+
+  const PASSWORD_RULES = [
+    { key: "len", test: (p) => p.length >= 8, label: "At least 8 characters", msg: "Password must be at least 8 characters." },
+    { key: "upper", test: (p) => /[A-Z]/.test(p), label: "One uppercase letter (A–Z)", msg: "Password must contain at least one uppercase letter." },
+    { key: "lower", test: (p) => /[a-z]/.test(p), label: "One lowercase letter (a–z)", msg: "Password must contain at least one lowercase letter." },
+    { key: "num", test: (p) => /[0-9]/.test(p), label: "One number (0–9)", msg: "Password must contain at least one number." },
+    { key: "sym", test: (p) => /[^A-Za-z0-9]/.test(p), label: "One special character (!@#$%…)", msg: "Password must contain at least one special character." },
+  ];
+
+  function updatePasswordChecklist() {
+    const pw = signupPwInput?.value || "";
+    const confirmPw = signupConfirmInput?.value || "";
+    if (signupChecklist) {
+      PASSWORD_RULES.forEach((rule) => {
+        const li = signupChecklist.querySelector(`[data-pw-rule="${rule.key}"]`);
+        if (!li) return;
+        const ok = rule.test(pw);
+        li.textContent = `${ok ? "✓" : "○"} ${rule.label}`;
+        li.style.color = ok ? "#9ae6b4" : "";
+      });
+    }
+    if (signupMatchHint) {
+      if (!confirmPw) {
+        signupMatchHint.textContent = "";
+      } else if (pw === confirmPw) {
+        signupMatchHint.textContent = "Passwords match.";
+        signupMatchHint.style.color = "#9ae6b4";
+      } else {
+        signupMatchHint.textContent = "Passwords do not match.";
+        signupMatchHint.style.color = "#f4a7b9";
+      }
+    }
+  }
+
+  signupPwInput?.addEventListener("input", updatePasswordChecklist);
+  signupConfirmInput?.addEventListener("input", updatePasswordChecklist);
+
   signupForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const submit = signupForm.querySelector('[type="submit"]');
     const data = new FormData(signupForm);
+    const username = data.get("name").toString().trim();
+    const email = data.get("email").toString().trim().toLowerCase();
     const password = data.get("password").toString();
     const confirmPassword = data.get("confirmPassword").toString();
+    if (!username) {
+      authStatus.textContent = "Creator name is required.";
+      document.querySelector("#auth-signup-name")?.focus();
+      return;
+    }
+    if (username.length < 2 || username.length > 40) {
+      authStatus.textContent = "Creator name must be 2–40 characters.";
+      document.querySelector("#auth-signup-name")?.focus();
+      return;
+    }
+    if (!/^[A-Za-z0-9 ._'-]+$/.test(username)) {
+      authStatus.textContent = "Creator name contains unsupported characters.";
+      document.querySelector("#auth-signup-name")?.focus();
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      authStatus.textContent = "Enter a valid email address.";
+      document.querySelector("#auth-signup-email")?.focus();
+      return;
+    }
+    const failedRule = PASSWORD_RULES.find((rule) => !rule.test(password));
+    if (failedRule) {
+      authStatus.textContent = failedRule.msg;
+      signupPwInput?.focus();
+      return;
+    }
     if (password !== confirmPassword) {
       authStatus.textContent = "Passwords do not match.";
-      document.querySelector("#auth-signup-confirm-password").focus();
+      signupConfirmInput?.focus();
       return;
     }
     await authTurnstile.mount();

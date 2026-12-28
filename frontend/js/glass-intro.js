@@ -146,6 +146,11 @@ export function initGlassBreakIntro({ config = {}, onComplete = null } = {}) {
   if (!cfg.enabled) return null;
 
   const reducedMotion = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+  const lowEndDevice = Boolean(
+    (navigator.deviceMemory && navigator.deviceMemory <= 2)
+    || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+    || navigator.connection?.saveData,
+  );
   const audio = createGlassAudio();
 
   let taps = 0;
@@ -224,7 +229,7 @@ export function initGlassBreakIntro({ config = {}, onComplete = null } = {}) {
   let height = 0;
 
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = lowEndDevice ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     width = window.innerWidth;
     height = window.innerHeight;
     canvas.width = Math.max(1, Math.floor(width * dpr));
@@ -238,7 +243,7 @@ export function initGlassBreakIntro({ config = {}, onComplete = null } = {}) {
 
   function addCracksAt(x, y, strength) {
     impactPoints.push({ x, y, strength });
-    const count = 6 + Math.floor(strength * 5);
+    const count = lowEndDevice ? 4 : (6 + Math.floor(strength * 5));
     const maxLen = Math.hypot(width, height) * (0.14 + strength * 0.22);
     for (let i = 0; i < count; i += 1) {
       const baseAngle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.55;
@@ -277,8 +282,10 @@ export function initGlassBreakIntro({ config = {}, onComplete = null } = {}) {
       ctx.save();
       ctx.strokeStyle = `rgba(255, 242, 247, ${branch.alpha})`;
       ctx.lineWidth = 1.25;
-      ctx.shadowColor = "rgba(255, 200, 220, 0.55)";
-      ctx.shadowBlur = 4;
+      if (!lowEndDevice) {
+        ctx.shadowColor = "rgba(255, 200, 220, 0.55)";
+        ctx.shadowBlur = 4;
+      }
       ctx.beginPath();
       for (const [x1, y1, x2, y2] of branch.segments) {
         ctx.moveTo(x1, y1);
@@ -302,8 +309,8 @@ export function initGlassBreakIntro({ config = {}, onComplete = null } = {}) {
 
   function buildShards(originX, originY) {
     const out = [];
-    const cols = 6;
-    const rows = 5;
+    const cols = lowEndDevice ? 3 : 6;
+    const rows = lowEndDevice ? 3 : 5;
     const cw = width / cols;
     const ch = height / rows;
     for (let r = 0; r < rows; r += 1) {
@@ -346,7 +353,7 @@ export function initGlassBreakIntro({ config = {}, onComplete = null } = {}) {
 
     shards = buildShards(originX, originY);
     const start = performance.now();
-    const duration = 950;
+    const duration = lowEndDevice ? 550 : 950;
 
     function frame(now) {
       const t = Math.min(1, (now - start) / duration);

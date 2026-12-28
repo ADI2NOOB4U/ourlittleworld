@@ -10,6 +10,7 @@
   user-select: none;
   touch-action: manipulation;
   overflow: hidden;
+  contain: layout paint;
   transition: opacity 0.26s ease;
 }
 

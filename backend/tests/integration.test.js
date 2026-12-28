@@ -19,7 +19,7 @@ async function probe() {
   }
   try {
     const [healthResponse, turnstileResponse] = await Promise.all([
-      fetch(`${baseUrl}/api/health`),
+      fetch(`${baseUrl}/api/health/ready`),
       fetch(`${baseUrl}/api/auth/turnstile/config`),
     ]);
     const [health, turnstile] = await Promise.all([

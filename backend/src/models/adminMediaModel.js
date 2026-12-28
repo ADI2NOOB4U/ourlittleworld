@@ -103,15 +103,27 @@ export async function listAdminAudit({ page = 1, limit = 50, db = dbPool } = {})
   const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
   const safeLimit = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 50));
   const offset = (safePage - 1) * safeLimit;
-  const [countRows] = await db.execute('SELECT COUNT(*) AS total FROM admin_audit_log');
+  let countRows;
+  let rows;
+  try {
+    [countRows] = await db.execute('SELECT COUNT(*) AS total FROM admin_audit_log');
+    [rows] = await db.execute(
+      `SELECT id, admin_user_id, admin_email, action, target_type, target_id, details_json, ip_address, created_at
+       FROM admin_audit_log
+       ORDER BY created_at DESC
+       LIMIT ? OFFSET ?`,
+      [safeLimit, offset],
+    );
+  } catch (err) {
+    if (err?.code === 'ER_NO_SUCH_TABLE' || err?.code === 'ER_BAD_FIELD_ERROR') {
+      const pending = new Error('This section requires a pending database migration. Please try again after the database update.');
+      pending.status = 503;
+      pending.code = 'MIGRATION_PENDING';
+      throw pending;
+    }
+    throw err;
+  }
   const total = Number(countRows[0]?.total || 0);
-  const [rows] = await db.execute(
-    `SELECT id, admin_user_id, admin_email, action, target_type, target_id, details_json, ip_address, created_at
-     FROM admin_audit_log
-     ORDER BY created_at DESC
-     LIMIT ? OFFSET ?`,
-    [safeLimit, offset],
-  );
   return {
     entries: rows.map((r) => ({
       id: r.id,

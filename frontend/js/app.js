@@ -580,7 +580,8 @@ function renderMemoriesGallery() {
     img.decoding = "async";
     img.addEventListener("load", () => imgWrap.classList.remove("is-loading"));
     const preferredId = getPreferredVariantId(item, "gallery");
-    if (item.url) img.src = item.url;
+    const safeItemUrl = item.url ? sanitizeSafeImageUrl(item.url) : "";
+    if (safeItemUrl) img.src = safeItemUrl;
     else if (preferredId) {
       getMediaUrl(preferredId).then((url) => {
         if (url) {
@@ -661,7 +662,8 @@ function renderPlaylistView() {
       img.className = "playlist-cover-img";
       img.alt = track.title ? `${track.title} cover` : "Track cover";
       img.loading = "lazy";
-      if (track.coverUrl) img.src = track.coverUrl;
+      const safeCoverUrl = track.coverUrl ? sanitizeSafeImageUrl(track.coverUrl) : "";
+      if (safeCoverUrl) img.src = safeCoverUrl;
       else if (track.coverMediaId) {
         getMediaUrl(track.coverMediaId).then((url) => {
           if (url) img.src = url;
@@ -728,18 +730,26 @@ window.addEventListener("our-world:musicstate", (event) => {
     }
     if (jukeboxCover) {
       if (found?.coverUrl) {
-        jukeboxCover.src = found.coverUrl;
-        jukeboxCover.hidden = false;
+        const safeJukeboxCover = sanitizeSafeImageUrl(found.coverUrl);
+        if (safeJukeboxCover) {
+          jukeboxCover.src = safeJukeboxCover;
+          jukeboxCover.hidden = false;
+        } else {
+          jukeboxCover.removeAttribute("src");
+          jukeboxCover.hidden = true;
+        }
       } else if (found?.coverMediaId) {
         getMediaUrl(found.coverMediaId).then((url) => {
           if (url) {
             jukeboxCover.src = url;
             jukeboxCover.hidden = false;
           } else {
+            jukeboxCover.removeAttribute("src");
             jukeboxCover.hidden = true;
           }
         });
       } else {
+        jukeboxCover.removeAttribute("src");
         jukeboxCover.hidden = true;
       }
     }

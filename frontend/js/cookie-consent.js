@@ -39,7 +39,7 @@ export async function initCookieConsent() {
   if (typeof document === "undefined") return;
 
   const status = await fetchConsentStatus();
-  const activeVersion = status?.policyVersion || CONSENT_POLICY_VERSION;
+  let activeVersion = status?.policyVersion || CONSENT_POLICY_VERSION;
   const serverConsented = status?.consented === true;
 
   let backdrop = null;
@@ -82,12 +82,21 @@ export async function initCookieConsent() {
     removePopup();
 
     const heading = createEl("h2", { id: "cc-heading", textContent: "Welcome to Our Little World ❤️" });
+    const statusEl = createEl("p", {
+      id: "cc-status",
+      className: "cc-status",
+      role: "status",
+      "aria-live": "polite",
+      hidden: true,
+    });
     const allowBtn = createEl("button", {
       type: "button",
       className: "cc-btn cc-btn-primary",
       textContent: "Allow and Continue",
       onClick: async () => {
         allowBtn.disabled = true;
+        statusEl.hidden = true;
+        statusEl.textContent = "";
         try {
           const res = await fetch(`${API_BASE}/api/consent/cookies`, {
             method: "POST",
@@ -95,10 +104,20 @@ export async function initCookieConsent() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ policyVersion: activeVersion }),
           });
-          if (!res.ok) throw new Error("Consent request failed");
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            if (errBody?.policyVersion) activeVersion = errBody.policyVersion;
+            const err = new Error(errBody?.message || "Consent request failed");
+            err.code = errBody?.error || "";
+            throw err;
+          }
           try { window.localStorage.setItem(LOCAL_MIRROR_KEY, activeVersion); } catch {}
           removePopup();
-        } catch {
+        } catch (err) {
+          statusEl.textContent = err?.code === "POLICY_VERSION_MISMATCH"
+            ? "Our cookie policy was just updated. Please review and click Allow and Continue again."
+            : (err?.message || "Could not save your choice. Please try again.");
+          statusEl.hidden = false;
           allowBtn.disabled = false;
         }
       },
@@ -135,6 +154,7 @@ export async function initCookieConsent() {
         createEl("a", { className: "cc-link", href: "/cookies.html", textContent: "Cookie Policy" }),
         ".",
       ]),
+      statusEl,
       createEl("div", { className: "cc-actions" }, [allowBtn, cancelBtn]),
     ]);
 

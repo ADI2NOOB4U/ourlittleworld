@@ -136,10 +136,26 @@
 
     const fmtDate = (v) => v ? new Date(v).toLocaleString() : '—';
 
+    const MIGRATION_MSG = 'This section requires a pending database migration. Please try again after the database update.';
+
+    function renderPanelError(tbodyId, colspan, err) {
+      const tbody = document.querySelector(tbodyId);
+      if (!tbody) return;
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = colspan;
+      td.className = 'adm-muted';
+      td.textContent = err?.code === 'MIGRATION_PENDING' || err?.status === 503
+        ? MIGRATION_MSG
+        : (err?.message || 'Unable to load this section right now.');
+      tr.append(td);
+      tbody.replaceChildren(tr);
+    }
+
     async function api(url, opts = {}) {
       const res = await fetch(url, { credentials: 'include', ...opts });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw Object.assign(new Error(data.message || `HTTP ${res.status}`), { status: res.status });
+      if (!res.ok) throw Object.assign(new Error(data.message || `HTTP ${res.status}`), { status: res.status, code: data.error || '' });
       return data;
     }
 
@@ -242,7 +258,9 @@
             }
             statusEl.className = 'adm-muted';
             statusEl.textContent = `Deleted "${m.originalName}".`;
-            await Promise.all([loadMedia(), loadAudit()]);
+            const refresh = await Promise.allSettled([loadMedia(), loadAudit()]);
+            if (refresh[0].status === 'rejected') renderPanelError('#adm-media-body', 8, refresh[0].reason);
+            if (refresh[1].status === 'rejected') renderPanelError('#adm-audit-body', 5, refresh[1].reason);
           } catch (err) { showErr(err); }
         });
         actTd.append(dl, del);
@@ -268,20 +286,28 @@
       if (!window.confirm('Delete all images older than 10 days from storage and database?')) return;
       try {
         await api('/api/admin/media/cleanup-expired', { method: 'POST', headers: getCsrfHeader() });
-        await Promise.all([loadMedia(), loadAudit()]);
+        const refresh = await Promise.allSettled([loadMedia(), loadAudit()]);
+        if (refresh[0].status === 'rejected') renderPanelError('#adm-media-body', 8, refresh[0].reason);
+        if (refresh[1].status === 'rejected') renderPanelError('#adm-audit-body', 5, refresh[1].reason);
       } catch (err) { showErr(err); }
     });
 
-    try {
-      await ensureCsrfToken().catch(() => {});
-      await Promise.all([loadUsers(), loadActivity(), loadMedia(), loadAudit()]);
+    await ensureCsrfToken().catch(() => {});
+    const results = await Promise.allSettled([loadUsers(), loadActivity(), loadMedia(), loadAudit()]);
+    const authFail = results.find((r) => r.status === 'rejected' && (r.reason?.status === 401 || r.reason?.status === 403));
+    if (authFail) {
+      showErr(authFail.reason);
+    } else {
       statusEl.textContent = '';
       usersCard.hidden = false;
       activityCard.hidden = false;
       mediaCard.hidden = false;
       auditCard.hidden = false;
-    } catch (err) {
-      showErr(err);
+
+      if (results[0].status === 'rejected') renderPanelError('#adm-users-body', 9, results[0].reason);
+      if (results[1].status === 'rejected') renderPanelError('#adm-activity-body', 5, results[1].reason);
+      if (results[2].status === 'rejected') renderPanelError('#adm-media-body', 8, results[2].reason);
+      if (results[3].status === 'rejected') renderPanelError('#adm-audit-body', 5, results[3].reason);
     }
   </script>
 </body>

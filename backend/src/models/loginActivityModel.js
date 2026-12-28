@@ -40,6 +40,17 @@ export async function updateUserLastLogin(userId, db = dbPool) {
   );
 }
 
+export function isMissingSchemaError(error) {
+  return error?.code === 'ER_NO_SUCH_TABLE' || error?.code === 'ER_BAD_FIELD_ERROR';
+}
+
+function makeMigrationPendingError() {
+  const err = new Error('This section requires a pending database migration. Please try again after the database update.');
+  err.status = 503;
+  err.code = 'MIGRATION_PENDING';
+  return err;
+}
+
 export async function listAdminUsers({ page = 1, limit = 25, search = '', db = dbPool } = {}) {
   const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
   const safeLimit = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 25));
@@ -52,13 +63,27 @@ export async function listAdminUsers({ page = 1, limit = 25, search = '', db = d
   const [countRows] = await db.execute(`SELECT COUNT(*) AS total FROM users ${where}`, params);
   const total = Number(countRows[0]?.total || 0);
 
-  const [rows] = await db.execute(
-    `SELECT id, username, email, auth_provider, email_verified, account_status, created_at, last_login_at
-     FROM users ${where}
-     ORDER BY created_at DESC
-     LIMIT ? OFFSET ?`,
-    [...params, safeLimit, offset],
-  );
+  let rows;
+  let migrationPending = false;
+  try {
+    [rows] = await db.execute(
+      `SELECT id, username, email, auth_provider, email_verified, account_status, created_at, last_login_at
+       FROM users ${where}
+       ORDER BY created_at DESC
+       LIMIT ? OFFSET ?`,
+      [...params, safeLimit, offset],
+    );
+  } catch (err) {
+    if (!isMissingSchemaError(err)) throw err;
+    migrationPending = true;
+    [rows] = await db.execute(
+      `SELECT id, username, email, auth_provider, email_verified, account_status, created_at
+       FROM users ${where}
+       ORDER BY created_at DESC
+       LIMIT ? OFFSET ?`,
+      [...params, safeLimit, offset],
+    );
+  }
 
   return {
     users: rows.map((r) => ({
@@ -71,6 +96,7 @@ export async function listAdminUsers({ page = 1, limit = 25, search = '', db = d
       createdAt: r.created_at,
       lastLoginAt: r.last_login_at || null,
     })),
+    migrationPending,
     pagination: {
       page: safePage,
       limit: safeLimit,
@@ -99,16 +125,22 @@ export async function listLoginActivity({ page = 1, limit = 50, email = '', even
   }
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
 
-  const [countRows] = await db.execute(`SELECT COUNT(*) AS total FROM login_activity ${where}`, params);
+  let countRows;
+  let rows;
+  try {
+    [countRows] = await db.execute(`SELECT COUNT(*) AS total FROM login_activity ${where}`, params);
+    [rows] = await db.execute(
+      `SELECT id, user_id, email, event_type, ip_address, user_agent, failure_reason, created_at
+       FROM login_activity ${where}
+       ORDER BY created_at DESC
+       LIMIT ? OFFSET ?`,
+      [...params, safeLimit, offset],
+    );
+  } catch (err) {
+    if (isMissingSchemaError(err)) throw makeMigrationPendingError();
+    throw err;
+  }
   const total = Number(countRows[0]?.total || 0);
-
-  const [rows] = await db.execute(
-    `SELECT id, user_id, email, event_type, ip_address, user_agent, failure_reason, created_at
-     FROM login_activity ${where}
-     ORDER BY created_at DESC
-     LIMIT ? OFFSET ?`,
-    [...params, safeLimit, offset],
-  );
 
   return {
     events: rows.map((r) => ({

@@ -28,7 +28,11 @@ export async function getUsers(req, res, next) {
       const sessions = await listUserActiveSessions(u.id).catch(() => []);
       return { ...u, activeSessionCount: sessions.length };
     }));
-    res.json({ users: enriched, pagination: result.pagination });
+    res.json({
+      users: enriched,
+      pagination: result.pagination,
+      ...(result.migrationPending !== undefined ? { migrationPending: Boolean(result.migrationPending) } : {}),
+    });
   } catch (error) { next(error); }
 }
 

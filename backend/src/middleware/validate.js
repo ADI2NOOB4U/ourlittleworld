@@ -1,16 +1,21 @@
 import { z } from 'zod';
 
-const emailSchema = z.string().trim().toLowerCase().email().max(255);
+const emailSchema = z.string().trim().toLowerCase().email('Enter a valid email address.').max(255);
 const passwordSchema = z.string()
-  .min(12, 'Password must be at least 12 characters')
-  .max(128)
-  .regex(/[a-z]/, 'Password must include a lowercase letter')
-  .regex(/[A-Z]/, 'Password must include an uppercase letter')
-  .regex(/[0-9]/, 'Password must include a number')
-  .regex(/[^A-Za-z0-9]/, 'Password must include a symbol');
+  .min(8, 'Password must be at least 8 characters.')
+  .max(128, 'Password must be 128 characters or fewer.')
+  .regex(/[A-Z]/, 'Password must contain at least one uppercase letter.')
+  .regex(/[a-z]/, 'Password must contain at least one lowercase letter.')
+  .regex(/[0-9]/, 'Password must contain at least one number.')
+  .regex(/[^A-Za-z0-9]/, 'Password must contain at least one special character.');
 
 export const registerSchema = z.object({
-  username: z.string().trim().min(2).max(40).regex(/^[A-Za-z0-9 ._'-]+$/, 'Username contains unsupported characters'),
+  username: z.string()
+    .trim()
+    .min(1, 'Creator name is required.')
+    .min(2, 'Creator name must be at least 2 characters.')
+    .max(40, 'Creator name must be 40 characters or fewer.')
+    .regex(/^[A-Za-z0-9 ._'-]+$/, 'Creator name contains unsupported characters.'),
   email: emailSchema,
   password: passwordSchema,
 });
@@ -79,10 +84,12 @@ export function validateBody(schema) {
   return (req, res, next) => {
     const result = schema.safeParse(req.body);
     if (!result.success) {
+      const fields = result.error.flatten().fieldErrors;
+      const firstFieldError = Object.values(fields).flat().find(Boolean);
       return res.status(400).json({
         error: 'VALIDATION_ERROR',
-        message: 'Please check the submitted fields',
-        fields: result.error.flatten().fieldErrors,
+        message: firstFieldError || 'Please check the submitted fields.',
+        fields,
       });
     }
     req.validatedBody = result.data;
