@@ -110,3 +110,27 @@ test('editor and index.html wire Animation Studio and cinematic stylesheet', asy
   assert.match(htmlSrc, /css\/cinematic-effects\.css/);
   assert.match(cssSrc, /prefers-reduced-motion:\s*reduce/);
 });
+
+test('normalizeWebsiteConfig always attaches valid cinematic defaults and preserves overrides', async () => {
+  const { normalizeWebsiteConfig } = await import('../../data/content.js');
+  const legacy = normalizeWebsiteConfig({ title: 'Legacy Site' });
+  assert.equal(legacy.cinematic.profile, 'balanced');
+  assert.ok(Array.isArray(legacy.cinematic.pages.home));
+  assert.ok(legacy.cinematic.pages.home.some((e) => e.type === 'sunset-scroll' && e.enabled));
+
+  const custom = normalizeWebsiteConfig({
+    title: 'Custom Cinematic Site',
+    cinematic: {
+      profile: 'cinematic',
+      pages: {
+        surprises: [
+          { type: 'flashlight-mode', enabled: true, intensity: 0.85, speed: 1.2, trigger: 'click' },
+        ],
+      },
+    },
+  });
+  assert.equal(custom.cinematic.profile, 'cinematic');
+  assert.equal(custom.cinematic.pages.surprises[0].type, 'flashlight-mode');
+  assert.equal(custom.cinematic.pages.surprises[0].enabled, true);
+  assert.equal(custom.cinematic.pages.surprises[0].intensity, 0.85);
+});

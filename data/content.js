@@ -1,3 +1,5 @@
+import { normalizeCinematicConfig } from "../js/cinematic-effects.js";
+
 export const LOVE_LANGUAGES_50 = [
   { id: 1, lang: "English", code: "en", dir: "ltr", verified: true, phrase: "I love you" },
   { id: 2, lang: "Hindi", code: "hi", dir: "ltr", verified: false, phrase: "मैं तुमसे प्यार करता/करती हूँ" },
@@ -527,7 +529,8 @@ export function normalizeWebsiteConfig(raw) {
     merged.flowerGarden.enabledFlowers = Object.keys(demoWebsite.flowerGarden.flowers);
   }
 
-  // Keep schemaVersion updated.
+  // Keep schemaVersion updated and ensure cinematic animation config is always valid.
+  merged.cinematic = normalizeCinematicConfig(raw?.cinematic);
   merged.metadata = {
     createdAt: merged.metadata?.createdAt || new Date().toISOString(),
     updatedAt: merged.metadata?.updatedAt || new Date().toISOString(),
