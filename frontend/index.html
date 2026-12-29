@@ -10,7 +10,7 @@
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
-  <title>Romantic Website Builder | Our Little World</title>
+  <title data-i18n="seo.homeTitle">Romantic Website Builder | Our Little World</title>
   <meta name="description" content="Create a personal romantic website with your memories, favourite songs, handwritten love letters, and interactive surprises—no coding needed.">
   <link rel="canonical" href="https://ourlittleworld.adityasam2007.workers.dev/">
 
@@ -114,7 +114,7 @@
   <script>try{if(localStorage.getItem('olw_lang')==='hi')document.documentElement.lang='hi';}catch(e){}</script>
 </head>
 <body>
-  <div id="olw-lang-switcher" class="olw-lang-corner" aria-label="Language selector"></div>
+  <div id="olw-lang-switcher" class="olw-lang-corner" aria-label="Language selector" data-i18n-aria="landingPage.chrome.languageSelector"></div>
   <div class="scroll-film-background" id="scroll-film-background" aria-hidden="true" hidden>
     <picture>
       <source media="(max-width: 47.999rem)" srcset="assets/images/scroll-film/mobile/ezgif-frame-001.webp" type="image/webp">
@@ -198,12 +198,12 @@
       <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 5v14M5 12h14"/>
       </svg>
-      <span>Make one like this</span>
+      <span data-i18n="landingPage.home.makeCopy">Make one like this</span>
     </button>
 
     <!-- Header -->
     <header class="app-header">
-      <a class="brand" href="#home" aria-label="Our Little World, Home">
+      <a class="brand" href="#home" aria-label="Our Little World, Home" data-i18n-aria="landingPage.chrome.homeLabel">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="8.5" opacity="0.45"/>
@@ -215,7 +215,7 @@
       </a>
 
       <div class="header-actions">
-        <div class="header-platform-group" aria-label="Creator platform">
+        <div class="header-platform-group" aria-label="Creator platform" data-i18n-aria="landingPage.chrome.creatorPlatform">
           <button class="platform-browse" id="platform-browse" type="button">
             <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="3" width="7" height="7" rx="1.5"/>
@@ -223,20 +223,20 @@
               <rect x="3" y="14" width="7" height="7" rx="1.5"/>
               <rect x="14" y="14" width="7" height="7" rx="1.5"/>
             </svg>
-            <span class="action-label">Templates</span>
+            <span class="action-label" data-i18n="nav.templates">Templates</span>
           </button>
           <button class="platform-create" id="create-website" type="button">
             <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 5v14M5 12h14"/>
             </svg>
-            <span class="action-label">Create</span>
+            <span class="action-label" data-i18n="landingPage.chrome.create">Create</span>
           </button>
-          <button class="creator-account" id="creator-account" type="button" aria-label="Creator account">
+          <button class="creator-account" id="creator-account" type="button" aria-label="Creator account" data-i18n-aria="landingPage.chrome.creatorAccount">
             <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="8" r="4"/>
               <path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
             </svg>
-            <span class="action-label">Account</span>
+            <span class="action-label" data-i18n="nav.account">Account</span>
           </button>
         </div>
 
@@ -245,14 +245,14 @@
             <path d="M12 20h9"/>
             <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
           </svg>
-          <span class="action-label">Edit</span>
+          <span class="action-label" data-i18n="dashboard.edit">Edit</span>
         </button>
 
-        <div class="music-control" aria-label="Music player">
+        <div class="music-control" aria-label="Music player" data-i18n-aria="landingPage.chrome.musicPlayer">
           <span class="music-indicator" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span id="music-status" class="music-control-status" aria-live="polite">Music</span>
-          <button id="music-play" type="button" aria-label="Play music">Play</button>
-          <button id="music-mute" type="button" aria-label="Mute music" aria-pressed="false">Mute</button>
+          <span id="music-status" class="music-control-status" aria-live="polite" data-i18n="editor.tabs.music">Music</span>
+          <button id="music-play" type="button" aria-label="Play music" data-i18n-aria="landingPage.chrome.playMusic" data-i18n="voiceNotes.play">Play</button>
+          <button id="music-mute" type="button" aria-label="Mute music" aria-pressed="false" data-i18n-aria="landingPage.chrome.muteMusic" data-i18n="landingPage.chrome.mute">Mute</button>
         </div>
       </div>
 
@@ -277,9 +277,9 @@
           <p class="placeholder-copy"></p>
           <div class="relationship-counter" id="relationship-counter" hidden aria-label="Relationship duration"></div>
           <div class="home-cta-wrap" id="home-cta-wrap" hidden>
-            <a class="entry-button home-cta-btn" id="home-cta-btn" href="#our-story" data-tab-jump="our-story">Explore our story</a>
+            <a class="entry-button home-cta-btn" id="home-cta-btn" href="#our-story" data-tab-jump="our-story" data-i18n="landingPage.home.exploreStory">Explore our story</a>
           </div>
-          <p class="script-note home-signature" id="home-signature" aria-hidden="true">a quiet world, just for two</p>
+          <p class="script-note home-signature" id="home-signature" aria-hidden="true" data-i18n="landingPage.home.signature">a quiet world, just for two</p>
         </div>
 
         <div class="special-dates-section" id="home-special-dates" hidden></div>
@@ -288,8 +288,8 @@
           <a class="editorial-tile" href="#our-story" data-tab-jump="our-story">
             <span class="tile-index">01</span>
             <div class="tile-body">
-              <strong>Our Story</strong>
-              <small>Chapters, photographs &amp; soundtrack</small>
+              <strong data-i18n="landingPage.home.story">Our Story</strong>
+              <small data-i18n="landingPage.home.storySummary">Chapters, photographs &amp; soundtrack</small>
             </div>
             <svg class="ui-icon tile-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 12h14M13 6l6 6-6 6"/>
@@ -298,8 +298,8 @@
           <a class="editorial-tile" href="#surprises" data-tab-jump="surprises">
             <span class="tile-index">02</span>
             <div class="tile-body">
-              <strong>Surprises</strong>
-              <small>A blooming garden &amp; a special question</small>
+              <strong data-i18n="landingPage.home.surprises">Surprises</strong>
+              <small data-i18n="landingPage.home.surprisesSummary">A blooming garden &amp; a special question</small>
             </div>
             <svg class="ui-icon tile-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 12h14M13 6l6 6-6 6"/>
@@ -308,8 +308,8 @@
           <a class="editorial-tile" href="#love-letter" data-tab-jump="love-letter">
             <span class="tile-index">03</span>
             <div class="tile-body">
-              <strong>Love Letter</strong>
-              <small>A quiet note to keep close</small>
+              <strong data-i18n="landingPage.home.letter">Love Letter</strong>
+              <small data-i18n="landingPage.home.letterSummary">A quiet note to keep close</small>
             </div>
             <svg class="ui-icon tile-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 12h14M13 6l6 6-6 6"/>
@@ -961,13 +961,13 @@
     </main>
 
     <!-- Primary Navigation (5 items) -->
-    <nav class="tab-navigation" aria-label="Primary"></nav>
+    <nav class="tab-navigation" aria-label="Primary" data-i18n-aria="landingPage.chrome.primaryNavigation"></nav>
 
     <!-- Public Platform Brand Experience & Template Gallery -->
-    <section class="public-platform platform-view" id="platform-view" aria-label="Our Little World platform">
-      <nav class="landing-nav" aria-label="Platform navigation">
+    <section class="public-platform platform-view" id="platform-view" aria-label="Our Little World platform" data-i18n-aria="landingPage.chrome.platform">
+      <nav class="landing-nav" aria-label="Platform navigation" data-i18n-aria="landingPage.chrome.platformNavigation">
         <div class="landing-nav-inner">
-          <a class="landing-brand" href="#platform-top">
+          <a class="landing-brand" href="#platform-top" aria-label="Our Little World, Home" data-i18n-aria="landingPage.chrome.homeLabel">
             <span class="brand-mark" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="8.5" opacity="0.45"/>
@@ -978,23 +978,23 @@
             <span>Our Little World</span>
           </a>
           <div class="landing-nav-links">
-            <a href="#lp-demo" data-i18n="nav.features">Preview</a>
+            <a href="#lp-demo" data-i18n="landingNav.preview">Preview</a>
             <a href="#lp-templates" data-i18n="nav.templates">Templates</a>
-            <a href="#lp-how">How it works</a>
-            <a href="#lp-faq">FAQ</a>
+            <a href="#lp-how" data-i18n="landingNav.how">How it works</a>
+            <a href="#lp-faq" data-i18n="landingNav.faq">FAQ</a>
           </div>
           <div class="landing-nav-actions">
-            <button class="platform-close" id="platform-close" type="button" hidden>Back to world</button>
+            <button class="platform-close" id="platform-close" type="button" hidden data-i18n="nav.backToSite">Back to world</button>
             <button class="btn-ghost landing-account-desktop" id="landing-account-btn" type="button" data-i18n="nav.account">Account</button>
             <button class="entry-button landing-cta-desktop" type="button" data-action="create-world" data-template="love-letter" data-i18n="nav.createWorld">Create their world</button>
-            <button class="landing-menu-toggle" id="landing-menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="landing-mobile-menu">
+            <button class="landing-menu-toggle" id="landing-menu-toggle" type="button" aria-label="Open menu" data-i18n-aria="hero.openMenu" aria-expanded="false" aria-controls="landing-mobile-menu">
               <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
                 <path d="M4 7h16M4 12h16M4 17h16"/>
               </svg>
             </button>
           </div>
         </div>
-        <div class="landing-mobile-menu" id="landing-mobile-menu" role="dialog" aria-modal="true" aria-label="Platform navigation menu" hidden>
+        <div class="landing-mobile-menu" id="landing-mobile-menu" role="dialog" aria-modal="true" aria-label="Platform navigation menu" data-i18n-aria="landingPage.chrome.navigationMenu" hidden>
           <a href="#lp-demo" data-i18n="landingNav.preview">Preview</a>
           <a href="#lp-capabilities" data-i18n="landingNav.inside">What's inside</a>
           <a href="#lp-templates" data-i18n="landingNav.templates">Templates</a>
@@ -1027,7 +1027,7 @@
         </div>
 
         <!-- Signature Interactive Hero Composition -->
-        <div class="hero-stage" aria-label="Interactive preview of a romantic website">
+        <div class="hero-stage" aria-label="Interactive preview of a romantic website" data-i18n-aria="landingPage.chrome.preview">
           <div class="hero-stage-bar">
             <span class="hero-stage-title" data-i18n="hero.stageTitle">Inside a little world</span>
             <div class="hero-stage-controls">
@@ -1038,50 +1038,50 @@
           <div class="hero-desk" id="hero-desk">
             <div class="desk-piece desk-welcome is-active" data-step="0">
               <div>
-                <strong>For the two of us</strong>
-                <span>Welcome screen &amp; optional secret word</span>
+                <strong data-i18n="landingPage.preview.forUs">For the two of us</strong>
+                <span data-i18n="landingPage.preview.welcome">Welcome screen &amp; optional secret word</span>
               </div>
-              <span class="desk-badge">01 · Entry</span>
+              <span class="desk-badge" data-i18n="landingPage.preview.entry">01 · Entry</span>
             </div>
 
             <div class="desk-piece desk-letter" data-step="1">
               <div class="desk-env" aria-hidden="true">
                 <div class="desk-env-flap"></div>
-                <div class="desk-env-note">"You made every ordinary day worth keeping."</div>
+                <div class="desk-env-note" data-i18n="landingPage.preview.sampleQuote">"You made every ordinary day worth keeping."</div>
               </div>
-              <small>02 · Wax-seal Love Letter</small>
+              <small data-i18n="landingPage.preview.letterStep">02 · Wax-seal Love Letter</small>
             </div>
 
             <div class="desk-piece desk-memory" data-step="2">
               <div class="desk-polaroid-art">
-                <span>Autumn walk · Oct 14</span>
+                <span data-i18n="landingPage.preview.memoryDate">Autumn walk · Oct 14</span>
               </div>
-              <small>03 · Polaroid &amp; Timeline</small>
+              <small data-i18n="landingPage.preview.memoryStep">03 · Polaroid &amp; Timeline</small>
             </div>
 
             <div class="desk-piece desk-music" data-step="3">
               <div class="desk-vinyl" aria-hidden="true"></div>
               <div>
-                <strong>Our Song</strong>
-                <small>04 · Section soundtrack</small>
+                <strong data-i18n="landingPage.preview.ourSong">Our Song</strong>
+                <small data-i18n="landingPage.preview.musicStep">04 · Section soundtrack</small>
               </div>
             </div>
 
             <div class="desk-piece desk-surprise" data-step="4">
               <div>
-                <strong>A Special Question</strong>
-                <small>05 · Rose, games &amp; keepsake</small>
+                <strong data-i18n="landingPage.preview.specialQuestion">A Special Question</strong>
+                <small data-i18n="landingPage.preview.surpriseStep">05 · Rose, games &amp; keepsake</small>
               </div>
-              <span class="desk-petal-btn">Bloom</span>
+              <span class="desk-petal-btn" data-i18n="landingPage.preview.bloom">Bloom</span>
             </div>
           </div>
 
-          <div class="hero-stage-steps" aria-label="Preview sequence steps">
-            <button class="hero-step-dot is-active" type="button" data-step="0" aria-label="Step 1: Welcome"></button>
-            <button class="hero-step-dot" type="button" data-step="1" aria-label="Step 2: Letter"></button>
-            <button class="hero-step-dot" type="button" data-step="2" aria-label="Step 3: Memory"></button>
-            <button class="hero-step-dot" type="button" data-step="3" aria-label="Step 4: Music"></button>
-            <button class="hero-step-dot" type="button" data-step="4" aria-label="Step 5: Surprise"></button>
+          <div class="hero-stage-steps" aria-label="Preview sequence steps" data-i18n-aria="landingPage.chrome.sequence">
+            <button class="hero-step-dot is-active" type="button" data-step="0" aria-label="Step 1: Welcome" data-i18n-aria="landingPage.chrome.stepWelcome"></button>
+            <button class="hero-step-dot" type="button" data-step="1" aria-label="Step 2: Letter" data-i18n-aria="landingPage.chrome.stepLetter"></button>
+            <button class="hero-step-dot" type="button" data-step="2" aria-label="Step 3: Memory" data-i18n-aria="landingPage.chrome.stepMemory"></button>
+            <button class="hero-step-dot" type="button" data-step="3" aria-label="Step 4: Music" data-i18n-aria="landingPage.chrome.stepMusic"></button>
+            <button class="hero-step-dot" type="button" data-step="4" aria-label="Step 5: Surprise" data-i18n-aria="landingPage.chrome.stepSurprise"></button>
           </div>
         </div>
       </header>
@@ -1090,85 +1090,85 @@
       <!-- 3. INTERACTIVE SAMPLE DEMONSTRATION -->
       <section class="lp-section reveal-on-scroll" id="lp-demo" aria-labelledby="lp-demo-heading">
         <div class="lp-section-head">
-          <p class="eyebrow">Live demonstration</p>
-          <h2 id="lp-demo-heading">Step inside before you build anything</h2>
-          <p>Switch themes, unfold a sample letter, or test a moment below—no account needed, and nothing you touch changes your own drafts.</p>
+          <p class="eyebrow" data-i18n="landingPage.preview.liveDemo">Live demonstration</p>
+          <h2 id="lp-demo-heading" data-i18n="landingPage.preview.invitation">Step inside before you build anything</h2>
+          <p data-i18n="landingPage.preview.description">Switch themes, unfold a sample letter, or test a moment below—no account needed, and nothing you touch changes your own drafts.</p>
         </div>
 
         <div class="demo-sandbox">
           <div class="demo-sandbox-top">
-            <div class="demo-tabs" role="tablist" aria-label="Sample sections">
-              <button class="demo-tab-btn is-active" type="button" role="tab" aria-selected="true" data-demo-tab="letter">Love Letter</button>
-              <button class="demo-tab-btn" type="button" role="tab" aria-selected="false" data-demo-tab="memories">Memories</button>
-              <button class="demo-tab-btn" type="button" role="tab" aria-selected="false" data-demo-tab="music">Music Corner</button>
-              <button class="demo-tab-btn" type="button" role="tab" aria-selected="false" data-demo-tab="surprise">Surprises</button>
+            <div class="demo-tabs" role="tablist" aria-label="Sample sections" data-i18n-aria="landingPage.chrome.sampleSections">
+              <button class="demo-tab-btn is-active" type="button" role="tab" aria-selected="true" data-demo-tab="letter" data-i18n="landingPage.preview.letterTab">Love Letter</button>
+              <button class="demo-tab-btn" type="button" role="tab" aria-selected="false" data-demo-tab="memories" data-i18n="landingPage.preview.memoriesTab">Memories</button>
+              <button class="demo-tab-btn" type="button" role="tab" aria-selected="false" data-demo-tab="music" data-i18n="landingPage.preview.musicTab">Music Corner</button>
+              <button class="demo-tab-btn" type="button" role="tab" aria-selected="false" data-demo-tab="surprise" data-i18n="landingPage.preview.surprisesTab">Surprises</button>
             </div>
 
-            <div class="demo-theme-pills" role="group" aria-label="Preview themes">
+            <div class="demo-theme-pills" role="group" aria-label="Preview themes" data-i18n-aria="landingPage.chrome.previewThemes">
               <button class="demo-theme-pill is-active" type="button" aria-pressed="true" data-demo-theme="deep-wine">
-                <i style="background:#d64560"></i> Deep Wine
+                <i style="background:#d64560"></i> <span data-i18n="landingPage.preview.deepWine">Deep Wine</span>
               </button>
               <button class="demo-theme-pill" type="button" aria-pressed="false" data-demo-theme="warm-cream">
-                <i style="background:#b55d6e"></i> Warm Cream
+                <i style="background:#b55d6e"></i> <span data-i18n="landingPage.preview.warmCream">Warm Cream</span>
               </button>
               <button class="demo-theme-pill" type="button" aria-pressed="false" data-demo-theme="midnight-navy">
-                <i style="background:#f4a7b9"></i> Midnight Navy
+                <i style="background:#f4a7b9"></i> <span data-i18n="landingPage.preview.midnightNavy">Midnight Navy</span>
               </button>
             </div>
           </div>
 
           <div class="demo-stage-viewport" id="demo-stage-viewport" data-preview-theme="deep-wine">
             <div class="demo-panel" data-demo-panel="letter">
-              <span class="demo-sample-label">Sample letter</span>
+              <span class="demo-sample-label" data-i18n="landingPage.preview.sampleLetter">Sample letter</span>
               <div class="demo-letter-box">
-                <h3>To the one who knows my heart</h3>
-                <p>I wanted to give you something that doesn't get buried in a chat history. Somewhere you can return to on quiet evenings—with our favourite songs playing softly and every small moment kept safe.</p>
-                <p class="script-note" style="margin:0;color:var(--dp-gold)">Always yours,</p>
+                <h3 data-i18n="landingPage.preview.letterGreeting">To the one who knows my heart</h3>
+                <p data-i18n="landingPage.preview.letterCopy">I wanted to give you something that doesn't get buried in a chat history. Somewhere you can return to on quiet evenings—with our favourite songs playing softly and every small moment kept safe.</p>
+                <p class="script-note" style="margin:0;color:var(--dp-gold)" data-i18n="landingPage.preview.letterSignoff">Always yours,</p>
               </div>
             </div>
 
             <div class="demo-panel" data-demo-panel="memories" hidden>
-              <span class="demo-sample-label">Sample gallery</span>
+              <span class="demo-sample-label" data-i18n="landingPage.preview.sampleGallery">Sample gallery</span>
               <div class="demo-memories-strip">
                 <div class="demo-polaroid">
                   <div class="demo-polaroid-img"></div>
-                  <strong>First coffee</strong>
-                  <span>Oct 12 · Before the rain started</span>
+                  <strong data-i18n="landingPage.preview.firstCoffee">First coffee</strong>
+                  <span data-i18n="landingPage.preview.firstCoffeeDate">Oct 12 · Before the rain started</span>
                 </div>
                 <div class="demo-polaroid">
                   <div class="demo-polaroid-img"></div>
-                  <strong>Late drive</strong>
-                  <span>Nov 03 · Windows down, our song on</span>
+                  <strong data-i18n="landingPage.preview.lateDrive">Late drive</strong>
+                  <span data-i18n="landingPage.preview.lateDriveDate">Nov 03 · Windows down, our song on</span>
                 </div>
                 <div class="demo-polaroid">
                   <div class="demo-polaroid-img"></div>
-                  <strong>Winter morning</strong>
-                  <span>Dec 21 · Quietest hour of the year</span>
+                  <strong data-i18n="landingPage.preview.winterMorning">Winter morning</strong>
+                  <span data-i18n="landingPage.preview.winterMorningDate">Dec 21 · Quietest hour of the year</span>
                 </div>
               </div>
             </div>
 
             <div class="demo-panel" data-demo-panel="music" hidden>
-              <span class="demo-sample-label">Sample soundtrack</span>
+              <span class="demo-sample-label" data-i18n="landingPage.preview.sampleSoundtrack">Sample soundtrack</span>
               <div class="demo-letter-box">
-                <h3>A different song for each chapter</h3>
-                <p>Assign your own audio URLs or files to Home, Our Story, Memories, Surprises, and Love Letter. One persistent player crossfades gently as they explore.</p>
+                <h3 data-i18n="landingPage.preview.chapterSong">A different song for each chapter</h3>
+                <p data-i18n="landingPage.preview.chapterSongCopy">Assign your own audio URLs or files to Home, Our Story, Memories, Surprises, and Love Letter. One persistent player crossfades gently as they explore.</p>
               </div>
             </div>
 
             <div class="demo-panel" data-demo-panel="surprise" hidden>
-              <span class="demo-sample-label">Sample surprise</span>
+              <span class="demo-sample-label" data-i18n="landingPage.preview.sampleSurprise">Sample surprise</span>
               <div class="demo-letter-box" style="text-align:center;justify-items:center">
-                <h3>Heart Burst &amp; Keepsake Finale</h3>
-                <p id="demo-heart-output">Tap below for a small taste of the interactive surprises inside.</p>
-                <button class="entry-button" id="demo-heart-tap" type="button">Tap the heart</button>
+                <h3 data-i18n="landingPage.preview.heartFinale">Heart Burst &amp; Keepsake Finale</h3>
+                <p id="demo-heart-output" data-i18n="landingPage.preview.heartPrompt">Tap below for a small taste of the interactive surprises inside.</p>
+                <button class="entry-button" id="demo-heart-tap" type="button" data-i18n="landingPage.preview.tapHeart">Tap the heart</button>
               </div>
             </div>
           </div>
 
           <div class="demo-sandbox-foot">
-            <span>Clearly labeled demonstration preview · Changes do not affect saved drafts</span>
-            <button class="editor-reset" type="button" data-action="explore-sample">Open full sample website</button>
+            <span data-i18n="landingPage.preview.demoNotice">Clearly labeled demonstration preview · Changes do not affect saved drafts</span>
+            <button class="editor-reset" type="button" data-action="explore-sample" data-i18n="landingPage.preview.openSample">Open full sample website</button>
           </div>
         </div>
       </section>
@@ -1176,66 +1176,70 @@
       <!-- 3. EDITORIAL CAPABILITIES -->
       <section class="lp-section reveal-on-scroll" id="lp-capabilities" aria-labelledby="lp-cap-heading">
         <div class="lp-section-head">
-          <p class="eyebrow">What you can create</p>
-          <h2 id="lp-cap-heading">Every piece of your story, given room to breathe</h2>
-          <p>Thoughtfully structured sections that work together on mobile and desktop—without forcing you to write a line of code.</p>
+          <p class="eyebrow" data-i18n="landingPage.capabilities.eyebrow">What you can create</p>
+          <h2 id="lp-cap-heading" data-i18n="landingPage.capabilities.title">Every piece of your story, given room to breathe</h2>
+          <p data-i18n="landingPage.capabilities.intro">Thoughtfully structured sections that work together on mobile and desktop—without forcing you to write a line of code.</p>
         </div>
 
         <div class="capabilities-editorial">
           <article class="cap-block cap-wide is-feature">
-            <span class="cap-tag">Signature experience</span>
-            <h3>Love Letters</h3>
-            <p>Begin with a tactile wax seal they drag or tap to break open, revealing an unfolding stationery sheet, your greeting, preserved line breaks, and handwritten postscript.</p>
+            <span class="cap-tag" data-i18n="landingPage.capabilities.signature">Signature experience</span>
+            <h3 data-i18n="landingPage.capabilities.loveLetters">Love Letters</h3>
+            <p data-i18n="landingPage.capabilities.loveLettersCopy">Begin with a tactile wax seal they drag or tap to break open, revealing an unfolding stationery sheet, your greeting, preserved line breaks, and handwritten postscript.</p>
           </article>
 
           <article class="cap-block cap-narrow">
-            <span class="cap-tag">Chronicle</span>
-            <h3>Your Story</h3>
-            <p>Build a chronological timeline of milestones—from your first conversation to the trips and coincidences that brought you here.</p>
+            <span class="cap-tag" data-i18n="landingPage.capabilities.chronicle">Chronicle</span>
+            <h3 data-i18n="landingPage.capabilities.yourStory">Your Story</h3>
+            <p data-i18n="landingPage.capabilities.yourStoryCopy">Build a chronological timeline of milestones—from your first conversation to the trips and coincidences that brought you here.</p>
           </article>
 
           <article class="cap-block cap-third">
-            <span class="cap-tag">Gallery</span>
-            <h3>Memories</h3>
-            <p>Upload JPG, PNG, or WEBP photographs with captions and dates into a swipeable lightbox gallery.</p>
+            <span class="cap-tag" data-i18n="landingPage.capabilities.gallery">Gallery</span>
+            <h3 data-i18n="landingPage.capabilities.memories">Memories</h3>
+            <p data-i18n="landingPage.capabilities.galleryCopy">Upload JPG, PNG, or WEBP photographs with captions and dates into a swipeable lightbox gallery.</p>
           </article>
 
           <article class="cap-block cap-third">
-            <span class="cap-tag">Soundtrack</span>
-            <h3>Your Music</h3>
-            <p>Add your own audio URLs or uploaded songs and assign a distinct soundtrack to each chapter with smooth crossfades.</p>
+            <span class="cap-tag" data-i18n="landingPage.capabilities.soundtrack">Soundtrack</span>
+            <h3 data-i18n="landingPage.capabilities.yourMusic">Your Music</h3>
+            <p data-i18n="landingPage.capabilities.soundtrackCopy">Add your own audio URLs or uploaded songs and assign a distinct soundtrack to each chapter with smooth crossfades.</p>
           </article>
 
           <article class="cap-block cap-third">
-            <span class="cap-tag">Interactive</span>
-            <h3>Little Surprises</h3>
-            <p>Heart bursts, an animated SVG rose, a canvas Flower Garden drawn in words, Pose Recreation camera collage, and the Keepsake Question.</p>
+            <span class="cap-tag" data-i18n="landingPage.capabilities.interactive">Interactive</span>
+            <h3 data-i18n="landingPage.capabilities.surprises">Little Surprises</h3>
+            <p data-i18n="landingPage.capabilities.surprisesCopy">Heart bursts, an animated SVG rose, a canvas Flower Garden drawn in words, Pose Recreation camera collage, and the Keepsake Question.</p>
           </article>
 
           <article class="cap-block cap-half">
-            <span class="cap-tag">Play together</span>
-            <h3>Games &amp; Extras</h3>
-            <p>A customizable Memory Match game (using built-in artwork or your photos), press-and-hold Virtual Hug, Secret Scratch Cards, and Little Reminders.</p>
+            <span class="cap-tag" data-i18n="landingPage.capabilities.playTogether">Play together</span>
+            <h3 data-i18n="landingPage.capabilities.games">Games &amp; Extras</h3>
+            <p data-i18n="landingPage.capabilities.gamesCopy">A customizable Memory Match game (using built-in artwork or your photos), press-and-hold Virtual Hug, Secret Scratch Cards, and Little Reminders.</p>
           </article>
 
           <article class="cap-block cap-half">
-            <span class="cap-tag">Curated rooms</span>
-            <h3>Relationship Museum &amp; Personal Touches</h3>
-            <p>Up to five themed museum rooms, live relationship day counters, special date countdowns, three full visual themes, and an optional secret-word entry gate.</p>
+            <span class="cap-tag" data-i18n="landingPage.capabilities.curatedRooms">Curated rooms</span>
+            <h3 data-i18n="landingPage.capabilities.museum">Relationship Museum &amp; Personal Touches</h3>
+            <p data-i18n="landingPage.capabilities.museumCopy">Up to five themed museum rooms, live relationship day counters, special date countdowns, three full visual themes, and an optional secret-word entry gate.</p>
           </article>
         </div>
 
         <p class="scope-honesty-note">
-          <strong>Current platform scope:</strong> Our Little World runs with a Render Node.js backend, TiDB Cloud database, and private Backblaze B2 object storage for uploaded media. Ordinary uploaded images follow a 10-day automatic deletion policy; handwritten letter keepsakes and voice notes are exempt and retained until you delete them, your website, or your account. See our <a href="/privacy.html">Privacy Policy</a> for details.
+          <strong data-i18n="landingPage.capabilities.currentScope">Current platform scope:</strong>
+          <span data-i18n="landingPage.capabilities.scopeCopy"> Our Little World runs with a Render Node.js backend, TiDB Cloud database, and private Backblaze B2 object storage for uploaded media. Ordinary uploaded images follow a 10-day automatic deletion policy; handwritten letter keepsakes and voice notes are exempt and retained until you delete them, your website, or your account. </span>
+          <span data-i18n="landingPage.capabilities.scopeDetails">See our</span>
+          <a href="/privacy.html" data-i18n="legal.privacy">Privacy Policy</a>
+          <span data-i18n="landingPage.capabilities.scopeDetailsEnd">for details.</span>
         </p>
       </section>
 
       <!-- 4. TEMPLATE GALLERY -->
       <section class="lp-section reveal-on-scroll" id="lp-templates" aria-labelledby="lp-templates-heading">
         <div class="lp-section-head">
-          <p class="eyebrow">Starting aesthetics</p>
-          <h2 id="lp-templates-heading">Browse templates, then make one yours</h2>
-          <p>Explore any aesthetic freely before signing in. Selecting "Make one like this" creates an isolated draft for your own content—never copying another creator's personal data.</p>
+          <p class="eyebrow" data-i18n="landingPage.templates.eyebrow">Starting aesthetics</p>
+          <h2 id="lp-templates-heading" data-i18n="landingPage.templates.title">Browse templates, then make one yours</h2>
+          <p data-i18n="landingPage.templates.intro">Explore any aesthetic freely before signing in. Selecting "Make one like this" creates an isolated draft for your own content—never copying another creator's personal data.</p>
         </div>
 
         <div class="lp-template-grid lp-template-grid-4">
@@ -1247,12 +1251,12 @@
               </div>
             </div>
             <div class="template-card-body">
-              <p class="eyebrow">Single intimate envelope</p>
-              <h3>Love Letter</h3>
-              <p>One quiet wax-sealed letter paired with a soft soundtrack and keepsake entry screen.</p>
+              <p class="eyebrow" data-i18n="landingPage.templates.intimateEnvelope">Single intimate envelope</p>
+              <h3 data-i18n="landingPage.preview.letterTab">Love Letter</h3>
+              <p data-i18n="landingPage.templates.intimateEnvelopeCopy">One quiet wax-sealed letter paired with a soft soundtrack and keepsake entry screen.</p>
               <div class="template-card-actions">
-                <button class="editor-reset" type="button" data-action="explore-sample" data-theme-preset="deep-wine">Explore</button>
-                <button class="entry-button template-create" type="button" data-action="create-world" data-template="love-letter" data-theme-preset="deep-wine">Use template</button>
+                <button class="editor-reset" type="button" data-action="explore-sample" data-theme-preset="deep-wine" data-i18n="landingPage.templates.explore">Explore</button>
+                <button class="entry-button template-create" type="button" data-action="create-world" data-template="love-letter" data-theme-preset="deep-wine" data-i18n="landingPage.templates.useTemplate">Use template</button>
               </div>
             </div>
           </article>
@@ -1268,12 +1272,12 @@
               </div>
             </div>
             <div class="template-card-body">
-              <p class="eyebrow">Chapters &amp; timeline</p>
-              <h3>Our Story</h3>
-              <p>Chronological chapters, live relationship counter, and curated memories on warm editorial paper.</p>
+              <p class="eyebrow" data-i18n="landingPage.templates.chapters">Chapters &amp; timeline</p>
+              <h3 data-i18n="landingPage.home.story">Our Story</h3>
+              <p data-i18n="landingPage.templates.chaptersCopy">Chronological chapters, live relationship counter, and curated memories on warm editorial paper.</p>
               <div class="template-card-actions">
-                <button class="editor-reset" type="button" data-action="explore-sample" data-theme-preset="warm-cream">Explore</button>
-                <button class="entry-button public-example-copy" type="button" data-action="create-world" data-template="our-story" data-theme-preset="warm-cream">Use template</button>
+                <button class="editor-reset" type="button" data-action="explore-sample" data-theme-preset="warm-cream" data-i18n="landingPage.templates.explore">Explore</button>
+                <button class="entry-button public-example-copy" type="button" data-action="create-world" data-template="our-story" data-theme-preset="warm-cream" data-i18n="landingPage.templates.useTemplate">Use template</button>
               </div>
             </div>
           </article>
@@ -1287,12 +1291,12 @@
               </div>
             </div>
             <div class="template-card-body">
-              <p class="eyebrow">Taped photo keepsake</p>
-              <h3>Scrapbook</h3>
-              <p>Overlapping polaroid frames, soundtrack, virtual hug, and quiet little reminders beneath night skies.</p>
+              <p class="eyebrow" data-i18n="landingPage.templates.photoKeepsake">Taped photo keepsake</p>
+              <h3 data-i18n="photoMode.templates.scrapbook">Scrapbook</h3>
+              <p data-i18n="landingPage.templates.photoKeepsakeCopy">Overlapping polaroid frames, soundtrack, virtual hug, and quiet little reminders beneath night skies.</p>
               <div class="template-card-actions">
-                <button class="editor-reset" type="button" data-action="explore-sample" data-theme-preset="midnight-navy">Explore</button>
-                <button class="entry-button" type="button" data-action="create-world" data-template="scrapbook" data-theme-preset="midnight-navy">Use template</button>
+                <button class="editor-reset" type="button" data-action="explore-sample" data-theme-preset="midnight-navy" data-i18n="landingPage.templates.explore">Explore</button>
+                <button class="entry-button" type="button" data-action="create-world" data-template="scrapbook" data-theme-preset="midnight-navy" data-i18n="landingPage.templates.useTemplate">Use template</button>
               </div>
             </div>
           </article>
@@ -1305,12 +1309,12 @@
               </div>
             </div>
             <div class="template-card-body">
-              <p class="eyebrow">Paced keepsake finale</p>
-              <h3>Proposal</h3>
-              <p>A guided path ending in the blooming rose, the big question, and a printable keepsake certificate.</p>
+              <p class="eyebrow" data-i18n="landingPage.templates.pacedFinale">Paced keepsake finale</p>
+              <h3 data-i18n="landingPage.templates.proposal">Proposal</h3>
+              <p data-i18n="landingPage.templates.proposalCopy">A guided path ending in the blooming rose, the big question, and a printable keepsake certificate.</p>
               <div class="template-card-actions">
-                <button class="editor-reset" type="button" data-action="explore-sample" data-theme-preset="deep-wine">Explore</button>
-                <button class="entry-button" type="button" data-action="create-world" data-template="proposal" data-theme-preset="deep-wine">Use template</button>
+                <button class="editor-reset" type="button" data-action="explore-sample" data-theme-preset="deep-wine" data-i18n="landingPage.templates.explore">Explore</button>
+                <button class="entry-button" type="button" data-action="create-world" data-template="proposal" data-theme-preset="deep-wine" data-i18n="landingPage.templates.useTemplate">Use template</button>
               </div>
             </div>
           </article>
@@ -1321,25 +1325,25 @@
       <!-- 5. HOW IT WORKS -->
       <section class="lp-section reveal-on-scroll" id="lp-how" aria-labelledby="lp-how-heading">
         <div class="lp-section-head">
-          <p class="eyebrow">Simple by design</p>
-          <h2 id="lp-how-heading">Three quiet steps from blank page to keepsake</h2>
+          <p class="eyebrow" data-i18n="landingPage.steps.eyebrow">Simple by design</p>
+          <h2 id="lp-how-heading" data-i18n="landingPage.steps.title">Three quiet steps from blank page to keepsake</h2>
         </div>
 
         <div class="steps-progression">
           <div class="step-column">
             <span class="step-numeral">01</span>
-            <h3>Choose your style</h3>
-            <p>Start with Deep Wine, Warm Cream, or Midnight Navy—each theme adapts navigation, cards, games, and surprises consistently.</p>
+            <h3 data-i18n="landingPage.steps.choose">Choose your style</h3>
+            <p data-i18n="landingPage.steps.chooseCopy">Start with Deep Wine, Warm Cream, or Midnight Navy—each theme adapts navigation, cards, games, and surprises consistently.</p>
           </div>
           <div class="step-column">
             <span class="step-numeral">02</span>
-            <h3>Make it yours</h3>
-            <p>Add your names, timeline chapters, uploaded photographs, music, love letter, and custom surprise prompts with instant live preview.</p>
+            <h3 data-i18n="landingPage.steps.makeYours">Make it yours</h3>
+            <p data-i18n="landingPage.steps.makeYoursCopy">Add your names, timeline chapters, uploaded photographs, music, love letter, and custom surprise prompts with instant live preview.</p>
           </div>
           <div class="step-column">
             <span class="step-numeral">03</span>
-            <h3>Save &amp; share</h3>
-            <p>Keep multiple private drafts in your creator dashboard, save directly to the cloud, export JSON backups, and publish a shareable link with optional password protection.</p>
+            <h3 data-i18n="landingPage.steps.saveShare">Save &amp; share</h3>
+            <p data-i18n="landingPage.steps.saveShareCopy">Keep multiple private drafts in your creator dashboard, save directly to the cloud, export JSON backups, and publish a shareable link with optional password protection.</p>
           </div>
         </div>
       </section>
@@ -1347,35 +1351,35 @@
       <!-- 6. EMOTIONAL BRAND STORY -->
       <section class="brand-story-band reveal-on-scroll" aria-labelledby="lp-story-heading">
         <div class="brand-story-inner">
-          <p class="eyebrow" id="lp-story-heading">Why it exists</p>
-          <blockquote>Sometimes a message isn't enough.</blockquote>
-          <p>Texts scroll out of sight in an afternoon. Sometimes you want to give someone a quiet place they can open, explore at their own pace, revisit months later, and keep—a little world that feels unmistakably like the two of you.</p>
+          <p class="eyebrow" id="lp-story-heading" data-i18n="landingPage.story.eyebrow">Why it exists</p>
+          <blockquote data-i18n="landingPage.story.title">Sometimes a message isn't enough.</blockquote>
+          <p data-i18n="landingPage.story.copy">Texts scroll out of sight in an afternoon. Sometimes you want to give someone a quiet place they can open, explore at their own pace, revisit months later, and keep—a little world that feels unmistakably like the two of you.</p>
         </div>
       </section>
 
       <!-- 7. IMAGINE WHAT YOU COULD CREATE (Transparent Demonstration Showcase) -->
       <section class="lp-section reveal-on-scroll" aria-labelledby="lp-inspire-heading">
         <div class="lp-section-head">
-          <p class="eyebrow">Demonstration ideas</p>
-          <h2 id="lp-inspire-heading">Imagine what you could create</h2>
-          <p>Sample ways creators combine sections in Our Little World (these are illustrative examples, not customer testimonials).</p>
+          <p class="eyebrow" data-i18n="landingPage.inspiration.eyebrow">Demonstration ideas</p>
+          <h2 id="lp-inspire-heading" data-i18n="landingPage.inspiration.title">Imagine what you could create</h2>
+          <p data-i18n="landingPage.inspiration.intro">Sample ways creators combine sections in Our Little World (these are illustrative examples, not customer testimonials).</p>
         </div>
 
         <div class="inspiration-grid">
           <article class="inspiration-card">
-            <span class="cap-tag">Example · First Anniversary</span>
-            <h3>A Year in Twelve Frames</h3>
-            <p>Start with a live days-together counter on Home, pair a 6-chapter Story Timeline with a Polaroid gallery, and close with a heartfelt letter.</p>
+            <span class="cap-tag" data-i18n="landingPage.inspiration.anniversary">Example · First Anniversary</span>
+            <h3 data-i18n="landingPage.inspiration.anniversaryTitle">A Year in Twelve Frames</h3>
+            <p data-i18n="landingPage.inspiration.anniversaryCopy">Start with a live days-together counter on Home, pair a 6-chapter Story Timeline with a Polaroid gallery, and close with a heartfelt letter.</p>
           </article>
           <article class="inspiration-card">
-            <span class="cap-tag">Example · Special Question</span>
-            <h3>The Secret-Word Invitation</h3>
-            <p>Gate the site with an inside joke, let them unlock the Flower Garden, and lead them to the Keepsake Question &amp; printable Certificate of Bond.</p>
+            <span class="cap-tag" data-i18n="landingPage.inspiration.question">Example · Special Question</span>
+            <h3 data-i18n="landingPage.inspiration.questionTitle">The Secret-Word Invitation</h3>
+            <p data-i18n="landingPage.inspiration.questionCopy">Gate the site with an inside joke, let them unlock the Flower Garden, and lead them to the Keepsake Question &amp; printable Certificate of Bond.</p>
           </article>
           <article class="inspiration-card">
-            <span class="cap-tag">Example · Long Distance</span>
-            <h3>Open When You Miss Me</h3>
-            <p>Combine a curated soundtrack per section, a press-and-hold Virtual Hug, Pose Recreation camera collage, and a wax-seal Love Letter.</p>
+            <span class="cap-tag" data-i18n="landingPage.inspiration.distance">Example · Long Distance</span>
+            <h3 data-i18n="landingPage.inspiration.distanceTitle">Open When You Miss Me</h3>
+            <p data-i18n="landingPage.inspiration.distanceCopy">Combine a curated soundtrack per section, a press-and-hold Virtual Hug, Pose Recreation camera collage, and a wax-seal Love Letter.</p>
           </article>
         </div>
       </section>
@@ -1383,88 +1387,88 @@
       <!-- 8. ACCESSIBLE FAQ -->
       <section class="lp-section reveal-on-scroll" id="lp-faq" aria-labelledby="lp-faq-heading">
         <div class="lp-section-head">
-          <p class="eyebrow">Questions, answered honestly</p>
-          <h2 id="lp-faq-heading">Everything worth knowing before you start</h2>
+          <p class="eyebrow" data-i18n="landingPage.faq.eyebrow">Questions, answered honestly</p>
+          <h2 id="lp-faq-heading" data-i18n="landingPage.faq.title">Everything worth knowing before you start</h2>
         </div>
 
         <div class="faq-list">
           <div class="faq-item">
             <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-p-1">
-              <span>What is Our Little World?</span>
+              <span data-i18n="landingPage.faq.q1">What is Our Little World?</span>
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </button>
             <div class="faq-panel" id="faq-p-1" hidden>
-              <p>Our Little World is a romantic website builder where you can craft a personalized interactive space filled with your story timeline, photo gallery, songs, love letter, games, and surprises.</p>
+              <p data-i18n="landingPage.faq.a1">Our Little World is a romantic website builder where you can craft a personalized interactive space filled with your story timeline, photo gallery, songs, love letter, games, and surprises.</p>
             </div>
           </div>
 
           <div class="faq-item">
             <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-p-2">
-              <span>Do I need coding experience?</span>
+              <span data-i18n="landingPage.faq.q2">Do I need coding experience?</span>
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </button>
             <div class="faq-panel" id="faq-p-2" hidden>
-              <p>Not at all. Everything—names, dates, themes, photos, music tracks, letters, and interactive surprises—can be edited directly inside the Creator Studio with live preview.</p>
+              <p data-i18n="landingPage.faq.a2">Not at all. Everything—names, dates, themes, photos, music tracks, letters, and interactive surprises—can be edited directly inside the Creator Studio with live preview.</p>
             </div>
           </div>
 
           <div class="faq-item">
             <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-p-3">
-              <span>Can I add my own photographs and songs?</span>
+              <span data-i18n="landingPage.faq.q3">Can I add my own photographs and songs?</span>
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </button>
             <div class="faq-panel" id="faq-p-3" hidden>
-              <p>Yes. You can upload JPG, PNG, or WEBP photos and MP3, M4A, OGG, WAV, or WebM audio stored in private Backblaze B2 object storage (served through authorized access routes), or link direct audio/YouTube/Spotify embeds. Ordinary uploaded images are automatically deleted after 10 days; handwritten letters and voice notes are kept until deleted.</p>
+              <p data-i18n="landingPage.faq.a3">Yes. You can upload JPG, PNG, or WEBP photos and MP3, M4A, OGG, WAV, or WebM audio stored in private Backblaze B2 object storage (served through authorized access routes), or link direct audio/YouTube/Spotify embeds. Ordinary uploaded images are automatically deleted after 10 days; handwritten letters and voice notes are kept until deleted.</p>
             </div>
           </div>
 
           <div class="faq-item">
             <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-p-4">
-              <span>Can I create multiple websites and edit them later?</span>
+              <span data-i18n="landingPage.faq.q4">Can I create multiple websites and edit them later?</span>
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </button>
             <div class="faq-panel" id="faq-p-4" hidden>
-              <p>Yes. Each website gets its own unique ID in your browser's dashboard, so you can create, rename, duplicate, export as JSON, or edit multiple independent drafts anytime on that browser.</p>
+              <p data-i18n="landingPage.faq.a4">Yes. Each website gets its own unique ID in your browser's dashboard, so you can create, rename, duplicate, export as JSON, or edit multiple independent drafts anytime on that browser.</p>
             </div>
           </div>
 
           <div class="faq-item">
             <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-p-5">
-              <span>How does sharing work right now?</span>
+              <span data-i18n="landingPage.faq.q5">How does sharing work right now?</span>
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </button>
             <div class="faq-panel" id="faq-p-5" hidden>
-              <p>Your websites, settings, and media metadata are saved to your account in TiDB Cloud via our Render backend so you can manage drafts and publish shareable links (with optional password protection and QR codes) from your dashboard. Local recovery drafts are also cached on your device while editing.</p>
+              <p data-i18n="landingPage.faq.a5">Your websites, settings, and media metadata are saved to your account in TiDB Cloud via our Render backend so you can manage drafts and publish shareable links (with optional password protection and QR codes) from your dashboard. Local recovery drafts are also cached on your device while editing.</p>
             </div>
           </div>
 
           <div class="faq-item">
             <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-p-6">
-              <span>Are my photographs and secret word encrypted on a server?</span>
+              <span data-i18n="landingPage.faq.q6">Are my photographs and secret word encrypted on a server?</span>
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </button>
             <div class="faq-panel" id="faq-p-6" hidden>
-              <p>No—creator login is authenticated through the account server and Redis-backed sessions, while the secret-word screen remains a presentation gate for the recipient experience.</p>
+              <p data-i18n="landingPage.faq.a6">No—creator login is authenticated through the account server and Redis-backed sessions, while the secret-word screen remains a presentation gate for the recipient experience.</p>
             </div>
           </div>
 
           <div class="faq-item">
             <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-p-7">
-              <span>Does my partner need an account to view a website?</span>
+              <span data-i18n="landingPage.faq.q7">Does my partner need an account to view a website?</span>
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </button>
             <div class="faq-panel" id="faq-p-7" hidden>
-              <p>No. Once hosted, a recipient simply opens the website and enters your optional secret word—no creator account needed.</p>
+              <p data-i18n="landingPage.faq.a7">No. Once hosted, a recipient simply opens the website and enters your optional secret word—no creator account needed.</p>
             </div>
           </div>
 
           <div class="faq-item">
             <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-p-8">
-              <span>Is the platform free to use?</span>
+              <span data-i18n="landingPage.faq.q8">Is the platform free to use?</span>
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </button>
             <div class="faq-panel" id="faq-p-8" hidden>
-              <p>Creating, editing, previewing, and publishing keepsake websites is free. Websites are delivered via Cloudflare Workers with backend persistence on Render, TiDB Cloud, Redis, and private Backblaze B2 media storage.</p>
+              <p data-i18n="landingPage.faq.a8">Creating, editing, previewing, and publishing keepsake websites is free. Websites are delivered via Cloudflare Workers with backend persistence on Render, TiDB Cloud, Redis, and private Backblaze B2 media storage.</p>
             </div>
           </div>
         </div>
@@ -1472,107 +1476,107 @@
 
       <!-- 9. FINAL CONVERSION & FOOTER -->
       <section class="final-cta-band reveal-on-scroll" aria-labelledby="lp-final-heading">
-        <p class="eyebrow">Begin whenever you're ready</p>
-        <h2 id="lp-final-heading">Make something they will open twice.</h2>
-        <p>Start with a template, fill it with what belongs to the two of you, and shape it at your own pace.</p>
+        <p class="eyebrow" data-i18n="landingPage.finalCta.eyebrow">Begin whenever you're ready</p>
+        <h2 id="lp-final-heading" data-i18n="landingPage.finalCta.title">Make something they will open twice.</h2>
+        <p data-i18n="landingPage.finalCta.intro">Start with a template, fill it with what belongs to the two of you, and shape it at your own pace.</p>
         <div class="lp-hero-ctas">
-          <button class="entry-button" type="button" data-action="create-world" data-template="our-little-world">Create Your Little World</button>
-          <button class="editor-reset" type="button" data-action="explore-sample">Explore the Experience</button>
+          <button class="entry-button" type="button" data-action="create-world" data-template="our-little-world" data-i18n="landingPage.finalCta.create">Create Your Little World</button>
+          <button class="editor-reset" type="button" data-action="explore-sample" data-i18n="landingPage.finalCta.explore">Explore the Experience</button>
         </div>
       </section>
 
       <section class="public-feature-page" id="public-feedback" data-public-page aria-labelledby="feedback-heading" hidden>
         <div class="public-feature-inner">
-          <p class="eyebrow">Share a little thought</p>
-          <h1 id="feedback-heading">Help us make this little world better.</h1>
-          <p class="public-feature-lead">Every suggestion, idea and little detail you share helps us make Our Little World more meaningful for everyone.</p>
+          <p class="eyebrow" data-i18n="publicPages.feedback.eyebrow">Share a little thought</p>
+          <h1 id="feedback-heading" data-i18n="publicPages.feedback.title">Help us make this little world better.</h1>
+          <p class="public-feature-lead" data-i18n="publicPages.feedback.lead">Every suggestion, idea and little detail you share helps us make Our Little World more meaningful for everyone.</p>
           <form class="feedback-form" id="feedback-form" novalidate>
             <div class="feedback-form-grid">
               <div class="form-field">
-                <label for="feedback-name">Name <span>(optional)</span></label>
+                <label for="feedback-name"><span data-i18n="publicPages.feedback.name">Name</span> <span data-i18n="publicPages.feedback.optional">(optional)</span></label>
                 <input id="feedback-name" name="name" type="text" maxlength="80" autocomplete="name">
               </div>
               <div class="form-field">
-                <label for="feedback-email">Email <span>(optional)</span></label>
+                <label for="feedback-email"><span data-i18n="publicPages.feedback.email">Email</span> <span data-i18n="publicPages.feedback.optional">(optional)</span></label>
                 <input id="feedback-email" name="email" type="email" maxlength="255" autocomplete="email">
               </div>
             </div>
             <div class="form-field">
-              <label for="feedback-category">Feedback category</label>
+              <label for="feedback-category" data-i18n="publicPages.feedback.category">Feedback category</label>
               <select id="feedback-category" name="category" required>
-                <option value="General Feedback">General Feedback</option>
-                <option value="Feature Suggestion">Feature Suggestion</option>
-                <option value="Bug Report">Bug Report</option>
-                <option value="Design &amp; Experience">Design &amp; Experience</option>
-                <option value="Other">Other</option>
+                <option value="General Feedback" data-i18n="publicPages.feedback.general">General Feedback</option>
+                <option value="Feature Suggestion" data-i18n="publicPages.feedback.feature">Feature Suggestion</option>
+                <option value="Bug Report" data-i18n="publicPages.feedback.bug">Bug Report</option>
+                <option value="Design &amp; Experience" data-i18n="publicPages.feedback.design">Design &amp; Experience</option>
+                <option value="Other" data-i18n="publicPages.feedback.other">Other</option>
               </select>
             </div>
             <div class="form-field">
               <div class="feedback-message-label">
-                <label for="feedback-message">Message</label>
+                <label for="feedback-message" data-i18n="publicPages.feedback.message">Message</label>
                 <span id="feedback-message-count" aria-live="polite">0 / 3000</span>
               </div>
               <textarea id="feedback-message" name="message" rows="7" minlength="10" maxlength="3000" required></textarea>
             </div>
             <label class="feedback-check">
               <input type="checkbox" name="contactPermission">
-              <span>It's okay for the creator to contact me about this feedback.</span>
+              <span data-i18n="publicPages.feedback.contactPermission">It's okay for the creator to contact me about this feedback.</span>
             </label>
             <div class="feedback-honeypot" aria-hidden="true">
-              <label for="feedback-website">Website</label>
+              <label for="feedback-website" data-i18n="publicPages.feedback.honeypot">Website</label>
               <input id="feedback-website" name="website" type="text" tabindex="-1" autocomplete="off">
             </div>
             <div class="turnstile-slot" id="feedback-turnstile" hidden></div>
             <div id="feedback-status" class="feedback-status" role="status" aria-live="polite"></div>
-            <button class="btn btn-primary feedback-submit" type="submit">Send feedback</button>
+            <button class="btn btn-primary feedback-submit" type="submit" data-i18n="publicPages.feedback.submit">Send feedback</button>
           </form>
         </div>
       </section>
 
       <section class="public-feature-page" id="public-contact" data-public-page aria-labelledby="contact-heading" hidden>
         <div class="public-feature-inner public-contact-inner">
-          <p class="eyebrow">Business &amp; collaborations</p>
-          <h1 id="contact-heading">Let's build something meaningful together.</h1>
-          <p class="public-feature-lead">For partnerships, business enquiries, collaborations or other opportunities, get in touch.</p>
+          <p class="eyebrow" data-i18n="publicPages.contact.eyebrow">Business &amp; collaborations</p>
+          <h1 id="contact-heading" data-i18n="publicPages.contact.title">Let's build something meaningful together.</h1>
+          <p class="public-feature-lead" data-i18n="publicPages.contact.lead">For partnerships, business enquiries, collaborations or other opportunities, get in touch.</p>
           <div class="business-email-card">
             <span class="business-email-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
             </span>
             <div>
-              <span class="business-email-label">Email</span>
+              <span class="business-email-label" data-i18n="publicPages.contact.email">Email</span>
               <a href="mailto:adityasam2007@gmail.com">adityasam2007@gmail.com</a>
             </div>
-            <button class="btn btn-secondary" type="button" data-copy-email>Copy email</button>
+            <button class="btn btn-secondary" type="button" data-copy-email data-i18n="publicPages.contact.copyEmail">Copy email</button>
           </div>
         </div>
       </section>
 
       <section class="public-feature-page" id="public-support" data-public-page aria-labelledby="support-heading" hidden>
         <div class="public-feature-inner public-support-inner">
-          <p class="eyebrow">Support the creator</p>
-          <h1 id="support-heading">Help keep a little world growing.</h1>
-          <p class="public-feature-lead">Our Little World is built with the hope of helping people turn their feelings into something they can keep. If this project has made you smile, you can help support its future.</p>
+          <p class="eyebrow" data-i18n="publicPages.support.eyebrow">Support the creator</p>
+          <h1 id="support-heading" data-i18n="publicPages.support.title">Help keep a little world growing.</h1>
+          <p class="public-feature-lead" data-i18n="publicPages.support.lead">Our Little World is built with the hope of helping people turn their feelings into something they can keep. If this project has made you smile, you can help support its future.</p>
           <div class="support-card">
             <div class="support-card-copy">
-              <h2>A small contribution, with a lot of care</h2>
-              <p>You choose whether to contribute and how much. This is a manual UPI contribution; no payment is verified or processed on this website.</p>
+              <h2 data-i18n="publicPages.support.cardTitle">A small contribution, with a lot of care</h2>
+              <p data-i18n="publicPages.support.copy">You choose whether to contribute and how much. This is a manual UPI contribution; no payment is verified or processed on this website.</p>
               <div id="support-coming-soon" class="support-placeholder" role="status">
-                <strong>Payment details coming soon</strong>
-                <span>UPI details will appear here once they are configured.</span>
+                <strong data-i18n="publicPages.support.comingSoon">Payment details coming soon</strong>
+                <span data-i18n="publicPages.support.upiDetails">UPI details will appear here once they are configured.</span>
               </div>
               <div id="support-configured" class="support-configured" hidden>
-                <span class="support-upi-label">UPI ID</span>
+                <span class="support-upi-label" data-i18n="publicPages.support.upiId">UPI ID</span>
                 <div class="support-upi-row">
                   <code id="support-upi-id"></code>
-                  <button class="btn btn-secondary" type="button" data-copy-upi>Copy UPI ID</button>
+                  <button class="btn btn-secondary" type="button" data-copy-upi data-i18n="publicPages.support.copyUpi">Copy UPI ID</button>
                 </div>
-                <a class="btn btn-primary support-pay-button" id="support-upi-link" href="#" aria-disabled="true">Open UPI app</a>
-                <p class="support-instruction">Payment must be completed in your UPI application. Our Little World cannot confirm or verify the payment.</p>
+                <a class="btn btn-primary support-pay-button" id="support-upi-link" href="#" aria-disabled="true" data-i18n="publicPages.support.openUpi">Open UPI app</a>
+                <p class="support-instruction" data-i18n="publicPages.support.instruction">Payment must be completed in your UPI application. Our Little World cannot confirm or verify the payment.</p>
               </div>
-              <p class="support-thanks">Thank you for being part of this little world.</p>
+              <p class="support-thanks" data-i18n="publicPages.support.thanks">Thank you for being part of this little world.</p>
             </div>
             <div class="support-qr-area">
-              <img id="support-qr" loading="lazy" alt="UPI payment QR code" hidden>
+              <img id="support-qr" loading="lazy" alt="UPI payment QR code" data-i18n-alt="publicPages.support.qrAlt" hidden>
               <div id="support-qr-placeholder" class="support-qr-placeholder" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><path d="M15 15h3v3h-3zm6 0v6M15 21h3"/></svg>
               </div>
@@ -1594,42 +1598,42 @@
               </span>
               <span>Our Little World</span>
             </a>
-            <p style="color:var(--text-secondary);font-size:0.86rem;max-width:22rem;margin:0">A personal romantic website studio for preserving stories, memories, music, and moments.</p>
+            <p style="color:var(--text-secondary);font-size:0.86rem;max-width:22rem;margin:0" data-i18n="landingPage.footer.description">A personal romantic website studio for preserving stories, memories, music, and moments.</p>
           </div>
           <div class="footer-col">
-            <h3>Explore</h3>
+            <h3 data-i18n="landingPage.footer.explore">Explore</h3>
             <ul class="footer-links">
-              <li><a href="#lp-demo">Interactive preview</a></li>
+              <li><a href="#lp-demo" data-i18n="landingPage.footer.preview">Interactive preview</a></li>
               <li><a href="#lp-templates">Templates</a></li>
-              <li><a href="#lp-capabilities">Capabilities</a></li>
-              <li><a href="#lp-faq">FAQ</a></li>
-              <li><button type="button" data-action="explore-sample">Open sample world</button></li>
+              <li><a href="#lp-capabilities" data-i18n="landingPage.footer.capabilities">Capabilities</a></li>
+              <li><a href="#lp-faq" data-i18n="landingNav.faq">FAQ</a></li>
+              <li><button type="button" data-action="explore-sample" data-i18n="landingPage.footer.openSample">Open sample world</button></li>
             </ul>
           </div>
           <div class="footer-col">
-            <h3>Our World</h3>
+            <h3 data-i18n="landingPage.footer.ourWorld">Our World</h3>
             <ul class="footer-links">
-              <li><a href="#feedback" data-public-link>Feedback</a></li>
-              <li><a href="#support" data-public-link>Support the Creator</a></li>
-              <li><a href="#contact" data-public-link>Business Contact</a></li>
-              <li><a href="romantic-website-builder.html">Romantic Website Builder</a></li>
-              <li><a href="website-for-girlfriend.html">Website for Girlfriend</a></li>
-              <li><a href="website-for-boyfriend.html">Website for Boyfriend</a></li>
-              <li><a href="long-distance-relationship-website.html">Long-Distance Ideas</a></li>
-              <li><a href="digital-love-letters.html">Digital Love Letters</a></li>
+              <li><a href="#feedback" data-public-link data-i18n="landingPage.footer.feedback">Feedback</a></li>
+              <li><a href="#support" data-public-link data-i18n="landingPage.footer.support">Support the Creator</a></li>
+              <li><a href="#contact" data-public-link data-i18n="landingPage.footer.businessContact">Business Contact</a></li>
+              <li><a href="romantic-website-builder.html" data-i18n="landingPage.footer.romanticBuilder">Romantic Website Builder</a></li>
+              <li><a href="website-for-girlfriend.html" data-i18n="landingPage.footer.girlfriendWebsite">Website for Girlfriend</a></li>
+              <li><a href="website-for-boyfriend.html" data-i18n="landingPage.footer.boyfriendWebsite">Website for Boyfriend</a></li>
+              <li><a href="long-distance-relationship-website.html" data-i18n="landingPage.footer.distanceIdeas">Long-Distance Ideas</a></li>
+              <li><a href="digital-love-letters.html" data-i18n="landingPage.footer.digitalLetters">Digital Love Letters</a></li>
             </ul>
           </div>
           <div class="footer-col">
-            <h3>Business</h3>
+            <h3 data-i18n="landingPage.footer.business">Business</h3>
             <ul class="footer-links">
               <li><a href="mailto:adityasam2007@gmail.com">adityasam2007@gmail.com</a></li>
-              <li><button type="button" data-copy-email>Copy email</button></li>
+              <li><button type="button" data-copy-email data-i18n="landingPage.footer.copyEmail">Copy email</button></li>
               <li>
                 <a href="https://github.com/ADI2NOOB4U/ourlittleworld" target="_blank" rel="noopener noreferrer" class="footer-github-link" style="display:inline-flex;align-items:center;gap:0.4rem">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
                     <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.42.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
                   </svg>
-                  <span>GitHub Repository</span>
+                  <span data-i18n="landingPage.footer.github">GitHub Repository</span>
                 </a>
               </li>
             </ul>
@@ -1638,12 +1642,12 @@
         <div class="footer-bottom">
           <span>© 2026 AMIGO · Our Little World</span>
           <span>
-            <a href="/privacy.html">Privacy Policy</a> ·
-            <a href="/terms.html">Terms &amp; Conditions</a> ·
-            <a href="/cookies.html">Cookie Policy</a> ·
-            <a href="/community-guidelines.html">Community Guidelines</a> ·
-            <a href="/content-rules.html">Content Removal &amp; Reporting</a> ·
-            <button type="button" class="cc-footer-btn" data-open-cookie-prefs>Cookie Preferences</button>
+            <a href="/privacy.html" data-i18n="landingPage.footer.privacy">Privacy Policy</a> ·
+            <a href="/terms.html" data-i18n="landingPage.footer.terms">Terms &amp; Conditions</a> ·
+            <a href="/cookies.html" data-i18n="landingPage.footer.cookies">Cookie Policy</a> ·
+            <a href="/community-guidelines.html" data-i18n="landingPage.footer.guidelines">Community Guidelines</a> ·
+            <a href="/content-rules.html" data-i18n="landingPage.footer.contentRules">Content Removal &amp; Reporting</a> ·
+            <button type="button" class="cc-footer-btn" data-open-cookie-prefs data-i18n="landingPage.footer.cookiePreferences">Cookie Preferences</button>
           </span>
         </div>
       </footer>

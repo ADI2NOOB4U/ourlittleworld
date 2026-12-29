@@ -118,8 +118,8 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
   // Sample sandbox heart tap teaser
   const demoHeartBtn = platformView.querySelector("#demo-heart-tap");
   const demoHeartOut = platformView.querySelector("#demo-heart-output");
+  let demoTaps = 0;
   if (demoHeartBtn && demoHeartOut) {
-    let demoTaps = 0;
     demoHeartBtn.addEventListener("click", () => {
       demoTaps += 1;
       demoHeartOut.textContent = demoTaps % 2 === 1
@@ -201,6 +201,11 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
     }
     if (menuToggle) {
       menuToggle.setAttribute("aria-label", mobileMenu && !mobileMenu.hidden ? t("hero.closeMenu") : t("hero.openMenu"));
+    }
+    if (demoHeartOut && demoTaps > 0) {
+      demoHeartOut.textContent = demoTaps % 2 === 1
+        ? t("hero.demoTapOdd")
+        : t("hero.demoTapEven");
     }
   });
 

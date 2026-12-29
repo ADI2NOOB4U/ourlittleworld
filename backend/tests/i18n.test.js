@@ -71,6 +71,22 @@ test('en and hi dictionaries have 100% key parity, non-empty values, and matchin
   assert.equal(hi.lang.hi, 'हिन्दी');
 });
 
+test('every data-i18n attribute in frontend HTML references a key in both dictionaries', async () => {
+  const frontendRoot = new URL('../../frontend/', import.meta.url);
+  const files = (await fs.readdir(frontendRoot, { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.html'));
+  const missing = [];
+
+  for (const file of files) {
+    const html = await fs.readFile(new URL(file.name, frontendRoot), 'utf8');
+    for (const match of html.matchAll(/data-i18n(?:-[\w-]+)?="([^"]+)"/g)) {
+      const key = match[1];
+      assert.notEqual(t(key, {}, 'en'), key, `Missing en translation for ${key} in ${file.name}`);
+      assert.notEqual(t(key, {}, 'hi'), key, `Missing hi translation for ${key} in ${file.name}`);
+    }
+  }
+});
+
 test('i18n engine supports switching, missing-key tracking, interpolation, pluralization, translateError, and en-IN/hi-IN locales', () => {
   resetMissingTranslations();
   assert.deepEqual(SUPPORTED_LANGUAGES, ['en', 'hi']);
