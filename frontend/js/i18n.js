@@ -66,6 +66,16 @@ export function getLocaleTag(lang = currentLang) {
   return normalizeLanguage(lang) === "hi" ? "hi-IN" : "en-IN";
 }
 
+export function tc(englishText, vars = {}, lang = null) {
+  const targetLang = lang ? normalizeLanguage(lang) : currentLang;
+  const source = String(englishText ?? "");
+  const dictionary = DICTS[targetLang]?.copy || DICTS.en.copy || {};
+  let value = dictionary[source] ?? source;
+  return String(value).replace(/\\{\\{(\\w+)\\}\\}/g, (_, token) => (
+    vars && Object.prototype.hasOwnProperty.call(vars, token) ? String(vars[token]) : ""
+  ));
+}
+
 export function t(key, vars = {}, lang = null) {
   const targetLang = lang ? normalizeLanguage(lang) : currentLang;
   const dict = DICTS[targetLang] || DICTS.en;
@@ -144,6 +154,26 @@ export function applyTranslations(root = null) {
     if (key) node.setAttribute("aria-label", t(key));
   });
 
+  scopeRoot.querySelectorAll("[data-i18n-title]").forEach((node) => {
+    const key = node.getAttribute("data-i18n-title");
+    if (key) node.setAttribute("title", t(key));
+  });
+
+  scopeRoot.querySelectorAll("[data-i18n-alt]").forEach((node) => {
+    const key = node.getAttribute("data-i18n-alt");
+    if (key) node.setAttribute("alt", t(key));
+  });
+
+  scopeRoot.querySelectorAll("[data-i18n-aria-description]").forEach((node) => {
+    const key = node.getAttribute("data-i18n-aria-description");
+    if (key) node.setAttribute("aria-description", t(key));
+  });
+
+  scopeRoot.querySelectorAll("[data-i18n-meta]").forEach((node) => {
+    const key = node.getAttribute("data-i18n-meta");
+    if (key) node.setAttribute("content", t(key));
+  });
+
   scopeRoot.querySelectorAll(".olw-lang-btn").forEach((btn) => {
     const active = btn.getAttribute("data-lang") === currentLang;
     btn.classList.toggle("is-active", active);
@@ -199,7 +229,7 @@ export function mountLanguageSelector(container, { scope = null } = {}) {
     btn.setAttribute("data-lang", code);
     btn.setAttribute("lang", code);
     btn.setAttribute("aria-pressed", currentLang === code ? "true" : "false");
-    btn.textContent = label;
+    btn.textContent = currentLang === "hi" ? (code === "en" ? "EN" : "HI") : (code === "en" ? "EN" : "HI");
     btn.addEventListener("click", () => {
       setLanguage(code, { persist: true, scope: scope || currentScope, announce: true });
     });
