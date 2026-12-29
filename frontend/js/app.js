@@ -30,24 +30,16 @@ initNetworkStatus();
 
 const BRAND_ORBIT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" opacity="0.45"/><ellipse cx="12" cy="12" rx="8.5" ry="3.4" transform="rotate(-28 12 12)"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg>';
 import { initMotion, prepareEntryPassword, finishHeartUnlock } from "./motion.js";
-import { initMemoryGame } from "./memory-game.js";
-import { initLoveQuiz } from "./love-quiz.js";
-import { initCatchHearts, cancelCatchHearts } from "./catch-hearts.js";
-import { initUnscrambleGame } from "./unscramble-game.js";
 import { initLetterExperience } from "./letter-experience.js";
-import { initProposal, cancelProposal } from "./proposal.js";
-import { initFlowerGarden, cancelFlowerGarden } from "./flower-garden.js?v=2";
 import { initHeartRose, initOptionalSurprises } from "./extras.js";
 import { initJustUs } from "./just-us.js";
 import { renderHandwrittenLetterReader, normalizeLoveLetterMode } from "./handwritten-letter.js";
-import { initBonusCorner } from "./bonus-corner.js";
 import {
   renderPublicPhotoShowcase,
   createOverlayRevealElement,
   renderCustomPhotoComposition,
   normalizePhotoModeConfig,
 } from "./photo-mode.js";
-import { renderVoiceNotesPlayer } from "./voice-notes.js";
 import { initI18n, mountLanguageSelector, onLanguageChange, setSeoMeta, t } from "./i18n.js";
 import { initGlassBreakIntro } from "./glass-intro.js";
 import { initTouchHearts } from "./touch-hearts.js";
@@ -61,6 +53,15 @@ import {
   formatDisplayDate,
   sortEntriesByDate,
 } from "./dates.js";
+
+const featureModulePromises = new Map();
+
+function loadFeatureModule(path) {
+  if (!featureModulePromises.has(path)) {
+    featureModulePromises.set(path, import(path));
+  }
+  return featureModulePromises.get(path);
+}
 
 const creatorAuth = initCreatorAuth();
 
@@ -1380,23 +1381,23 @@ function renderWebsite() {
     },
   });
 
-  initBonusCorner({
+  void loadFeatureModule("./bonus-corner.js").then(({ initBonusCorner }) => initBonusCorner({
     mount: document.querySelector("#bonus-corner-mount"),
     config: {
       ...(config.bonusCorner || {}),
       enabled: Boolean(config.features.bonusCorner && config.bonusCorner?.enabled === true),
     },
     websiteKey: draftKey,
-  });
+  }));
 
-  renderVoiceNotesPlayer({
+  void loadFeatureModule("./voice-notes.js").then(({ renderVoiceNotesPlayer }) => renderVoiceNotesPlayer({
     mount: document.querySelector("#voice-notes-mount"),
     config: {
       ...(config.voiceNotes || {}),
       enabled: Boolean(config.features.voiceNotes && config.voiceNotes?.enabled === true),
     },
     getMediaUrl,
-  });
+  }));
 
   const publicPhotoShowcaseMount = document.querySelector("#lp-photo-templates-mount");
   if (publicPhotoShowcaseMount && !publicPhotoShowcaseMount.dataset.mounted) {
@@ -1415,13 +1416,14 @@ function renderWebsite() {
   if (proposalMount) {
     proposalMount.dataset.websiteKey = draftKey;
     if (config.features.surprise && config.features.proposal && config.proposal.enabled) {
-      initProposal({
+      void loadFeatureModule("./proposal.js").then(({ initProposal }) => initProposal({
         websiteKey: draftKey,
         config: config.proposal,
         names: config.names,
         mount: proposalMount,
-      });
+      }));
     } else {
+      void loadFeatureModule("./proposal.js").then(({ cancelProposal }) => cancelProposal(draftKey));
       proposalMount.replaceChildren();
     }
   }
@@ -1431,13 +1433,13 @@ function renderWebsite() {
   if (flowerMount) {
     flowerMount.dataset.websiteKey = draftKey;
     if (config.features.flowerGarden && config.flowerGarden.enabled) {
-      initFlowerGarden({
+      void loadFeatureModule("./flower-garden.js?v=2").then(({ initFlowerGarden }) => initFlowerGarden({
         websiteKey: draftKey,
         config: config.flowerGarden,
         mount: flowerMount,
-      });
+      }));
     } else {
-      cancelFlowerGarden(draftKey);
+      void loadFeatureModule("./flower-garden.js?v=2").then(({ cancelFlowerGarden }) => cancelFlowerGarden(draftKey));
     }
   }
 
@@ -1446,11 +1448,11 @@ function renderWebsite() {
   if (memoryMount) {
     memoryMount.dataset.websiteKey = draftKey;
     if (config.features.memoryGame && config.memoryGame.enabled) {
-      initMemoryGame({
+      void loadFeatureModule("./memory-game.js").then(({ initMemoryGame }) => initMemoryGame({
         websiteKey: draftKey,
         config: config.memoryGame,
         mount: memoryMount,
-      });
+      }));
     } else {
       memoryMount.replaceChildren();
     }
@@ -1460,7 +1462,7 @@ function renderWebsite() {
   const quizMount = document.querySelector("#love-quiz-mount");
   if (quizMount) {
     if (config.features.loveQuiz && config.loveQuiz?.enabled !== false) {
-      initLoveQuiz({ websiteKey: draftKey, config: config.loveQuiz, mount: quizMount });
+      void loadFeatureModule("./love-quiz.js").then(({ initLoveQuiz }) => initLoveQuiz({ websiteKey: draftKey, config: config.loveQuiz, mount: quizMount }));
     } else {
       quizMount.replaceChildren();
     }
@@ -1470,9 +1472,9 @@ function renderWebsite() {
   const catchMount = document.querySelector("#catch-hearts-mount");
   if (catchMount) {
     if (config.features.catchHearts && config.catchHearts?.enabled !== false) {
-      initCatchHearts({ websiteKey: draftKey, config: config.catchHearts, mount: catchMount });
+      void loadFeatureModule("./catch-hearts.js").then(({ initCatchHearts }) => initCatchHearts({ websiteKey: draftKey, config: config.catchHearts, mount: catchMount }));
     } else {
-      cancelCatchHearts(draftKey);
+      void loadFeatureModule("./catch-hearts.js").then(({ cancelCatchHearts }) => cancelCatchHearts(draftKey));
       catchMount.replaceChildren();
     }
   }
@@ -1481,7 +1483,7 @@ function renderWebsite() {
   const unscrambleMount = document.querySelector("#unscramble-mount");
   if (unscrambleMount) {
     if (config.features.unscrambleGame && config.unscrambleGame?.enabled !== false) {
-      initUnscrambleGame({ websiteKey: draftKey, config: config.unscrambleGame, mount: unscrambleMount });
+      void loadFeatureModule("./unscramble-game.js").then(({ initUnscrambleGame }) => initUnscrambleGame({ websiteKey: draftKey, config: config.unscrambleGame, mount: unscrambleMount }));
     } else {
       unscrambleMount.replaceChildren();
     }
@@ -1765,11 +1767,17 @@ passwordForm.addEventListener("submit", async (event) => {
   }
 });
 
-window.addEventListener("our-world:tabchange", (event) => {
+window.addEventListener("our-world:tabchange", async (event) => {
   const route = event.detail?.route;
-  if (route !== "surprise") cancelProposal(draftKey);
-  if (route !== "catch-hearts") cancelCatchHearts(draftKey);
-  else if (config.features.catchHearts && config.catchHearts?.enabled !== false) {
+  if (route !== "surprise") {
+    const { cancelProposal } = await loadFeatureModule("./proposal.js");
+    cancelProposal(draftKey);
+  }
+  if (route !== "catch-hearts") {
+    const { cancelCatchHearts } = await loadFeatureModule("./catch-hearts.js");
+    cancelCatchHearts(draftKey);
+  } else if (config.features.catchHearts && config.catchHearts?.enabled !== false) {
+    const { initCatchHearts } = await loadFeatureModule("./catch-hearts.js");
     initCatchHearts({ websiteKey: draftKey, config: config.catchHearts, mount: document.querySelector("#catch-hearts-mount") });
   }
   if (route === "love-letter") letterExperience?.onEnter();
@@ -1784,8 +1792,10 @@ window.addEventListener("our-world:tabchange", (event) => {
     }
   }
   if (route !== "flower-garden") {
+    const { cancelFlowerGarden } = await loadFeatureModule("./flower-garden.js?v=2");
     cancelFlowerGarden(draftKey);
   } else if (config.features.flowerGarden && config.flowerGarden.enabled) {
+    const { initFlowerGarden } = await loadFeatureModule("./flower-garden.js?v=2");
     initFlowerGarden({
       websiteKey: draftKey,
       config: config.flowerGarden,

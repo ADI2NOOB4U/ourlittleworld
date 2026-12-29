@@ -137,7 +137,11 @@
 .dashboard-count,
 .bc-card-tags,
 .pm-demo-note,
-.pm-range-field {
+.pm-range-field,
+.lp-hero-meta,
+.lp-template-card-body p,
+.template-card-body p,
+.dashboard-item-meta p {
   font-size: var(--text-caption);
 }
 
@@ -156,6 +160,9 @@ button,
 .app-header,
 .entry-card,
 .bottom-nav,
+.scroll-film-section,
+.scroll-film-background,
+.scroll-film-vignette,
 .inspiration-card,
 .faq-list,
 .lp-hero-ctas .editor-reset,
