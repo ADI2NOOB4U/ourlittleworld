@@ -28,6 +28,12 @@ test('static assets receive bounded cache headers while HTML is revalidated', ()
   }
 });
 
+test('landing music preview keeps the vinyl and its copy in a horizontal row', () => {
+  const platformCss = fs.readFileSync(path.join(REPO_ROOT, 'frontend', 'css', 'platform.css'), 'utf8');
+
+  assert.match(platformCss, /\.desk-music\s*\{[^}]*flex-direction:\s*row\s*;/s);
+});
+
 function listHtmlFiles(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const fullPath = path.join(dir, entry.name);
