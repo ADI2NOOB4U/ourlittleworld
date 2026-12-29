@@ -1,11 +1,66 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import { dbPool } from '../src/config/database.js';
 import {
+  createWebsite,
   generateGuestCode,
   getGuestAccessFromConfig,
+  listWebsitesByOwner,
   sanitizePublishedConfig,
 } from '../src/models/websiteModel.js';
+
+function withLegacyWebsiteSchema(run) {
+  const originalExecute = dbPool.execute;
+  const statements = [];
+  dbPool.execute = async (sql, params) => {
+    statements.push({ sql: String(sql), params });
+    if (String(sql).includes('m.media_purpose')) {
+      const error = new Error("Unknown column 'm.media_purpose' in 'where clause'");
+      error.code = 'ER_BAD_FIELD_ERROR';
+      error.sqlMessage = error.message;
+      throw error;
+    }
+    if (String(sql).includes('FROM websites')) {
+      return [[{
+        id: 'site-1',
+        owner_id: 'owner-1',
+        title: 'A little world',
+        status: 'draft',
+        draft_config: null,
+        published_config: null,
+        preview_password_enabled: 0,
+        has_preview_password: 0,
+      }], []];
+    }
+    return [{ affectedRows: 1 }, []];
+  };
+
+  return Promise.resolve()
+    .then(run.bind(null, statements))
+    .finally(() => { dbPool.execute = originalExecute; });
+}
+
+test('website list remains available before migration 015 adds media_purpose', async () => {
+  await withLegacyWebsiteSchema(async (statements) => {
+    const websites = await listWebsitesByOwner('owner-1');
+    assert.equal(websites.length, 1);
+    assert.equal(websites[0].title, 'A little world');
+    assert.equal(statements.length, 2);
+    assert.match(statements[0].sql, /m\.media_purpose/);
+    assert.doesNotMatch(statements[1].sql, /m\.media_purpose/);
+  });
+});
+
+test('website creation returns its inserted record when migration 015 is pending', async () => {
+  await withLegacyWebsiteSchema(async (statements) => {
+    const website = await createWebsite({ ownerId: 'owner-1', title: 'A little world' });
+    assert.equal(website.title, 'A little world');
+    assert.match(statements[0].sql, /INSERT INTO websites/);
+    assert.match(statements[1].sql, /m\.media_purpose/);
+    assert.doesNotMatch(statements[2].sql, /m\.media_purpose/);
+  });
+});
 
 test('published config never exposes private or hidden guest passcodes by default', () => {
   const config = sanitizePublishedConfig({

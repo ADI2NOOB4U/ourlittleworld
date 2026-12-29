@@ -36,6 +36,28 @@ const EARLIEST_IMAGE_EXPIRY_SQL = `(SELECT MIN(DATE_ADD(m.created_at, INTERVAL 1
     AND m.category = 'images'
     AND (m.media_purpose IS NULL OR m.media_purpose NOT IN ('handwritten_letter', 'voice_note'))
  ) AS earliest_image_expiry`;
+const LEGACY_IMAGE_EXPIRY_SQL = `(SELECT MIN(DATE_ADD(m.created_at, INTERVAL 10 DAY))
+  FROM website_media m
+  WHERE m.website_id = websites.id
+    AND m.owner_id = websites.owner_id
+    AND m.category = 'images'
+ ) AS earliest_image_expiry`;
+
+async function executeWebsiteRead(sql, params) {
+  try {
+    return await dbPool.execute(sql, params);
+  } catch (error) {
+    const databaseMessage = String(error?.sqlMessage || error?.message || '');
+    if (error?.code !== 'ER_BAD_FIELD_ERROR' || !databaseMessage.includes('m.media_purpose')) {
+      throw error;
+    }
+
+    // Migration 015 adds media_purpose. Keep website reads and creation usable
+    // on an older schema while treating all legacy image rows as expiring media.
+    const compatibleSql = sql.replace(EARLIEST_IMAGE_EXPIRY_SQL, LEGACY_IMAGE_EXPIRY_SQL);
+    return dbPool.execute(compatibleSql, params);
+  }
+}
 
 function getLegacyPreviewPassword(rawConfig) {
   const parsed = rawConfig
@@ -67,7 +89,7 @@ export async function createWebsite({ ownerId, title = 'Untitled website', draft
 }
 
 export async function findWebsiteByOwner(id, ownerId) {
-  const [rows] = await dbPool.execute(
+  const [rows] = await executeWebsiteRead(
     `SELECT id, owner_id, title, slug, status, draft_config, published_config,
             preview_password_enabled, preview_password_hint,
             (preview_password_hash IS NOT NULL AND preview_password_hash <> '') AS has_preview_password,
@@ -96,7 +118,7 @@ export async function findWebsiteByOwner(id, ownerId) {
 }
 
 export async function listWebsitesByOwner(ownerId) {
-  const [rows] = await dbPool.execute(
+  const [rows] = await executeWebsiteRead(
     `SELECT id, owner_id, title, slug, status,
             preview_password_enabled, preview_password_hint,
             (preview_password_hash IS NOT NULL AND preview_password_hash <> '') AS has_preview_password,

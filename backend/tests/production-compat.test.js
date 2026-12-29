@@ -12,6 +12,11 @@ test('production frontend source uses the same-origin API base', async () => {
   assert.match(html, /<meta name="api-base" content="">/);
   assert.doesNotMatch(html, /<meta name="api-base" content="https?:\/\/(?:127\.0\.0\.1|localhost)/i);
 });
+
+test('production CSP allows the Google Identity Services stylesheet', async () => {
+  const headers = await fs.readFile(new URL('../../frontend/_headers', import.meta.url), 'utf8');
+  assert.match(headers, /style-src[^\r\n]*https:\/\/accounts\.google\.com/);
+});
 import {
   LocalMediaStorageAdapter,
   R2MediaStorageAdapter,
