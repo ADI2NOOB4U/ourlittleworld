@@ -28,6 +28,19 @@ function setI18nText(node, key) {
   node.textContent = t(key);
 }
 
+function getImageExpiryDate(website) {
+  if (!website?.earliest_image_expiry) return null;
+  const date = new Date(website.earliest_image_expiry);
+  if (Number.isNaN(date.getTime())) return null;
+  return formatLocaleDate(date, { month: "short", day: "numeric", year: "numeric" });
+}
+
+function confirmImageExpiryBeforeShare(website) {
+  const date = getImageExpiryDate(website);
+  if (!date) return true;
+  return window.confirm(t("dashboard.shareImageExpiryConfirm", { date }));
+}
+
 async function fetchCsrfToken({ force = false } = {}) {
   if (!force && csrfToken) return csrfToken;
   if (inFlightCsrfPromise) return inFlightCsrfPromise;
@@ -637,6 +650,14 @@ export function initCreatorAuth() {
           });
         }
         meta.append(title, badges, updated);
+        const imageExpiryDate = getImageExpiryDate(website);
+        if (imageExpiryDate) {
+          const expiry = document.createElement("p");
+          expiry.className = "dashboard-item-updated";
+          expiry.dataset.i18n = "dashboard.imageExpiryNotice";
+          expiry.textContent = t("dashboard.imageExpiryNotice", { date: imageExpiryDate });
+          meta.append(expiry);
+        }
 
         const actions = document.createElement("div");
         actions.className = "dashboard-item-actions";
@@ -664,6 +685,7 @@ export function initCreatorAuth() {
         publish.type = "button";
         setI18nText(publish, website.status === "published" ? "dashboard.republish" : "editor.publish");
         publish.addEventListener("click", async () => {
+          if (!confirmImageExpiryBeforeShare(website)) return;
           publish.disabled = true;
           try {
             const result = await apiRequest(`/api/websites/${website.id}/publish`, { method: "POST", body: "{}" });
@@ -690,6 +712,7 @@ export function initCreatorAuth() {
         }
         copy.addEventListener("click", async () => {
           if (!website.slug || website.status !== "published") return;
+          if (!confirmImageExpiryBeforeShare(website)) return;
           const url = new URL(window.location.origin + window.location.pathname);
           url.searchParams.set("public", website.slug);
           try { await navigator.clipboard.writeText(url.toString()); setI18nText(copy, "dashboard.linkCopied"); }

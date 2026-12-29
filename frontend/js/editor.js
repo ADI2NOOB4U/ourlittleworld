@@ -156,6 +156,7 @@ export function initEditor({
   onChange = () => {},
   onSave = null,
   onPublish = null,
+  onBeforeShare = null,
   onUnpublish = null,
   onPreview = null,
   onPreviewEffect = null,
@@ -209,6 +210,16 @@ export function initEditor({
     if (!statusEl) return;
     statusEl.textContent = text;
     statusEl.dataset.tone = tone;
+  }
+
+  async function confirmBeforeShare() {
+    if (!onBeforeShare) return true;
+    try {
+      return await onBeforeShare();
+    } catch (error) {
+      setStatus(error.message || "Could not verify image expiry before sharing.", "error");
+      return false;
+    }
   }
 
   function syncBackButtonLabel() {
@@ -385,6 +396,7 @@ export function initEditor({
   }
 
   async function publishOnline({ copyToClipboard = true } = {}) {
+    if (!(await confirmBeforeShare())) return null;
     const previousPublishing = cloneConfig(config.publishing || {});
     config.publishing = {
       ...(config.publishing || {}),
@@ -850,9 +862,14 @@ export function initEditor({
 
     const uploadTip = el("small", {
       className: "field-hint",
-      textContent: "Important: All uploaded images (including published and private websites) are automatically and permanently deleted 10 days after upload and may disappear from published websites. Keep your own backups.",
+      "data-i18n": "editor.imageExpiryWarning",
+      textContent: t("editor.imageExpiryWarning"),
     });
-    const uploadMsg = el("small", { className: "field-hint", textContent: "Supports JPG, JPEG, PNG, and WEBP up to 25 MB. Optimised sizes are saved with your website (10-day retention policy applies)." });
+    const uploadMsg = el("small", {
+      className: "field-hint",
+      "data-i18n": "editor.imageExpiryHint",
+      textContent: t("editor.imageExpiryHint"),
+    });
     const fileInput = el("input", {
       type: "file",
       id: "st-mem-upload",
@@ -1956,6 +1973,7 @@ export function initEditor({
       className: "mini-btn",
       textContent: "Copy preview link",
       onClick: async () => {
+        if (!(await confirmBeforeShare())) return;
         try {
           await navigator.clipboard.writeText(previewUrl);
           copyLinkBtn.textContent = t("editor.copied");
@@ -1987,6 +2005,7 @@ export function initEditor({
       className: "entry-button",
       textContent: "Copy invitation",
       onClick: async () => {
+        if (!(await confirmBeforeShare())) return;
         try {
           await navigator.clipboard.writeText(inviteBox.value);
           copyInviteBtn.textContent = t("editor.invitationCopied");
@@ -2000,13 +2019,18 @@ export function initEditor({
       className: "editor-reset",
       textContent: "Share invitation",
       onClick: async () => {
+        if (!(await confirmBeforeShare())) return;
         if (navigator.share) {
           try {
             await navigator.share({ title: config.title || "Our Little World", text: inviteBox.value });
             return;
           } catch {}
         }
-        copyInviteBtn.click();
+        try {
+          await navigator.clipboard.writeText(inviteBox.value);
+          copyInviteBtn.textContent = t("editor.invitationCopied");
+          window.setTimeout(() => { copyInviteBtn.textContent = t("editor.copyInvitation"); }, 1800);
+        } catch {}
       },
     });
 
@@ -2062,6 +2086,7 @@ export function initEditor({
           emailStatusEl.textContent = t("editor.publishFirstEmail");
           return;
         }
+        if (!(await confirmBeforeShare())) return;
         sendEmailBtn.disabled = true;
         sendEmailBtn.textContent = t("editor.sending");
         emailStatusEl.textContent = "";
@@ -2115,6 +2140,10 @@ export function initEditor({
       rel: "noopener noreferrer",
       textContent: "Share on WhatsApp",
     });
+    whatsappBtn.addEventListener("click", async (event) => {
+      event.preventDefault();
+      if (await confirmBeforeShare()) window.open(whatsappBtn.href, "_blank", "noopener,noreferrer");
+    });
 
     function renderShareTab() {
       shareTabBar.replaceChildren();
@@ -2159,13 +2188,18 @@ export function initEditor({
           type: "button",
           className: "entry-button",
           textContent: "Download Gift Card PNG",
-          onClick: () => downloadQrPng(previewUrl, `${config.publishing?.slug || "our-little-world"}-card.png`, config.title || "For Someone Special"),
+          onClick: async () => {
+            if (await confirmBeforeShare()) {
+              downloadQrPng(previewUrl, `${config.publishing?.slug || "our-little-world"}-card.png`, config.title || "For Someone Special");
+            }
+          },
         });
         const dlPlainBtn = el("button", {
           type: "button",
           className: "editor-reset",
           textContent: "Download QR PNG",
-          onClick: () => {
+          onClick: async () => {
+            if (!(await confirmBeforeShare())) return;
             const a = document.createElement("a");
             a.download = `${config.publishing?.slug || "our-little-world"}-qr.png`;
             a.href = qrCanvas.toDataURL("image/png");

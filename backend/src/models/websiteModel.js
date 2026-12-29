@@ -29,6 +29,13 @@ function collectConfigMediaIds(cfg) {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const storageRoot = path.resolve(__dirname, '../../storage');
+const EARLIEST_IMAGE_EXPIRY_SQL = `(SELECT MIN(DATE_ADD(m.created_at, INTERVAL 10 DAY))
+  FROM website_media m
+  WHERE m.website_id = websites.id
+    AND m.owner_id = websites.owner_id
+    AND m.category = 'images'
+    AND (m.media_purpose IS NULL OR m.media_purpose NOT IN ('handwritten_letter', 'voice_note'))
+ ) AS earliest_image_expiry`;
 
 function getLegacyPreviewPassword(rawConfig) {
   const parsed = rawConfig
@@ -64,7 +71,7 @@ export async function findWebsiteByOwner(id, ownerId) {
     `SELECT id, owner_id, title, slug, status, draft_config, published_config,
             preview_password_enabled, preview_password_hint,
             (preview_password_hash IS NOT NULL AND preview_password_hash <> '') AS has_preview_password,
-            published_at, created_at, updated_at
+            published_at, created_at, updated_at, ${EARLIEST_IMAGE_EXPIRY_SQL}
      FROM websites
      WHERE id = ? AND owner_id = ?
      LIMIT 1`,
@@ -93,7 +100,7 @@ export async function listWebsitesByOwner(ownerId) {
     `SELECT id, owner_id, title, slug, status,
             preview_password_enabled, preview_password_hint,
             (preview_password_hash IS NOT NULL AND preview_password_hash <> '') AS has_preview_password,
-            published_at, created_at, updated_at
+            published_at, created_at, updated_at, ${EARLIEST_IMAGE_EXPIRY_SQL}
      FROM websites
      WHERE owner_id = ?
      ORDER BY updated_at DESC`,

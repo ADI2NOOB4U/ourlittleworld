@@ -48,7 +48,7 @@ import {
   normalizePhotoModeConfig,
 } from "./photo-mode.js";
 import { renderVoiceNotesPlayer } from "./voice-notes.js";
-import { initI18n, mountLanguageSelector, onLanguageChange, setSeoMeta } from "./i18n.js";
+import { initI18n, mountLanguageSelector, onLanguageChange, setSeoMeta, t } from "./i18n.js";
 import { initGlassBreakIntro } from "./glass-intro.js";
 import { initTouchHearts } from "./touch-hearts.js";
 import { trackEvent } from "./analytics.js";
@@ -1800,6 +1800,19 @@ initEditor({
     const publicUrl = new URL(window.location.origin + window.location.pathname);
     publicUrl.searchParams.set("public", result.website.slug);
     return { slug: result.website.slug, publicUrl: publicUrl.toString() };
+  },
+  onBeforeShare: async () => {
+    if (!websiteId) return true;
+    const result = await websiteApi(`/api/websites/${encodeURIComponent(websiteId)}`);
+    const rawExpiry = result.website?.earliest_image_expiry;
+    if (!rawExpiry) return true;
+    const expiry = new Date(rawExpiry);
+    if (Number.isNaN(expiry.getTime())) {
+      throw new Error("Could not verify the uploaded-image expiry date. Please try again before sharing.");
+    }
+    const locale = document.documentElement.lang === "hi" ? "hi-IN" : "en-IN";
+    const date = new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric" }).format(expiry);
+    return window.confirm(t("dashboard.shareImageExpiryConfirm", { date }));
   },
   onUnpublish: async () => {
     if (!websiteId) {
