@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { loadReferencePhoto, normalizeReferencePhotoUrl } from "../js/reference-photo.js";
 import { demoWebsite, normalizeWebsiteConfig } from "../data/content.js";
 
-test("reference photo URLs accept HTTP and HTTPS and reject malformed or unsupported protocols", () => {
+test("reference photo URLs require HTTPS and reject malformed or unsupported protocols", () => {
   assert.equal(normalizeReferencePhotoUrl("https://images.example/pose.png"), "https://images.example/pose.png");
-  assert.equal(normalizeReferencePhotoUrl("http://images.example/pose.jpg"), "http://images.example/pose.jpg");
-  assert.throws(() => normalizeReferencePhotoUrl("not a URL"), /valid HTTP or HTTPS/);
-  assert.throws(() => normalizeReferencePhotoUrl("javascript:alert(1)"), /Only HTTP and HTTPS/);
+  assert.throws(() => normalizeReferencePhotoUrl("http://images.example/pose.jpg"), /Only HTTPS/);
+  assert.throws(() => normalizeReferencePhotoUrl("not a URL"), /valid HTTPS/);
+  assert.throws(() => normalizeReferencePhotoUrl("javascript:alert(1)"), /Only HTTPS/);
   assert.throws(() => normalizeReferencePhotoUrl("https://user:pass@images.example/a.png"), /login details/);
 });
 

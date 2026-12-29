@@ -5,10 +5,8 @@ export function normalizeReferencePhotoUrl(value) {
   const raw = String(value || "").trim();
   if (!raw) throw new Error("Enter an image URL first.");
   let url;
-  try { url = new URL(raw); } catch { throw new Error("Enter a valid HTTP or HTTPS image URL."); }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error("Only HTTP and HTTPS image URLs are supported.");
-  }
+  try { url = new URL(raw); } catch { throw new Error("Enter a valid HTTPS image URL."); }
+  if (url.protocol !== "https:") throw new Error("Only HTTPS image URLs are supported.");
   if (url.username || url.password) throw new Error("Image URLs cannot contain login details.");
   return url.href;
 }

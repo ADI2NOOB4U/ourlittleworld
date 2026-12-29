@@ -116,6 +116,11 @@
         </thead>
         <tbody id="adm-activity-body"></tbody>
       </table>
+      <div class="adm-row" style="justify-content:flex-end;gap:0.5rem;margin-top:0.75rem;">
+        <button id="adm-activity-prev" type="button" data-i18n="admin.prevBtn">Previous</button>
+        <span id="adm-activity-page" class="adm-muted" aria-live="polite">Page 1 of 1</span>
+        <button id="adm-activity-next" type="button" data-i18n="admin.nextBtn">Next</button>
+      </div>
     </section>
 
     <section class="adm-card" id="adm-media-card" hidden>
@@ -172,6 +177,8 @@
 
     let userPage = 1;
     let totalUserPages = 1;
+    let activityPage = 1;
+    let totalActivityPages = 1;
     let lastUsersData = null;
     let lastMediaData = null;
     let lastSessionState = null;
@@ -271,7 +278,9 @@
 
     async function loadActivity() {
       const ev = encodeURIComponent(document.querySelector('#adm-event-filter').value);
-      const data = await api(`/api/admin/login-activity?page=1&limit=50&eventType=${ev}`);
+      const data = await api(`/api/admin/login-activity?page=${activityPage}&limit=50&eventType=${ev}`);
+      totalActivityPages = Math.max(1, Number(data.pagination?.totalPages) || 1);
+      activityPage = Math.min(activityPage, totalActivityPages);
       const tbody = document.querySelector('#adm-activity-body');
       tbody.replaceChildren(...data.events.map((e) => {
         const tr = document.createElement('tr');
@@ -280,6 +289,9 @@
         });
         return tr;
       }));
+      document.querySelector('#adm-activity-page').textContent = t('admin.activityPageSummary', { page: activityPage, totalPages: totalActivityPages });
+      document.querySelector('#adm-activity-prev').disabled = activityPage <= 1;
+      document.querySelector('#adm-activity-next').disabled = activityPage >= totalActivityPages;
     }
 
     function renderMedia(data) {
@@ -360,7 +372,9 @@
     document.querySelector('#adm-search-form').addEventListener('submit', (ev) => { ev.preventDefault(); userPage = 1; loadUsers().catch(showErr); });
     document.querySelector('#adm-users-prev').addEventListener('click', () => { if (userPage > 1) { userPage--; loadUsers().catch(showErr); } });
     document.querySelector('#adm-users-next').addEventListener('click', () => { if (userPage < totalUserPages) { userPage++; loadUsers().catch(showErr); } });
-    document.querySelector('#adm-event-filter').addEventListener('change', () => loadActivity().catch(showErr));
+    document.querySelector('#adm-event-filter').addEventListener('change', () => { activityPage = 1; loadActivity().catch(showErr); });
+    document.querySelector('#adm-activity-prev').addEventListener('click', () => { if (activityPage > 1) { activityPage--; loadActivity().catch(showErr); } });
+    document.querySelector('#adm-activity-next').addEventListener('click', () => { if (activityPage < totalActivityPages) { activityPage++; loadActivity().catch(showErr); } });
     document.querySelector('#adm-sessions-close').addEventListener('click', () => { sessionsCard.hidden = true; });
 
     function showErr(err) {

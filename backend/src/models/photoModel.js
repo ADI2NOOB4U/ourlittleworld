@@ -1,6 +1,19 @@
 import crypto from 'node:crypto';
 import { dbPool } from '../config/database.js';
 
+async function assertPhotoMediaOwnership(websiteId, ownerId, originalMediaId, variants = {}) {
+  const mediaIds = [...new Set([originalMediaId, ...Object.values(variants || {})].filter((v) => typeof v === 'string' && v))];
+  if (!mediaIds.length) return;
+  const [rows] = await dbPool.execute(
+    `SELECT id FROM website_media WHERE website_id = ? AND owner_id = ? AND id IN (${mediaIds.map(() => '?').join(',')})`,
+    [websiteId, ownerId, ...mediaIds],
+  );
+  if (rows.length !== mediaIds.length) {
+    const error = new Error('Photo media must belong to this website.');
+    error.status = 400; error.code = 'INVALID_MEDIA_REFERENCE'; throw error;
+  }
+}
+
 function parseVariants(raw) {
   if (!raw) return {};
   if (typeof raw === 'object') return raw;
@@ -85,6 +98,7 @@ export async function createPhoto({
   collectionName = 'memories',
   displayOrder = null,
 }) {
+  await assertPhotoMediaOwnership(websiteId, ownerId, originalMediaId, variants);
   const id = crypto.randomUUID();
   let order = displayOrder;
   if (order === null || order === undefined) {
@@ -109,6 +123,9 @@ export async function createPhoto({
 }
 
 export async function updatePhotoByOwner(photoId, websiteId, ownerId, updates) {
+  if (updates.originalMediaId !== undefined || updates.variants !== undefined) {
+    await assertPhotoMediaOwnership(websiteId, ownerId, updates.originalMediaId || null, updates.variants || {});
+  }
   const sets = [];
   const params = [];
   if (updates.originalMediaId !== undefined) { sets.push('original_media_id = ?'); params.push(updates.originalMediaId); }

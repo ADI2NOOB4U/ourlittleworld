@@ -2,7 +2,9 @@ import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import {
   createWebsite,
-  deleteWebsiteByOwner,
+  finalizeWebsiteDeletion,
+  markWebsitePendingDeletion,
+  websiteHasExternalMediaReferences,
   duplicateWebsiteByOwner,
   findPublishedWebsiteBySlug,
   findWebsiteByOwner,
@@ -14,6 +16,7 @@ import {
   setWebsitePreviewPasswordByOwner,
   unpublishWebsiteByOwner,
   updateWebsiteByOwner,
+  websiteExistsByOwner,
 } from '../models/websiteModel.js';
 import {
   consumeInviteAttempt,
@@ -95,6 +98,17 @@ export async function remove(req, res, next) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.id)) {
       return res.status(400).json({ error: 'INVALID_WEBSITE_ID', message: 'Website ID is invalid' });
     }
+    const owned = await findWebsiteByOwner(req.params.id, req.user.id);
+    if (!owned) {
+      // A pending deletion remains visible as a retry-only card and is hidden
+      // from all normal owner and public reads.
+      const pending = await markWebsitePendingDeletion(req.params.id, req.user.id);
+      if (!pending) return websiteNotFound(res);
+    }
+    if (await websiteHasExternalMediaReferences(req.params.id, req.user.id)) {
+      return res.status(409).json({ error: 'WEBSITE_MEDIA_SHARED', message: 'This website has media referenced by another website. Remove those references before deleting it.' });
+    }
+    await markWebsitePendingDeletion(req.params.id, req.user.id);
     const mediaKeys = await listWebsiteMediaKeysByOwner(req.params.id, req.user.id);
     const storage = createMediaStorageAdapter();
     for (const key of mediaKeys) {
@@ -108,8 +122,11 @@ export async function remove(req, res, next) {
         throw error;
       }
     }
-    const deleted = await deleteWebsiteByOwner(req.params.id, req.user.id);
-    if (!deleted) return websiteNotFound(res);
+    const deleted = await finalizeWebsiteDeletion(req.params.id, req.user.id);
+    if (!deleted) {
+      if (!(await websiteExistsByOwner(req.params.id, req.user.id))) return res.status(204).end();
+      return websiteNotFound(res);
+    }
     await revokeWebsiteUnlocks(req.params.id).catch(() => {});
     res.status(204).end();
   } catch (error) { next(error); }

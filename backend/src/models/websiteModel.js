@@ -20,11 +20,31 @@ function collectConfigMediaIds(cfg) {
     if (m?.variants?.tablet) ids.push(m.variants.tablet);
     if (m?.variants?.desktop) ids.push(m.variants.desktop);
   });
+  const overlay = cfg.memories?.photoMode?.overlay;
+  if (overlay?.mainMediaId) ids.push(overlay.mainMediaId);
+  if (overlay?.overlayMediaId) ids.push(overlay.overlayMediaId);
+  (cfg.memories?.photoMode?.customLayers || []).forEach((layer) => { if (layer?.mediaId) ids.push(layer.mediaId); });
   (cfg.playlist?.tracks || []).forEach((t) => {
     if (t?.mediaId) ids.push(t.mediaId);
     if (t?.coverMediaId) ids.push(t.coverMediaId);
   });
   return [...new Set(ids)];
+}
+
+async function assertConfigMediaOwnership(websiteId, ownerId, cfg) {
+  const ids = collectConfigMediaIds(cfg);
+  if (!ids.length) return;
+  const placeholders = ids.map(() => '?').join(',');
+  const [rows] = await dbPool.execute(
+    `SELECT id FROM website_media WHERE website_id = ? AND owner_id = ? AND id IN (${placeholders})`,
+    [websiteId, ownerId, ...ids],
+  );
+  if (rows.length !== ids.length) {
+    const error = new Error('Website configuration references media that does not belong to this website.');
+    error.status = 400;
+    error.code = 'INVALID_MEDIA_REFERENCE';
+    throw error;
+  }
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -71,6 +91,7 @@ function getLegacyPreviewPassword(rawConfig) {
 
 export async function createWebsite({ ownerId, title = 'Untitled website', draftConfig = null }) {
   const id = crypto.randomUUID();
+  await assertConfigMediaOwnership(id, ownerId, draftConfig);
   const legacyPassword = getLegacyPreviewPassword(draftConfig);
   const passwordHash = legacyPassword ? await bcrypt.hash(legacyPassword, 10) : null;
   const passwordHint = legacyPassword && typeof draftConfig?.entry?.hint === 'string'
@@ -95,7 +116,7 @@ export async function findWebsiteByOwner(id, ownerId) {
             (preview_password_hash IS NOT NULL AND preview_password_hash <> '') AS has_preview_password,
             published_at, created_at, updated_at, ${EARLIEST_IMAGE_EXPIRY_SQL}
      FROM websites
-     WHERE id = ? AND owner_id = ?
+     WHERE id = ? AND owner_id = ? AND deletion_state = 'active'
      LIMIT 1`,
     [id, ownerId],
   );
@@ -122,7 +143,7 @@ export async function listWebsitesByOwner(ownerId) {
     `SELECT id, owner_id, title, slug, status,
             preview_password_enabled, preview_password_hint,
             (preview_password_hash IS NOT NULL AND preview_password_hash <> '') AS has_preview_password,
-            published_at, created_at, updated_at, ${EARLIEST_IMAGE_EXPIRY_SQL}
+            published_at, created_at, updated_at, deletion_state, ${EARLIEST_IMAGE_EXPIRY_SQL}
      FROM websites
      WHERE owner_id = ?
      ORDER BY updated_at DESC`,
@@ -147,11 +168,12 @@ export async function updateWebsiteByOwner(id, ownerId, updates) {
   if (draftConfig !== undefined) {
     const [rows] = await dbPool.execute(
       `SELECT preview_password_hash, preview_password_enabled, preview_password_hint
-       FROM websites WHERE id = ? AND owner_id = ? LIMIT 1`,
+       FROM websites WHERE id = ? AND owner_id = ? AND deletion_state = 'active' LIMIT 1`,
       [id, ownerId],
     );
     const current = rows[0];
     if (!current) return null;
+    await assertConfigMediaOwnership(id, ownerId, draftConfig);
 
     const legacyPassword = getLegacyPreviewPassword(draftConfig);
     const passwordEnabled = legacyPassword
@@ -189,7 +211,7 @@ export async function updateWebsiteByOwner(id, ownerId, updates) {
 
   params.push(id, ownerId);
   const [result] = await dbPool.execute(
-    `UPDATE websites SET ${assignments.join(', ')} WHERE id = ? AND owner_id = ?`,
+    `UPDATE websites SET ${assignments.join(', ')} WHERE id = ? AND owner_id = ? AND deletion_state = 'active'`,
     params,
   );
   return result.affectedRows === 1 ? findWebsiteByOwner(id, ownerId) : null;
@@ -201,6 +223,54 @@ export async function deleteWebsiteByOwner(id, ownerId) {
     [id, ownerId],
   );
   return result.affectedRows === 1;
+}
+
+// Deletion spans MySQL and object storage, so it cannot be one transaction.
+// Persist the pending state first; repeated calls can safely resume idempotent
+// object removal, and normal website queries exclude the pending row.
+export async function markWebsitePendingDeletion(id, ownerId) {
+  const [result] = await dbPool.execute(
+    `UPDATE websites SET deletion_state = 'pending'
+     WHERE id = ? AND owner_id = ? AND deletion_state IN ('active', 'pending')`,
+    [id, ownerId],
+  );
+  if (result.affectedRows) return true;
+  const [rows] = await dbPool.execute('SELECT id FROM websites WHERE id = ? AND owner_id = ? LIMIT 1', [id, ownerId]);
+  return rows.length > 0;
+}
+
+export async function finalizeWebsiteDeletion(id, ownerId) {
+  const [result] = await dbPool.execute(
+    `DELETE FROM websites WHERE id = ? AND owner_id = ? AND deletion_state = 'pending'`,
+    [id, ownerId],
+  );
+  return result.affectedRows === 1;
+}
+
+export async function websiteExistsByOwner(id, ownerId) {
+  const [rows] = await dbPool.execute('SELECT id FROM websites WHERE id = ? AND owner_id = ? LIMIT 1', [id, ownerId]);
+  return rows.length > 0;
+}
+
+export async function websiteHasExternalMediaReferences(id, ownerId) {
+  const [rows] = await dbPool.execute(
+    `SELECT 1 AS found FROM website_media own
+     WHERE own.website_id = ? AND own.owner_id = ? AND own.storage_key IS NOT NULL
+       AND (
+         EXISTS (SELECT 1 FROM website_media m WHERE m.website_id <> own.website_id AND m.storage_key = own.storage_key)
+         OR EXISTS (
+           SELECT 1 FROM websites w
+           WHERE w.id <> own.website_id AND (
+             (w.draft_config IS NOT NULL AND JSON_SEARCH(w.draft_config, 'one', own.id) IS NOT NULL)
+             OR (w.published_config IS NOT NULL AND JSON_SEARCH(w.published_config, 'one', own.id) IS NOT NULL)
+           )
+         )
+         OR EXISTS (SELECT 1 FROM website_tracks t WHERE t.website_id <> own.website_id AND (t.audio_media_id = own.id OR t.cover_media_id = own.id))
+         OR EXISTS (SELECT 1 FROM website_photos p WHERE p.website_id <> own.website_id AND (p.original_media_id = own.id OR JSON_SEARCH(p.variants_json, 'one', own.id) IS NOT NULL))
+       ) LIMIT 1`,
+    [id, ownerId],
+  );
+  return rows.length > 0;
 }
 
 export async function duplicateWebsiteByOwner(id, ownerId) {
@@ -336,7 +406,7 @@ export function getGuestAccessFromConfig(rawConfig) {
 
 export async function setWebsiteGuestAccessByOwner(id, ownerId, { enabled, regenerate = false, showToVisitors = undefined }) {
   const [rows] = await dbPool.execute(
-    'SELECT id, draft_config, published_config FROM websites WHERE id = ? AND owner_id = ? LIMIT 1',
+    "SELECT id, draft_config, published_config FROM websites WHERE id = ? AND owner_id = ? AND deletion_state = 'active' LIMIT 1",
     [id, ownerId],
   );
   const existing = rows[0];
@@ -365,7 +435,7 @@ export async function setWebsiteGuestAccessByOwner(id, ownerId, { enabled, regen
     `UPDATE websites
      SET draft_config = CAST(? AS JSON),
          published_config = ${published ? 'CAST(? AS JSON)' : 'NULL'}
-     WHERE id = ? AND owner_id = ?`,
+     WHERE id = ? AND owner_id = ? AND deletion_state = 'active'`,
     published
       ? [JSON.stringify(draft), JSON.stringify(published), id, ownerId]
       : [JSON.stringify(draft), id, ownerId],
@@ -375,7 +445,7 @@ export async function setWebsiteGuestAccessByOwner(id, ownerId, { enabled, regen
 
 export async function setWebsitePreviewPasswordByOwner(id, ownerId, { enabled, password, hint }) {
   const [rows] = await dbPool.execute(
-    'SELECT id, preview_password_hash, preview_password_hint, draft_config, published_config FROM websites WHERE id = ? AND owner_id = ? LIMIT 1',
+    "SELECT id, preview_password_hash, preview_password_hint, draft_config, published_config FROM websites WHERE id = ? AND owner_id = ? AND deletion_state = 'active' LIMIT 1",
     [id, ownerId],
   );
   const existing = rows[0];
@@ -401,7 +471,7 @@ export async function setWebsitePreviewPasswordByOwner(id, ownerId, { enabled, p
          preview_password_hint = ?,
          draft_config = CAST(? AS JSON),
          published_config = ${published ? 'CAST(? AS JSON)' : 'NULL'}
-     WHERE id = ? AND owner_id = ?`,
+     WHERE id = ? AND owner_id = ? AND deletion_state = 'active'`,
     published
       ? [nextHash, nextEnabled, nextHint || null, JSON.stringify(draft), JSON.stringify(published), id, ownerId]
       : [nextHash, nextEnabled, nextHint || null, JSON.stringify(draft), id, ownerId],
@@ -416,7 +486,7 @@ export async function publishWebsiteByOwner(id, ownerId) {
 
   // Migrate any legacy plaintext password from draft_config on publish
   const [draftRows] = await dbPool.execute(
-    'SELECT draft_config FROM websites WHERE id = ? AND owner_id = ? LIMIT 1',
+    "SELECT draft_config FROM websites WHERE id = ? AND owner_id = ? AND deletion_state = 'active' LIMIT 1",
     [id, ownerId],
   );
   const rawDraft = draftRows[0]?.draft_config
@@ -430,7 +500,7 @@ export async function publishWebsiteByOwner(id, ownerId) {
     pwEnabled = true;
     pwHint = rawDraft?.entry?.hint || pwHint;
     await dbPool.execute(
-      'UPDATE websites SET preview_password_hash = ?, preview_password_enabled = 1, preview_password_hint = ? WHERE id = ? AND owner_id = ?',
+      "UPDATE websites SET preview_password_hash = ?, preview_password_enabled = 1, preview_password_hint = ? WHERE id = ? AND owner_id = ? AND deletion_state = 'active'",
       [legacyHash, pwHint || null, id, ownerId],
     );
   }
@@ -441,7 +511,7 @@ export async function publishWebsiteByOwner(id, ownerId) {
     `UPDATE websites
      SET slug = ?, status = 'published', draft_config = CAST(? AS JSON),
          published_config = CAST(? AS JSON), published_at = CURRENT_TIMESTAMP(3)
-     WHERE id = ? AND owner_id = ?`,
+     WHERE id = ? AND owner_id = ? AND deletion_state = 'active'`,
     [slug, JSON.stringify(cleanDraft), JSON.stringify(cleanPublished), id, ownerId],
   );
   await syncPublishedTracks(id, ownerId, true);
@@ -455,7 +525,7 @@ export async function unpublishWebsiteByOwner(id, ownerId) {
   const [result] = await dbPool.execute(
     `UPDATE websites
      SET status = 'draft', published_config = NULL, published_at = NULL
-     WHERE id = ? AND owner_id = ?`,
+     WHERE id = ? AND owner_id = ? AND deletion_state = 'active'`,
     [id, ownerId],
   );
   if (result.affectedRows !== 1) return null;
@@ -472,7 +542,7 @@ export async function findPublishedWebsiteBySlug(slug) {
             preview_password_hash, preview_password_enabled, preview_password_hint,
             published_at, updated_at
      FROM websites
-     WHERE slug = ? AND status = 'published' AND published_config IS NOT NULL
+     WHERE slug = ? AND status = 'published' AND deletion_state = 'active' AND published_config IS NOT NULL
      LIMIT 1`,
     [slug],
   );

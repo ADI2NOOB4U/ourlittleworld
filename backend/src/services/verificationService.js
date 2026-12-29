@@ -118,4 +118,5 @@ export async function resetPassword(token, password) {
   await updateUserPassword(record.user_id, passwordHash);
   await dbPool.execute('UPDATE password_reset_codes SET consumed_at=CURRENT_TIMESTAMP(3) WHERE id=?', [record.id]);
   await revokeAllUserSessions(record.user_id);
+  return { userId: record.user_id };
 }

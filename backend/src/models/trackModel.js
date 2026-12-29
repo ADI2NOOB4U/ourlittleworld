@@ -1,6 +1,19 @@
 import crypto from 'node:crypto';
 import { dbPool } from '../config/database.js';
 
+async function assertTrackMediaOwnership(websiteId, ownerId, ids) {
+  const mediaIds = [...new Set(ids.filter(Boolean))];
+  if (!mediaIds.length) return;
+  const [rows] = await dbPool.execute(
+    `SELECT id FROM website_media WHERE website_id = ? AND owner_id = ? AND id IN (${mediaIds.map(() => '?').join(',')})`,
+    [websiteId, ownerId, ...mediaIds],
+  );
+  if (rows.length !== mediaIds.length) {
+    const error = new Error('Track media must belong to this website.');
+    error.status = 400; error.code = 'INVALID_MEDIA_REFERENCE'; throw error;
+  }
+}
+
 export function formatTrack(row) {
   if (!row) return null;
   return {
@@ -76,6 +89,7 @@ export async function createTrack({
   durationSeconds = null,
   trackOrder = null,
 }) {
+  await assertTrackMediaOwnership(websiteId, ownerId, [audioMediaId, coverMediaId]);
   const id = crypto.randomUUID();
   let order = trackOrder;
   if (order === null || order === undefined) {
@@ -100,6 +114,7 @@ export async function createTrack({
 }
 
 export async function updateTrackByOwner(trackId, websiteId, ownerId, updates) {
+  await assertTrackMediaOwnership(websiteId, ownerId, [updates.audioMediaId, updates.coverMediaId]);
   const map = {
     audio_media_id: updates.audioMediaId,
     cover_media_id: updates.coverMediaId,

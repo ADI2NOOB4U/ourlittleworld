@@ -697,12 +697,17 @@ export function createPhotoModeEditorSection({
 
     const pickUpload = (slotLabel, onSaved) => {
       const input = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true });
+      const button = el("button", { type: "button", className: "btn-ghost", textContent: `Upload ${slotLabel}` });
+      button.addEventListener("click", () => input.click());
       input.addEventListener("change", async () => {
         const file = input.files?.[0];
         if (!file || !websiteId || !uploadImage) return;
+        button.disabled = true;
         statusEl.textContent = t("photoMode.editor.uploading", { label: slotLabel });
         try {
-          const saved = await uploadImage(websiteId, file);
+          const saved = await uploadImage(websiteId, file, (step) => {
+            statusEl.textContent = `${t("photoMode.editor.uploading", { label: slotLabel })} ${step}`;
+          });
           onSaved(saved);
           statusEl.textContent = t("photoMode.editor.uploaded", { label: slotLabel });
           onChange?.();
@@ -710,10 +715,11 @@ export function createPhotoModeEditorSection({
         } catch (err) {
           statusEl.textContent = err?.message || "Upload failed.";
         }
+        button.disabled = false;
         input.value = "";
       });
       return el("div", {}, [
-        el("button", { type: "button", className: "btn-ghost", textContent: `Upload ${slotLabel}`, onClick: () => input.click() }),
+        button,
         input,
       ]);
     };

@@ -201,6 +201,16 @@ export async function googleAuth(req, res, next) {
         email: resolved.email,
       });
     }
+    await Promise.all([
+      updateUserLastLogin(resolved.user.id).catch(() => {}),
+      recordLoginActivity({
+        userId: resolved.user.id,
+        email: resolved.user.email || identity.email,
+        eventType: 'google_login_success',
+        ipAddress: req.ip || null,
+        userAgent: req.get('user-agent') || null,
+      }).catch(() => {}),
+    ]);
     const sessionId = await createSession(resolved.user);
     res.cookie(env.sessionCookieName, sessionId, sessionCookieOptions());
     res.json({ user: safeUser(resolved.user), verified: true });
@@ -236,7 +246,15 @@ export async function resetPassword(req, res, next) {
       res.set('Retry-After', String(limit.retryAfter));
       return res.status(429).json({ error: 'RATE_LIMITED', message: 'Too many password reset attempts. Please try again later.' });
     }
-    await applyPasswordReset(req.validatedBody.token, req.validatedBody.password);
+    const reset = await applyPasswordReset(req.validatedBody.token, req.validatedBody.password);
+    const resetUser = reset?.userId ? await findUserById(reset.userId).catch(() => null) : null;
+    await recordLoginActivity({
+      userId: reset?.userId || null,
+      email: resetUser?.email || '',
+      eventType: 'password_reset',
+      ipAddress: req.ip || null,
+      userAgent: req.get('user-agent') || null,
+    }).catch(() => {});
     res.json({ reset: true, message: 'Password updated. Sign in with your new password.' });
   } catch (error) { next(error); }
 }

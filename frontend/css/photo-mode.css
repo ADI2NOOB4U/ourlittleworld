@@ -314,6 +314,20 @@
   border-top: 1px solid rgba(232, 196, 162, 0.16);
 }
 .pm-upload-pair { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.pm-overlay-preview-box {
+  min-height: 280px;
+  padding: 0.75rem;
+  border: 1px solid rgba(232, 196, 162, 0.24);
+  border-radius: 0.9rem;
+  background: var(--bg-elevated, #1a1017);
+  color: var(--text-primary, #fdf6f0);
+  overflow: hidden;
+}
+.pm-overlay-preview-box .pm-overlay-widget { width: 100%; }
+@media (max-width: 600px) {
+  .pm-overlay-preview-box { min-height: 220px; padding: 0.5rem; }
+  .pm-upload-pair > div { flex: 1 1 100%; }
+}
 .pm-controls-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

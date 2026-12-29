@@ -699,7 +699,12 @@ export function initCreatorAuth() {
         badges.className = "dashboard-badges";
         const status = document.createElement("span");
         status.className = `dashboard-badge${website.status === "published" ? " is-published" : ""}`;
-        setI18nText(status, website.status === "published" ? "dashboard.published" : "dashboard.privateDraft");
+        if (website.deletion_state === "pending") {
+          setI18nText(status, "dashboard.deletionPendingRetry");
+          status.classList.add("is-subtle");
+        } else {
+          setI18nText(status, website.status === "published" ? "dashboard.published" : "dashboard.privateDraft");
+        }
         const pwBadge = document.createElement("span");
         const isPw = Boolean(website.preview_password_enabled && website.has_preview_password);
         pwBadge.className = "dashboard-badge is-subtle";
@@ -883,7 +888,8 @@ export function initCreatorAuth() {
 
         moreWrap.append(moreBtn, menu);
 
-        actions.append(edit, copy, moreWrap);
+        if (website.deletion_state === "pending") actions.append(remove);
+        else actions.append(edit, copy, moreWrap);
         card.append(thumb, meta, actions);
         dashboardList.append(card);
       }
