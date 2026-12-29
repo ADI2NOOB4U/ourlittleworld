@@ -1658,59 +1658,59 @@
       <div class="auth-card">
         <div class="auth-heading">
           <div>
-            <p class="eyebrow">Creator studio</p>
-            <h2 id="auth-title">Welcome back</h2>
+            <p class="eyebrow" data-i18n="auth.creatorStudio">Creator studio</p>
+            <h2 id="auth-title" data-i18n="auth.welcomeBack">Welcome back</h2>
           </div>
-          <button class="auth-close" id="auth-close" type="button" aria-label="Close account dialog">
+          <button class="auth-close" id="auth-close" type="button" aria-label="Close account dialog" data-i18n-aria="auth.closeAccountDialog">
             <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M18 6 6 18M6 6l12 12"/>
             </svg>
           </button>
         </div>
 
-        <p class="demo-auth-note" role="status" id="auth-status" aria-live="polite">Sign in with your creator account.</p>
+        <p class="demo-auth-note" role="status" id="auth-status" aria-live="polite" data-i18n="auth.signInPrompt">Sign in with your creator account.</p>
 
-        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
-          <button id="auth-login-tab" type="button" role="tab" aria-selected="true">Log in</button>
-          <button id="auth-signup-tab" type="button" role="tab" aria-selected="false">Sign up</button>
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode" data-i18n-aria="auth.authMode">
+          <button id="auth-login-tab" type="button" role="tab" aria-selected="true" data-i18n="auth.loginTab">Log in</button>
+          <button id="auth-signup-tab" type="button" role="tab" aria-selected="false" data-i18n="auth.signupTab">Sign up</button>
         </div>
 
         <div class="google-signin-slot" id="google-login-slot"></div>
-        <div class="auth-divider" aria-hidden="true"><span>or</span></div>
+        <div class="auth-divider" aria-hidden="true"><span data-i18n="auth.separator">or</span></div>
         <div class="turnstile-slot" id="auth-turnstile" hidden></div>
 
         <form id="auth-login-form" class="auth-form">
           <div class="form-field">
-            <label for="auth-login-email">Email</label>
-            <input id="auth-login-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+            <label for="auth-login-email" data-i18n="auth.emailLabel">Email</label>
+            <input id="auth-login-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" data-i18n-placeholder="auth.emailPlaceholder" required>
           </div>
           <div class="form-field">
-            <label for="auth-login-password">Password</label>
+            <label for="auth-login-password" data-i18n="auth.password">Password</label>
             <div class="password-field">
-              <input id="auth-login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
-              <button type="button" class="password-toggle" data-password-toggle="auth-login-password" aria-label="Show password">Show</button>
+              <input id="auth-login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" data-i18n-placeholder="auth.enterPasswordPlaceholder" required>
+              <button type="button" class="password-toggle" data-password-toggle="auth-login-password" aria-label="Show password" data-i18n-aria="auth.showPassword" data-i18n="auth.showPassword">Show</button>
             </div>
           </div>
-          <button type="button" class="text-button" id="auth-forgot-password">Forgot password?</button>
-          <button class="entry-button" type="submit">Sign in</button>
+          <button type="button" class="text-button" id="auth-forgot-password" data-i18n="auth.forgotPassword">Forgot password?</button>
+          <button class="entry-button" type="submit" data-i18n="auth.loginTitle">Sign in</button>
         </form>
 
         <form id="auth-signup-form" class="auth-form" hidden>
           <div class="google-signin-slot" id="google-signup-slot"></div>
-          <div class="auth-divider" aria-hidden="true"><span>or</span></div>
+          <div class="auth-divider" aria-hidden="true"><span data-i18n="auth.separator">or</span></div>
           <div class="form-field">
-            <label for="auth-signup-name">Creator name</label>
-            <input id="auth-signup-name" name="name" type="text" autocomplete="name" placeholder="Your name" required>
+            <label for="auth-signup-name" data-i18n="auth.creatorNameLabel">Creator name</label>
+            <input id="auth-signup-name" name="name" type="text" autocomplete="name" placeholder="Your name" data-i18n-placeholder="auth.creatorName" required>
           </div>
           <div class="form-field">
-            <label for="auth-signup-email">Email</label>
-            <input id="auth-signup-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+            <label for="auth-signup-email" data-i18n="auth.emailLabel">Email</label>
+            <input id="auth-signup-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" data-i18n-placeholder="auth.emailPlaceholder" required>
           </div>
           <div class="form-field">
-            <label for="auth-signup-password">Password</label>
+            <label for="auth-signup-password" data-i18n="auth.password">Password</label>
             <div class="password-field">
-              <input id="auth-signup-password" name="password" type="password" autocomplete="new-password" placeholder="Create a password" required>
-              <button type="button" class="password-toggle" data-password-toggle="auth-signup-password" aria-label="Show password">Show</button>
+              <input id="auth-signup-password" name="password" type="password" autocomplete="new-password" placeholder="Create a password" data-i18n-placeholder="auth.createPasswordPlaceholder" required>
+              <button type="button" class="password-toggle" data-password-toggle="auth-signup-password" aria-label="Show password" data-i18n-aria="auth.showPassword" data-i18n="auth.showPassword">Show</button>
             </div>
             <ul class="password-checklist" id="signup-password-checklist" aria-live="polite" style="list-style:none;padding:0.4rem 0 0;margin:0;display:grid;gap:0.2rem;font-size:0.78rem;opacity:0.86;">
               <li data-pw-rule="len">○ At least 8 characters</li>
@@ -1721,105 +1721,105 @@
             </ul>
           </div>
           <div class="form-field">
-            <label for="auth-signup-confirm-password">Confirm password</label>
+            <label for="auth-signup-confirm-password" data-i18n="auth.confirmPassword">Confirm password</label>
             <div class="password-field">
-              <input id="auth-signup-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Repeat your password" required>
-              <button type="button" class="password-toggle" data-password-toggle="auth-signup-confirm-password" aria-label="Show password">Show</button>
+              <input id="auth-signup-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Repeat your password" data-i18n-placeholder="auth.repeatPasswordPlaceholder" required>
+              <button type="button" class="password-toggle" data-password-toggle="auth-signup-confirm-password" aria-label="Show password" data-i18n-aria="auth.showPassword" data-i18n="auth.showPassword">Show</button>
             </div>
             <small class="field-hint" id="signup-password-match" aria-live="polite"></small>
           </div>
-          <button class="entry-button" type="submit">Create account</button>
+          <button class="entry-button" type="submit" data-i18n="auth.createAccountBtn">Create account</button>
         </form>
 
         <form id="auth-verification-form" class="auth-form verification-form" hidden>
-          <p class="verification-copy">Enter the 6-digit code sent to <strong id="auth-verification-email"></strong>.</p>
-          <div class="otp-inputs" aria-label="Six-digit verification code">
-            <input class="otp-digit" inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Digit 1">
-            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 2">
-            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 3">
-            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 4">
-            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 5">
-            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 6">
+          <p class="verification-copy"><span data-i18n="auth.verificationCopyPrefix">Enter the 6-digit code sent to</span> <strong id="auth-verification-email"></strong>.</p>
+          <div class="otp-inputs" aria-label="Six-digit verification code" data-i18n-aria="auth.otpGroupAria">
+            <input class="otp-digit" inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Digit 1" data-i18n-aria="auth.otpDigit1">
+            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 2" data-i18n-aria="auth.otpDigit2">
+            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 3" data-i18n-aria="auth.otpDigit3">
+            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 4" data-i18n-aria="auth.otpDigit4">
+            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 5" data-i18n-aria="auth.otpDigit5">
+            <input class="otp-digit" inputmode="numeric" maxlength="1" aria-label="Digit 6" data-i18n-aria="auth.otpDigit6">
           </div>
-          <button class="entry-button" type="submit">Verify email</button>
+          <button class="entry-button" type="submit" data-i18n="auth.verifyOtp">Verify email</button>
           <div class="verification-actions">
-            <button type="button" class="text-button" id="auth-resend-code">Resend code</button>
-            <button type="button" class="text-button" id="auth-correct-email">Correct email</button>
+            <button type="button" class="text-button" id="auth-resend-code" data-i18n="auth.resendCode">Resend code</button>
+            <button type="button" class="text-button" id="auth-correct-email" data-i18n="auth.correctEmail">Correct email</button>
           </div>
         </form>
 
         <form id="auth-recovery-form" class="auth-form" hidden>
-          <p class="verification-copy">Enter your email to receive a password recovery link.</p>
+          <p class="verification-copy" data-i18n="auth.recoveryCopy">Enter your email to receive a password recovery link.</p>
           <div class="form-field">
-            <label for="auth-recovery-email">Email</label>
+            <label for="auth-recovery-email" data-i18n="auth.emailLabel">Email</label>
             <input id="auth-recovery-email" name="email" type="email" autocomplete="email" required>
           </div>
-          <button class="entry-button" type="submit">Send recovery link</button>
-          <button type="button" class="text-button" id="auth-recovery-back">Back to sign in</button>
+          <button class="entry-button" type="submit" data-i18n="auth.sendRecoveryBtn">Send recovery link</button>
+          <button type="button" class="text-button" id="auth-recovery-back" data-i18n="auth.backToSignIn">Back to sign in</button>
         </form>
 
         <form id="auth-reset-form" class="auth-form" hidden>
-          <p class="verification-copy">Choose a new password for your account.</p>
+          <p class="verification-copy" data-i18n="auth.resetCopy">Choose a new password for your account.</p>
           <div class="form-field">
-            <label for="auth-reset-password">New password</label>
+            <label for="auth-reset-password" data-i18n="auth.newPassword">New password</label>
             <div class="password-field">
               <input id="auth-reset-password" name="password" type="password" autocomplete="new-password" required>
-              <button type="button" class="password-toggle" data-password-toggle="auth-reset-password" aria-label="Show password">Show</button>
+              <button type="button" class="password-toggle" data-password-toggle="auth-reset-password" aria-label="Show password" data-i18n-aria="auth.showPassword" data-i18n="auth.showPassword">Show</button>
             </div>
           </div>
           <div class="form-field">
-            <label for="auth-reset-confirm-password">Confirm new password</label>
+            <label for="auth-reset-confirm-password" data-i18n="auth.confirmNewPassword">Confirm new password</label>
             <div class="password-field">
               <input id="auth-reset-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required>
-              <button type="button" class="password-toggle" data-password-toggle="auth-reset-confirm-password" aria-label="Show password">Show</button>
+              <button type="button" class="password-toggle" data-password-toggle="auth-reset-confirm-password" aria-label="Show password" data-i18n-aria="auth.showPassword" data-i18n="auth.showPassword">Show</button>
             </div>
           </div>
-          <button class="entry-button" type="submit">Reset password</button>
+          <button class="entry-button" type="submit" data-i18n="auth.resetPassword">Reset password</button>
         </form>
       </div>
     </section>
 
     <!-- Creator Dashboard -->
-    <section class="dashboard-view" id="dashboard-view" aria-label="Creator dashboard" hidden>
+    <section class="dashboard-view" id="dashboard-view" aria-label="Creator dashboard" data-i18n-aria="dashboard.ariaLabel" hidden>
       <div class="dashboard-inner">
         <div class="dashboard-heading">
           <div>
-            <p class="eyebrow">Creator studio</p>
-            <h2>My websites</h2>
-            <p class="dashboard-welcome" id="dashboard-welcome">Your private collection of keepsake websites.</p>
+            <p class="eyebrow" data-i18n="dashboard.creatorStudio">Creator studio</p>
+            <h2 data-i18n="dashboard.myWebsites">My websites</h2>
+            <p class="dashboard-welcome" id="dashboard-welcome" data-i18n="dashboard.privateCollection">Your private collection of keepsake websites.</p>
           </div>
           <div class="dashboard-account-wrap">
             <button class="editor-reset dashboard-account-toggle" id="dashboard-account-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="dashboard-account-menu">
-              <span>Account</span>
+              <span data-i18n="dashboard.account">Account</span>
               <span aria-hidden="true">▾</span>
             </button>
             <div class="dashboard-account-menu" id="dashboard-account-menu" role="menu" hidden>
-              <button class="dashboard-menu-item" id="dashboard-close" type="button" role="menuitem">Back to site</button>
-              <button class="dashboard-menu-item dashboard-delete" id="dashboard-logout" type="button" role="menuitem">Log out</button>
+              <button class="dashboard-menu-item" id="dashboard-close" type="button" role="menuitem" data-i18n="dashboard.backToSite">Back to site</button>
+              <button class="dashboard-menu-item dashboard-delete" id="dashboard-logout" type="button" role="menuitem" data-i18n="auth.logout">Log out</button>
             </div>
           </div>
         </div>
 
         <div class="dashboard-toolbar">
-          <div class="dashboard-stats" id="dashboard-stats" aria-label="Website summary">
-            <span class="dashboard-stat-pill"><strong id="dash-count-total">0</strong> total</span>
-            <span class="dashboard-stat-pill"><strong id="dash-count-published">0</strong> published</span>
-            <span class="dashboard-stat-pill"><strong id="dash-count-draft">0</strong> drafts</span>
+          <div class="dashboard-stats" id="dashboard-stats" aria-label="Website summary" data-i18n-aria="dashboard.websiteSummary">
+            <span class="dashboard-stat-pill"><strong id="dash-count-total">0</strong> <span data-i18n="dashboard.total">total</span></span>
+            <span class="dashboard-stat-pill"><strong id="dash-count-published">0</strong> <span data-i18n="dashboard.publishedCount">published</span></span>
+            <span class="dashboard-stat-pill"><strong id="dash-count-draft">0</strong> <span data-i18n="dashboard.draftCount">drafts</span></span>
           </div>
           <div class="dashboard-actions">
             <button class="entry-button" id="dashboard-create" type="button">
               <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14"/>
               </svg>
-              <span>Create new website</span>
+              <span data-i18n="dashboard.createNew">Create new website</span>
             </button>
           </div>
         </div>
 
         <div class="dashboard-list" id="dashboard-list">
           <article class="dashboard-empty">
-            <h3>No websites yet</h3>
-            <p>Create a fresh copy of the base template to start a private draft.</p>
+            <h3 data-i18n="dashboard.emptyTitle">No websites yet</h3>
+            <p data-i18n="dashboard.emptyTemplateCopy">Create a fresh copy of the base template to start a private draft.</p>
           </article>
         </div>
       </div>

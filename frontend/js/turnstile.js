@@ -1,4 +1,5 @@
 import { getApiBase } from "./api-base.js";
+import { t } from "./i18n.js";
 const API_BASE = getApiBase();
 const LOCAL_MOCK_TOKEN = "OLW-LOCAL-TURNSTILE-MOCK-ONLY";
 const TURNSTILE_SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -69,19 +70,23 @@ export function createTurnstileWidget(container) {
       .replace(/'/g, "&#39;");
   }
 
-  function renderFallback(message) {
+  function renderFallback(messageKey) {
     if (!container) return;
     container.hidden = false;
-    const safeText = String(message || "");
+    const message = t(messageKey);
     if (typeof document !== "undefined" && typeof document.createElement === "function") {
       const small = document.createElement("small");
       small.className = "field-hint";
-      small.append(document.createTextNode(`${safeText} `));
+      const messageEl = document.createElement("span");
+      messageEl.dataset.i18n = messageKey;
+      messageEl.textContent = message;
+      small.append(messageEl, document.createTextNode(" "));
       const retryBtn = document.createElement("button");
       retryBtn.type = "button";
       retryBtn.className = "text-button";
       retryBtn.setAttribute("data-turnstile-retry", "true");
-      retryBtn.textContent = "Retry security check";
+      retryBtn.dataset.i18n = "auth.retrySecurityCheck";
+      retryBtn.textContent = t("auth.retrySecurityCheck");
       retryBtn.addEventListener("click", () => {
         widgetId = null;
         token = "";
@@ -97,7 +102,7 @@ export function createTurnstileWidget(container) {
       }
       return;
     }
-    container.innerHTML = `<small class="field-hint">${escapeHtml(safeText)} <button type="button" class="text-button" data-turnstile-retry="true">Retry security check</button></small>`;
+    container.innerHTML = `<small class="field-hint"><span data-i18n="${escapeHtml(messageKey)}">${escapeHtml(message)}</span> <button type="button" class="text-button" data-turnstile-retry="true" data-i18n="auth.retrySecurityCheck">${escapeHtml(t("auth.retrySecurityCheck"))}</button></small>`;
     if (typeof container.querySelector === "function") {
       const retryBtn = container.querySelector('[data-turnstile-retry="true"]');
       if (retryBtn) {
@@ -119,7 +124,7 @@ export function createTurnstileWidget(container) {
       if (!cfg) {
         enabled = false;
         localMock = false;
-        renderFallback("Security check configuration could not be loaded.");
+        renderFallback("auth.turnstileConfigUnavailable");
         return false;
       }
       localMock = cfg?.localMock === true;
@@ -131,12 +136,12 @@ export function createTurnstileWidget(container) {
       container.hidden = false;
       if (localMock) {
         token = LOCAL_MOCK_TOKEN;
-        container.innerHTML = '<small class="field-hint">Local Turnstile mock active (rehearsal only).</small>';
+        container.innerHTML = `<small class="field-hint" data-i18n="auth.turnstileLocalMock">${escapeHtml(t("auth.turnstileLocalMock"))}</small>`;
         return true;
       }
       const api = await waitForTurnstileGlobal(12_000);
       if (!api) {
-        renderFallback("Security check could not load. Please check your connection.");
+        renderFallback("auth.turnstileLoadError");
         return false;
       }
       if (widgetId !== null) {
@@ -155,17 +160,17 @@ export function createTurnstileWidget(container) {
           "expired-callback"() {
             token = "";
             widgetId = null;
-            renderFallback("Security check expired.");
+            renderFallback("auth.turnstileExpired");
           },
           "error-callback"() {
             token = "";
-            renderFallback("Security check could not verify this page.");
+            renderFallback("auth.turnstileVerifyError");
           },
         });
       } catch {
         widgetId = null;
         token = "";
-        renderFallback("Security check failed to initialize on this page.");
+        renderFallback("auth.turnstileInitError");
         return false;
       }
       return true;

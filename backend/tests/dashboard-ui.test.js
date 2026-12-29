@@ -12,7 +12,8 @@ test('dashboard deduplicates website cards, guards race conditions, and uses red
   assert.match(authSrc, /let dashboardLoadToken = 0;/);
   assert.match(authSrc, /if \(myToken !== dashboardLoadToken\) return;/);
   assert.match(authSrc, /const seenIds = new Set\(\);/);
-  assert.match(authSrc, /🔒 Password protected/);
+  assert.match(authSrc, /lock\.textContent = "🔒 ";/);
+  assert.match(authSrc, /setI18nText\(label, "dashboard\.passwordProtected"\)/);
   assert.match(indexHtml, /css\/dashboard\.css/);
   assert.match(indexHtml, /id="dashboard-stats"/);
   assert.match(indexHtml, /id="dash-count-total"/);

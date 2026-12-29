@@ -17,15 +17,15 @@ test('signupForm resets Turnstile in finally, clears Google status, and expired-
     fs.readFile(new URL('../../frontend/js/turnstile.js', import.meta.url), 'utf8'),
   ]);
 
-  assert.match(authSrc, /t\("auth\.turnstileSignupRequired"\)/);
+  assert.match(authSrc, /setAuthStatus\("auth\.turnstileSignupRequired"\)/);
   assert.match(
     authSrc,
-    /authTurnstile\.reset\(\);\s*submit\.disabled = false;\s*submit\.textContent = t\("auth\.createAccountBtn"\);/,
+    /authTurnstile\.reset\(\);\s*submit\.disabled = false;\s*setI18nText\(submit, "auth\.createAccountBtn"\);/,
   );
-  assert.match(authSrc, /async function handleGoogleCredential\(response\) \{\s*authStatus\.textContent = t\("auth\.googleSigningIn"\);/);
+  assert.match(authSrc, /async function handleGoogleCredential\(response\) \{\s*setAuthStatus\("auth\.googleSigningIn"\);/);
   assert.match(
     turnstileSrc,
-    /"expired-callback"\(\)\s*\{\s*token = "";\s*widgetId = null;\s*renderFallback\("Security check expired\."\);/,
+    /"expired-callback"\(\)\s*\{\s*token = "";\s*widgetId = null;\s*renderFallback\("auth\.turnstileExpired"\);/,
   );
 });
 

@@ -65,6 +65,6 @@ test('signup UI includes live password checklist, match hint, and never sends co
   assert.match(indexHtml, /id="signup-password-match"/);
   assert.match(indexHtml, /id="auth-signup-confirm-password"/);
   assert.match(authSrc, /updatePasswordChecklist/);
-  assert.match(authSrc, /t\("auth\.passwordsMismatch"\)/);
+  assert.match(authSrc, /setAuthStatus\("auth\.passwordsMismatch"\)/);
   assert.doesNotMatch(authSrc, /\/api\/auth\/register[\s\S]{0,300}confirmPassword/);
 });

@@ -140,6 +140,7 @@ const ERROR_CODE_MAP = {
   TURNSTILE_EXPIRED: "errors.turnstileExpired",
   INVALID_CREDENTIALS: "errors.invalidCredentials",
   EMAIL_EXISTS: "errors.emailExists",
+  EMAIL_IN_USE: "errors.emailExists",
   EMAIL_NOT_VERIFIED: "errors.emailNotVerified",
   OTP_INVALID: "errors.otpInvalid",
   OTP_EXPIRED: "errors.otpExpired",
