@@ -266,6 +266,7 @@ All variable names below are verified directly against `backend/src/config/env.j
 1. Build the static frontend: `node scripts/build-dist.mjs` (outputs `dist/`).
 2. In Cloudflare Workers Dashboard (or Wrangler secret/var), set `API_ORIGIN` to your exact `https://` Render backend origin (for example `https://our-little-world-api.onrender.com`, with **no** trailing path or query).
 3. Deploy with `npx wrangler deploy`. Static pages/assets are served from `dist/` (`ASSETS` binding with `not_found_handling: "404-page"`), and all `/api/*` requests are proxied to `API_ORIGIN` with headers, cookies, and request bodies preserved.
+4. `wrangler.jsonc` configures a Cloudflare Worker rate-limit binding for feedback bursts (15 requests per IP per 60 seconds) before they reach the API. Its `namespace_id` must be a positive integer unique within your Cloudflare account; choose a different unused value if `1001` is already taken. The backend independently enforces the stricter Redis-backed feedback limit (5 per hour by default), Turnstile verification, and schema validation. Cloudflare Worker rate limits are approximate per data center and do not guarantee protection from volumetric DDoS; keep Cloudflare's network-level DDoS protections enabled and configure WAF/rate-limiting rules for broader API traffic.
 
 ### 4. Production TiDB Migration Execution (Run Only After Explicit Approval)
 1. Confirm `backend/.env.tidb.local` points to `MYSQL_DATABASE=our_little_world` with `MYSQL_SSL=true` and `MYSQL_SSL_CA=./certs/isrgrootx1.pem`.
