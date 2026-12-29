@@ -603,7 +603,7 @@ export function createPhotoModeEditorSection({
 
   const applyTemplate = (tpl) => {
     const hasCustomWork = pm.customLayers.length > 0 || (pm.selectedTemplate && pm.selectedTemplate !== tpl.id);
-    if (hasCustomWork && !window.confirm(`Switch layout to "${tpl.name}"? Your uploaded photographs and captions will be preserved.`)) {
+    if (hasCustomWork && !window.confirm(t("photoMode.confirmSwitchTemplate", { name: tpl.name }))) {
       return;
     }
     pm.selectedTemplate = tpl.id;
@@ -718,7 +718,7 @@ export function createPhotoModeEditorSection({
     behSel.value = ov.behavior;
     behSel.addEventListener("change", () => { ov.behavior = behSel.value; onChange?.(); void refreshPreview(); });
 
-    const capInput = el("input", { type: "text", placeholder: "Caption for the second photo…" });
+    const capInput = el("input", { type: "text", placeholder: t("photoMode.overlayCaptionPlaceholder") });
     capInput.value = ov.caption || "";
     capInput.addEventListener("input", () => { ov.caption = capInput.value; onChange?.(); void refreshPreview(); });
 
@@ -767,7 +767,7 @@ export function createPhotoModeEditorSection({
             frame: "polaroid",
             caption: "",
           }, pm.customLayers.length));
-          statusEl.textContent = "Added photo layer to custom composition.";
+          statusEl.textContent = t("photoMode.layerAdded");
         } catch (err) {
           statusEl.textContent = err?.message || "Could not upload photo layer.";
         }
@@ -777,14 +777,14 @@ export function createPhotoModeEditorSection({
       renderCustomCreator();
     });
 
-    const saveNameInput = el("input", { type: "text", placeholder: "Custom template name…" });
+    const saveNameInput = el("input", { type: "text", placeholder: t("photoMode.customTemplatePlaceholder") });
     const saveBtn = el("button", {
       type: "button",
       className: "btn-ghost",
-      textContent: "Save as Custom Template",
+      textContent: t("photoMode.saveTemplate"),
       onClick: () => {
         const name = saveNameInput.value.trim();
-        if (!name) { statusEl.textContent = "Enter a name for your custom template."; return; }
+        if (!name) { statusEl.textContent = t("photoMode.customTemplateNameRequired"); return; }
         pm.savedCustomTemplates.push(normalizeSavedCustomTemplate({
           id: `tpl-${Date.now().toString(36)}`,
           name,
@@ -805,7 +805,7 @@ export function createPhotoModeEditorSection({
       frameSel.value = layer.frame;
       frameSel.addEventListener("change", () => { layer.frame = frameSel.value; onChange?.(); updatePreview(); });
 
-      const cap = el("input", { type: "text", placeholder: "Caption…" });
+      const cap = el("input", { type: "text", placeholder: t("photoMode.layerCaptionPlaceholder") });
       cap.value = layer.caption || "";
       cap.addEventListener("input", () => { layer.caption = cap.value; onChange?.(); updatePreview(); });
 

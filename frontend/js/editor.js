@@ -596,7 +596,7 @@ export function initEditor({
       className: "btn-ghost",
       textContent: "Apply suggested wording for this relationship",
       onClick: () => {
-        if (!window.confirm("Update your suggested headings, entry line, and letter greeting to match this relationship? You can edit every line afterward.")) return;
+        if (!window.confirm(t("editor.confirmApplyRelationship"))) return;
         const s = buildRelationshipSuggestions(c.relationship.type, c.relationship.customLabel);
         c.title = s.title;
         c.entry.eyebrow = s.entryEyebrow;
@@ -770,7 +770,7 @@ export function initEditor({
             return;
           }
           try {
-            photoStatus.textContent = "Processing image…";
+            photoStatus.textContent = t("editor.processingImage");
             const saved = await putMedia(config.id, file, "image");
             entry.photoId = saved.id;
             entry.photoUrl = "";
@@ -1045,7 +1045,7 @@ export function initEditor({
             return;
           }
           try {
-            audioHint.textContent = "Uploading audio to your website…";
+            audioHint.textContent = t("editor.uploadingAudio");
             const oldAudioId = track.mediaId;
             const saved = await putMedia(config.id, file, "audio");
             track.mediaId = saved.id;
@@ -1082,7 +1082,7 @@ export function initEditor({
             return;
           }
           try {
-            audioHint.textContent = "Uploading cover artwork…";
+            audioHint.textContent = t("editor.uploadingCover");
             const oldCoverId = track.coverMediaId;
             const saved = await putMedia(config.id, file, "image");
             track.coverMediaId = saved.id;
@@ -1901,7 +1901,7 @@ export function initEditor({
         const generated = `${w1}-${num}`;
         pwInput.value = generated;
         pwInput.type = "text";
-        togglePwBtn.textContent = "Hide";
+        togglePwBtn.textContent = t("editor.hide");
         syncInviteSecret(generated);
       },
     });
@@ -1913,18 +1913,18 @@ export function initEditor({
       onClick: async () => {
         const nextPw = pwInput.value.trim();
         if (!nextPw) {
-          pwStatusEl.textContent = "Enter or generate a secret word first.";
+          pwStatusEl.textContent = t("editor.enterSecretFirst");
           return;
         }
         try {
-          pwStatusEl.textContent = "Saving hashed password…";
+          pwStatusEl.textContent = t("editor.savingPassword");
           await updateServerPreviewPassword(true, nextPw, config.entry.hint || "");
           config.features.entryLock = true;
           config.password.enabled = true;
           delete config.password.placeholder;
           syncInviteSecret(nextPw);
           scheduleUpdate({ immediateSave: true });
-          pwStatusEl.textContent = "Password saved and hashed on the server. Copy your invitation below to share it.";
+          pwStatusEl.textContent = t("editor.passwordSaved");
         } catch (err) {
           pwStatusEl.textContent = err.message || "Could not save password.";
         }
@@ -1937,14 +1937,14 @@ export function initEditor({
       textContent: "Disable protection",
       onClick: async () => {
         try {
-          pwStatusEl.textContent = "Disabling password protection…";
+          pwStatusEl.textContent = t("editor.disablingPassword");
           await updateServerPreviewPassword(false, "", config.entry.hint || "");
           config.password.enabled = false;
           delete config.password.placeholder;
           pwInput.value = "";
           syncInviteSecret("");
           scheduleUpdate({ immediateSave: true });
-          pwStatusEl.textContent = "Password protection disabled. Your published website opens directly.";
+          pwStatusEl.textContent = t("editor.passwordDisabled");
         } catch (err) {
           pwStatusEl.textContent = err.message || "Could not disable password protection.";
         }
@@ -1958,8 +1958,8 @@ export function initEditor({
       onClick: async () => {
         try {
           await navigator.clipboard.writeText(previewUrl);
-          copyLinkBtn.textContent = "Copied!";
-          window.setTimeout(() => { copyLinkBtn.textContent = "Copy preview link"; }, 1800);
+          copyLinkBtn.textContent = t("editor.copied");
+          window.setTimeout(() => { copyLinkBtn.textContent = t("editor.copyPreviewLink"); }, 1800);
         } catch {}
       },
     });
@@ -1971,13 +1971,13 @@ export function initEditor({
       onClick: async () => {
         const val = pwInput.value.trim() || sessionPassword;
         if (!val) {
-          pwStatusEl.textContent = "Enter or generate a new secret word first to copy it.";
+          pwStatusEl.textContent = t("editor.enterSecretToCopy");
           return;
         }
         try {
           await navigator.clipboard.writeText(val);
-          copyPwBtn.textContent = "Copied!";
-          window.setTimeout(() => { copyPwBtn.textContent = "Copy password"; }, 1800);
+          copyPwBtn.textContent = t("editor.copied");
+          window.setTimeout(() => { copyPwBtn.textContent = t("editor.copyPassword"); }, 1800);
         } catch {}
       },
     });
@@ -1989,8 +1989,8 @@ export function initEditor({
       onClick: async () => {
         try {
           await navigator.clipboard.writeText(inviteBox.value);
-          copyInviteBtn.textContent = "Invitation copied";
-          window.setTimeout(() => { copyInviteBtn.textContent = "Copy invitation"; }, 1800);
+          copyInviteBtn.textContent = t("editor.invitationCopied");
+          window.setTimeout(() => { copyInviteBtn.textContent = t("editor.copyInvitation"); }, 1800);
         } catch {}
       },
     });
@@ -2025,7 +2025,7 @@ export function initEditor({
     const recipientEmailInput = el("input", {
       id: "st-invite-email",
       type: "email",
-      placeholder: "her@example.com",
+      placeholder: t("editor.recipientEmailPlaceholder"),
       autocomplete: "email",
     });
     const includePwCheck = el("input", { type: "checkbox" });
@@ -2055,15 +2055,15 @@ export function initEditor({
       onClick: async () => {
         const to = recipientEmailInput.value.trim();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
-          emailStatusEl.textContent = "Enter a valid recipient email address first.";
+          emailStatusEl.textContent = t("editor.invalidRecipientEmail");
           return;
         }
         if (!isPublished) {
-          emailStatusEl.textContent = "Publish your website first so the link works for her.";
+          emailStatusEl.textContent = t("editor.publishFirstEmail");
           return;
         }
         sendEmailBtn.disabled = true;
-        sendEmailBtn.textContent = "Sending…";
+        sendEmailBtn.textContent = t("editor.sending");
         emailStatusEl.textContent = "";
         try {
           const csrfRes = await fetch(`${apiBase}/api/auth/csrf`, { credentials: "include" });
@@ -2103,7 +2103,7 @@ export function initEditor({
           mailtoLink.hidden = false;
         } finally {
           sendEmailBtn.disabled = false;
-          sendEmailBtn.textContent = "Send email invitation";
+          sendEmailBtn.textContent = t("editor.sendEmailInvitation");
         }
       },
     });
@@ -2232,7 +2232,7 @@ export function initEditor({
 
           async function updateGuestAccess(enabled, regenerate = false, showToVisitors = undefined) {
             try {
-              guestStatus.textContent = "Updating guest access…";
+              guestStatus.textContent = t("editor.updatingGuestAccess");
               const csrfRes = await fetch(`${apiBase}/api/auth/csrf`, { credentials: "include" });
               if (!csrfRes.ok) throw new Error("Security session unavailable.");
               const { csrfToken } = await csrfRes.json();
@@ -2307,7 +2307,7 @@ export function initEditor({
 
   function resetCurrentSection() {
     const fresh = normalizeWebsiteConfig(freshTemplate);
-    if (!window.confirm(`Reset the "${activeSection}" section to template defaults?`)) return;
+    if (!window.confirm(t("editor.confirmResetSection", { section: activeSection }))) return;
     switch (activeSection) {
       case "identity":
         config.title = fresh.title;
@@ -2381,7 +2381,7 @@ export function initEditor({
           importMsg.textContent = `Import rejected: ${validation.errors.join(" ")}`;
           return;
         }
-        const asNew = onImportAsNew && window.confirm("Import as a NEW website draft?\nClick OK for New Draft, or Cancel to replace the current website.");
+        const asNew = onImportAsNew && window.confirm(t("editor.confirmImportAsNew"));
         if (asNew) {
           const created = onImportAsNew(validation.config);
           if (created?.draftKey) {
@@ -2391,16 +2391,16 @@ export function initEditor({
             return;
           }
         }
-        if (!window.confirm("Replace the current website configuration with this imported JSON?")) return;
+        if (!window.confirm(t("editor.confirmImportReplace"))) return;
         const keepId = config.id;
         Object.keys(config).forEach((k) => delete config[k]);
         Object.assign(config, validation.config);
         config.id = keepId;
         scheduleUpdate({ immediateSave: true });
         renderStudio();
-        importMsg.textContent = "Configuration imported successfully.";
+        importMsg.textContent = t("editor.importSuccess");
       } catch {
-        importMsg.textContent = "Invalid JSON file. Could not import.";
+        importMsg.textContent = t("editor.importInvalidJson");
       } finally {
         importInput.value = "";
       }
@@ -2551,7 +2551,7 @@ export function initEditor({
           className: "editor-reset dashboard-delete full-width-btn",
           textContent: "Reset entire website to template",
           onClick: () => {
-            if (!window.confirm("Reset the entire website configuration back to template defaults?")) return;
+            if (!window.confirm(t("editor.confirmResetAll"))) return;
             const keepId = config.id;
             const fresh = normalizeWebsiteConfig(freshTemplate);
             fresh.id = keepId;

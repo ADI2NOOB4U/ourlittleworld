@@ -256,6 +256,11 @@ export function applyTranslations(root = null) {
     if (key) node.setAttribute("placeholder", t(key));
   });
 
+  scopeRoot.querySelectorAll("[data-i18n-value]").forEach((node) => {
+    const key = node.getAttribute("data-i18n-value");
+    if (key) node.setAttribute("value", t(key));
+  });
+
   scopeRoot.querySelectorAll("[data-i18n-title]").forEach((node) => {
     const key = node.getAttribute("data-i18n-title");
     if (key) node.setAttribute("title", t(key));

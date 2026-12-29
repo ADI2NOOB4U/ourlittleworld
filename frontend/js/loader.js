@@ -6,6 +6,8 @@
  * - Tracks navigator.onLine / online / offline events without false sync claims.
  */
 
+import { t } from "./i18n.js";
+
 export function initAppLoader({ slowAfterMs = 550, verySlowAfterMs = 3000 } = {}) {
   const loaderEl = document.querySelector("#app-loader");
   const msgEl = document.querySelector("#app-loader-message");
@@ -26,7 +28,7 @@ export function initAppLoader({ slowAfterMs = 550, verySlowAfterMs = 3000 } = {}
     verySlowTimer = window.setTimeout(() => {
       if (finished) return;
       if (subEl) {
-        subEl.textContent = "Your connection seems a little slow. Still gathering the details…";
+        subEl.textContent = t("loader.slowConnection");
         subEl.hidden = false;
       }
       if (retryBtn) retryBtn.hidden = false;
@@ -57,13 +59,13 @@ export function initAppLoader({ slowAfterMs = 550, verySlowAfterMs = 3000 } = {}
     }, 280);
   }
 
-  function fail(errorMessage = "Something took too long to load.") {
+  function fail(errorMessage = t("loader.tooLong")) {
     finished = true;
     clearTimers();
     if (!loaderEl) return;
     loaderEl.hidden = false;
     loaderEl.classList.add("is-visible", "is-error");
-    if (msgEl) msgEl.textContent = "Could not finish loading";
+    if (msgEl) msgEl.textContent = t("loader.failedTitle");
     if (subEl) {
       subEl.textContent = errorMessage;
       subEl.hidden = false;
@@ -92,13 +94,13 @@ export function initNetworkStatus() {
       banner.hidden = false;
       banner.dataset.state = "offline";
       if (textEl) {
-        textEl.textContent = "You are offline. Locally saved drafts remain available on this device, while external audio or video links may not load.";
+        textEl.textContent = t("loader.offline");
       }
       if (retryBtn) retryBtn.hidden = false;
     } else if (announceRestored) {
       banner.hidden = false;
       banner.dataset.state = "online";
-      if (textEl) textEl.textContent = "Connection restored.";
+      if (textEl) textEl.textContent = t("loader.restored");
       if (retryBtn) retryBtn.hidden = true;
       hideToastTimer = window.setTimeout(() => {
         banner.hidden = true;

@@ -260,7 +260,7 @@ test('frontend Turnstile retries after config failure, catches render throws, an
 
 test('auth.js blocks login and signup submit without a Turnstile token when enabled', async () => {
   const authSrc = await fs.readFile(new URL('../../frontend/js/auth.js', import.meta.url), 'utf8');
-  const matches = authSrc.match(/Please complete the security check before (?:signing in|creating your account)\./g) || [];
+  const matches = authSrc.match(/t\("auth\.turnstile(?:Signup)?Required"\)/g) || [];
   assert.equal(matches.length, 2);
 });
 

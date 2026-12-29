@@ -153,6 +153,7 @@ test('EN/HI switcher, SEO meta, legal page toggling, admin console, and feature 
   assert.match(i18nJs, /label: "EN", fullName: "English"/);
   assert.match(i18nJs, /label: "HI", fullName: "हिन्दी"/);
   assert.match(i18nJs, /data-i18n-title/);
+  assert.match(i18nJs, /data-i18n-value/);
   assert.match(i18nJs, /data-i18n-alt/);
   assert.match(i18nJs, /data-i18n-aria-description/);
   assert.match(i18nJs, /data-i18n-aria-valuetext/);

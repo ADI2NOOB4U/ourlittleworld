@@ -8,6 +8,7 @@ import {
 } from "./storage.js";
 import { getApiBase } from "./api-base.js";
 import { createTurnstileWidget } from "./turnstile.js";
+import { t } from "./i18n.js";
 
 const SESSION_KEY = "our-little-world:creator-session";
 const PENDING_KEY = "our-little-world:pending-create";
@@ -61,6 +62,14 @@ async function apiRequest(path, options = {}, _retried = false) {
   }
 
   let response;
+  const coldStartTimer = typeof window !== "undefined" && path.startsWith("/api/auth/")
+    ? window.setTimeout(() => {
+      const statusEl = document.querySelector("#auth-status");
+      if (statusEl && document.querySelector("#auth-view") && !document.querySelector("#auth-view").hidden) {
+        statusEl.textContent = t("auth.connectingServer");
+      }
+    }, 3000)
+    : null;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...options,
@@ -70,6 +79,8 @@ async function apiRequest(path, options = {}, _retried = false) {
     });
   } catch {
     throw new Error("Cannot reach the account server. Check your connection and try again.");
+  } finally {
+    if (coldStartTimer) window.clearTimeout(coldStartTimer);
   }
 
   let data = null;
@@ -364,7 +375,7 @@ export function initCreatorAuth() {
     } else {
       const templateId = pending?.templateId || "our-little-world";
       try {
-        authStatus.textContent = "Creating your private website…";
+        authStatus.textContent = t("auth.creatingWebsite");
         const website = await createBackendWebsite(templateId, null, pending?.themePreset || null);
         await openBackendEditor(website);
       } catch (error) {
@@ -559,13 +570,13 @@ export function initCreatorAuth() {
         const edit = document.createElement("button");
         edit.className = "entry-button";
         edit.type = "button";
-        edit.textContent = "Edit";
+        edit.textContent = t("dashboard.edit");
         edit.addEventListener("click", () => openBackendEditor(website));
 
         const preview = document.createElement("button");
         preview.className = "editor-reset";
         preview.type = "button";
-        preview.textContent = "Preview";
+        preview.textContent = t("dashboard.preview");
         preview.addEventListener("click", () => {
           const url = new URL(window.location.href);
           url.searchParams.set("mode", "preview");
@@ -606,14 +617,14 @@ export function initCreatorAuth() {
           if (!website.slug || website.status !== "published") return;
           const url = new URL(window.location.origin + window.location.pathname);
           url.searchParams.set("public", website.slug);
-          try { await navigator.clipboard.writeText(url.toString()); copy.textContent = "Link copied"; }
+          try { await navigator.clipboard.writeText(url.toString()); copy.textContent = t("dashboard.linkCopied"); }
           catch { window.prompt("Copy published website URL:", url.toString()); }
         });
 
         const duplicate = document.createElement("button");
         duplicate.className = "editor-reset";
         duplicate.type = "button";
-        duplicate.textContent = "Duplicate";
+        duplicate.textContent = t("dashboard.duplicate");
         duplicate.addEventListener("click", async () => {
           duplicate.disabled = true;
           try {
@@ -630,9 +641,9 @@ export function initCreatorAuth() {
         const remove = document.createElement("button");
         remove.className = "editor-reset dashboard-delete";
         remove.type = "button";
-        remove.textContent = "Delete";
+        remove.textContent = t("dashboard.delete");
         remove.addEventListener("click", async () => {
-          if (!window.confirm(`Delete "${website.title || "Untitled website"}"? This cannot be undone.`)) return;
+          if (!window.confirm(t("dashboard.confirmDeleteLocal", { title: website.title || t("dashboard.untitled") }))) return;
           remove.disabled = true;
           try {
             await apiRequest(`/api/websites/${website.id}`, { method: "DELETE" });
@@ -705,13 +716,13 @@ export function initCreatorAuth() {
       const failed = document.createElement("article");
       failed.className = "dashboard-empty";
       const heading = document.createElement("h3");
-      heading.textContent = "Could not load websites";
+      heading.textContent = t("dashboard.loadError");
       const message = document.createElement("p");
       message.textContent = error.message || "The account server may be unavailable. Try again in a moment.";
       const retry = document.createElement("button");
       retry.className = "entry-button";
       retry.type = "button";
-      retry.textContent = "Try again";
+      retry.textContent = t("dashboard.tryAgain");
       retry.addEventListener("click", () => openDashboard());
       failed.append(heading, message, retry);
       dashboardList.append(failed);
@@ -782,7 +793,7 @@ export function initCreatorAuth() {
       const open = document.createElement("button");
       open.className = "entry-button";
       open.type = "button";
-      open.textContent = "Open editor";
+      open.textContent = t("dashboard.openEditor");
       open.addEventListener("click", () => {
         const url = new URL(window.location.href);
         url.searchParams.set("mode", "editor");
@@ -796,7 +807,7 @@ export function initCreatorAuth() {
       const rename = document.createElement("button");
       rename.className = "editor-reset";
       rename.type = "button";
-      rename.textContent = "Rename";
+      rename.textContent = t("dashboard.rename");
       rename.addEventListener("click", () => {
         const nextName = window.prompt("Rename website:", config.title || "Untitled website");
         if (!nextName || !nextName.trim()) return;
@@ -814,7 +825,7 @@ export function initCreatorAuth() {
       const duplicate = document.createElement("button");
       duplicate.className = "editor-reset";
       duplicate.type = "button";
-      duplicate.textContent = "Duplicate";
+      duplicate.textContent = t("dashboard.duplicate");
       duplicate.addEventListener("click", async () => {
         const sourceId = config.id;
         const copySource = clone(config);
@@ -847,9 +858,9 @@ export function initCreatorAuth() {
       const del = document.createElement("button");
       del.className = "editor-reset dashboard-delete";
       del.type = "button";
-      del.textContent = "Delete";
+      del.textContent = t("dashboard.delete");
       del.addEventListener("click", async () => {
-        const confirmed = window.confirm(`Delete "${config.title || "Untitled website"}" and its local media? This cannot be undone.`);
+        const confirmed = window.confirm(t("dashboard.confirmDeleteLocal", { title: config.title || t("dashboard.untitled") }));
         if (!confirmed) return;
         if (config.id) await deleteWebsiteMedia(config.id);
         deleteDraftFromStorage(key);
@@ -871,7 +882,7 @@ export function initCreatorAuth() {
       const copyLink = document.createElement("button");
       copyLink.className = "editor-reset";
       copyLink.type = "button";
-      copyLink.textContent = "Copy link";
+      copyLink.textContent = t("dashboard.copyLink");
       copyLink.addEventListener("click", async () => {
         const { portableUrl } = buildPublishedShareUrl(config, {
           draftKey: key,
@@ -879,8 +890,8 @@ export function initCreatorAuth() {
         });
         try {
           await navigator.clipboard.writeText(portableUrl);
-          copyLink.textContent = "Copied!";
-          window.setTimeout(() => { copyLink.textContent = "Copy link"; }, 1600);
+          copyLink.textContent = t("dashboard.copied");
+          window.setTimeout(() => { copyLink.textContent = t("dashboard.copyLink"); }, 1600);
         } catch {
           window.prompt("Copy shareable website URL:", portableUrl);
         }
@@ -937,12 +948,12 @@ export function initCreatorAuth() {
     await authTurnstile.mount();
     const turnstileToken = authTurnstile.getToken();
     if (authTurnstile.isEnabled() && !turnstileToken) {
-      authStatus.textContent = "Please complete the security check before signing in.";
+      authStatus.textContent = t("auth.turnstileRequired");
       return;
     }
     submit.disabled = true;
-    submit.textContent = "Logging in…";
-    authStatus.textContent = "Logging in…";
+    submit.textContent = t("auth.loggingIn");
+    authStatus.textContent = t("auth.loggingIn");
     try {
       const result = await apiRequest("/api/auth/login", {
         method: "POST",
@@ -953,7 +964,7 @@ export function initCreatorAuth() {
         }),
       });
       setSession({ id: result.user.id, name: result.user.username || result.user.email.split("@")[0] || "Creator" });
-      authStatus.textContent = "Logged in.";
+      authStatus.textContent = t("auth.loggedIn");
       continueAfterAuth();
     } catch (error) {
       if (error.code === "EMAIL_NOT_VERIFIED") {
@@ -967,16 +978,16 @@ export function initCreatorAuth() {
         resendAvailableAt = 0;
         otpDigits.forEach((digit) => { digit.value = ""; });
         otpDigits[0]?.focus();
-        authStatus.textContent = "Verify your email before signing in.";
+        authStatus.textContent = t("auth.verifyBeforeLogin");
       } else {
         authStatus.textContent = error.code === "INVALID_CREDENTIALS"
-          ? "The email or password is incorrect."
+          ? t("errors.invalidCredentials")
           : error.message;
       }
     } finally {
       authTurnstile.reset();
       submit.disabled = false;
-      submit.textContent = "Log in";
+      submit.textContent = t("auth.loginBtn");
     }
   });
 
@@ -1009,10 +1020,10 @@ export function initCreatorAuth() {
       if (!confirmPw) {
         signupMatchHint.textContent = "";
       } else if (pw === confirmPw) {
-        signupMatchHint.textContent = "Passwords match.";
+        signupMatchHint.textContent = t("auth.passwordsMatch");
         signupMatchHint.style.color = "#9ae6b4";
       } else {
-        signupMatchHint.textContent = "Passwords do not match.";
+        signupMatchHint.textContent = t("auth.passwordsMismatch");
         signupMatchHint.style.color = "#f4a7b9";
       }
     }
@@ -1030,22 +1041,22 @@ export function initCreatorAuth() {
     const password = data.get("password").toString();
     const confirmPassword = data.get("confirmPassword").toString();
     if (!username) {
-      authStatus.textContent = "Creator name is required.";
+      authStatus.textContent = t("auth.nameRequired");
       document.querySelector("#auth-signup-name")?.focus();
       return;
     }
     if (username.length < 2 || username.length > 40) {
-      authStatus.textContent = "Creator name must be 2–40 characters.";
+      authStatus.textContent = t("auth.nameLength");
       document.querySelector("#auth-signup-name")?.focus();
       return;
     }
     if (!/^[A-Za-z0-9 ._'-]+$/.test(username)) {
-      authStatus.textContent = "Creator name contains unsupported characters.";
+      authStatus.textContent = t("auth.nameChars");
       document.querySelector("#auth-signup-name")?.focus();
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      authStatus.textContent = "Enter a valid email address.";
+      authStatus.textContent = t("auth.emailInvalid");
       document.querySelector("#auth-signup-email")?.focus();
       return;
     }
@@ -1056,19 +1067,19 @@ export function initCreatorAuth() {
       return;
     }
     if (password !== confirmPassword) {
-      authStatus.textContent = "Passwords do not match.";
+      authStatus.textContent = t("auth.passwordsMismatch");
       signupConfirmInput?.focus();
       return;
     }
     await authTurnstile.mount();
     const turnstileToken = authTurnstile.getToken();
     if (authTurnstile.isEnabled() && !turnstileToken) {
-      authStatus.textContent = "Please complete the security check before creating your account.";
+      authStatus.textContent = t("auth.turnstileSignupRequired");
       return;
     }
     submit.disabled = true;
-    submit.textContent = "Creating account…";
-    authStatus.textContent = "Creating account…";
+    submit.textContent = t("auth.creatingAccount");
+    authStatus.textContent = t("auth.creatingAccount");
     try {
       const result = await apiRequest("/api/auth/register", {
         method: "POST",
@@ -1087,17 +1098,17 @@ export function initCreatorAuth() {
       signupForm.hidden = true;
       verificationForm.hidden = false;
       verificationForm.querySelector(".otp-digit")?.focus();
-      authStatus.textContent = "Check your email for your 6-digit code.";
+      authStatus.textContent = t("auth.checkEmailCode");
       resendAvailableAt = Date.now() + 60_000;
       updateResendLabel();
     } catch (error) {
       authStatus.textContent = error.code === "EMAIL_IN_USE"
-        ? "An account with that email already exists."
+        ? t("errors.emailExists")
         : error.message;
     } finally {
       authTurnstile.reset();
       submit.disabled = false;
-      submit.textContent = "Create account";
+      submit.textContent = t("auth.createAccountBtn");
     }
   });
 
@@ -1135,26 +1146,26 @@ export function initCreatorAuth() {
     event.preventDefault();
     const code = otpDigits.map((digit) => digit.value).join("");
     if (!/^\d{6}$/.test(code)) {
-      authStatus.textContent = "Enter all 6 digits.";
+      authStatus.textContent = t("auth.enterAllDigits");
       otpDigits.find((digit) => !digit.value)?.focus();
       return;
     }
     const submit = verificationForm.querySelector('[type="submit"]');
     submit.disabled = true;
-    submit.textContent = "Verifying…";
+    submit.textContent = t("auth.verifying");
     try {
       const result = await apiRequest("/api/auth/verify-email", {
         method: "POST",
         body: JSON.stringify({ email: verificationEmail, code }),
       });
       setSession({ id: result.user.id, name: result.user.username || "Creator" });
-      authStatus.textContent = "Email verified.";
+      authStatus.textContent = t("auth.emailVerified");
       continueAfterAuth();
     } catch (error) {
       authStatus.textContent = error.message;
     } finally {
       submit.disabled = false;
-      submit.textContent = "Verify email";
+      submit.textContent = t("auth.verifyOtp");
     }
   });
 
@@ -1168,7 +1179,7 @@ export function initCreatorAuth() {
       });
       authTurnstile.reset();
       resendAvailableAt = Date.now() + 60_000;
-      authStatus.textContent = "A new code is on the way.";
+      authStatus.textContent = t("auth.codeSentAgain");
       updateResendLabel();
     } catch (error) {
       authStatus.textContent = error.message;
@@ -1190,7 +1201,7 @@ export function initCreatorAuth() {
       otpDigits.forEach((digit) => { digit.value = ""; });
       otpDigits[0]?.focus();
       resendAvailableAt = Date.now() + 60_000;
-      authStatus.textContent = "Verification code sent to the corrected email.";
+      authStatus.textContent = t("auth.codeSentCorrected");
     } catch (error) {
       authStatus.textContent = error.message;
     }
@@ -1216,7 +1227,7 @@ export function initCreatorAuth() {
     event.preventDefault();
     const submit = recoveryForm.querySelector('[type="submit"]');
     submit.disabled = true;
-    submit.textContent = "Sending…";
+    submit.textContent = t("auth.sending");
     try {
       await apiRequest("/api/auth/forgot-password", {
         method: "POST",
@@ -1225,13 +1236,13 @@ export function initCreatorAuth() {
           turnstileToken: authTurnstile.getToken(),
         }),
       });
-      authStatus.textContent = "If an account exists, password recovery instructions have been sent.";
+      authStatus.textContent = t("auth.recoverySent");
     } catch (error) {
       authStatus.textContent = error.message;
     } finally {
       authTurnstile.reset();
       submit.disabled = false;
-      submit.textContent = "Send recovery link";
+      submit.textContent = t("auth.sendRecoveryBtn");
     }
   });
 
@@ -1240,12 +1251,12 @@ export function initCreatorAuth() {
     const password = document.querySelector("#auth-reset-password").value;
     const confirmPassword = document.querySelector("#auth-reset-confirm-password").value;
     if (password !== confirmPassword) {
-      authStatus.textContent = "Passwords do not match.";
+      authStatus.textContent = t("auth.passwordsMismatch");
       return;
     }
     const submit = resetForm.querySelector('[type="submit"]');
     submit.disabled = true;
-    submit.textContent = "Resetting…";
+    submit.textContent = t("auth.resetting");
     try {
       await apiRequest("/api/auth/reset-password", {
         method: "POST",
@@ -1255,7 +1266,7 @@ export function initCreatorAuth() {
           turnstileToken: authTurnstile.getToken(),
         }),
       });
-      authStatus.textContent = "Password reset. Sign in with your new password.";
+      authStatus.textContent = t("auth.passwordResetDone");
       window.history.replaceState({}, "", window.location.pathname);
       loginTab.hidden = false;
       signupTab.hidden = false;
@@ -1265,12 +1276,12 @@ export function initCreatorAuth() {
     } finally {
       authTurnstile.reset();
       submit.disabled = false;
-      submit.textContent = "Reset password";
+      submit.textContent = t("auth.resetPassword");
     }
   });
 
   async function handleGoogleCredential(response) {
-    authStatus.textContent = "Signing in with Google…";
+    authStatus.textContent = t("auth.googleSigningIn");
     try {
       const authenticated = Boolean(getCreatorSession());
       const result = await apiRequest(authenticated ? "/api/auth/google/link" : "/api/auth/google", {
@@ -1278,7 +1289,7 @@ export function initCreatorAuth() {
         body: JSON.stringify({ credential: response.credential }),
       });
       setSession({ id: result.user.id, name: result.user.username || "Creator" });
-      authStatus.textContent = "Signed in with Google.";
+      authStatus.textContent = t("auth.googleSignedIn");
       continueAfterAuth();
     } catch (error) {
       authStatus.textContent = error.code === "ACCOUNT_LINK_REQUIRED"
@@ -1470,7 +1481,7 @@ export function initCreatorAuth() {
         safeSessionRemove(SESSION_KEY);
         updateAccountLabel("Account");
       } else if (error.status === 503) {
-        if (authStatus) authStatus.textContent = "Account server is temporarily unavailable.";
+        if (authStatus) authStatus.textContent = t("auth.serverUnavailable");
       }
     });
 

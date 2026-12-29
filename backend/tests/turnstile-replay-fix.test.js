@@ -17,12 +17,12 @@ test('signupForm resets Turnstile in finally, clears Google status, and expired-
     fs.readFile(new URL('../../frontend/js/turnstile.js', import.meta.url), 'utf8'),
   ]);
 
-  assert.match(authSrc, /Please complete the security check before creating your account\./);
+  assert.match(authSrc, /t\("auth\.turnstileSignupRequired"\)/);
   assert.match(
     authSrc,
-    /authTurnstile\.reset\(\);\s*submit\.disabled = false;\s*submit\.textContent = "Create account";/,
+    /authTurnstile\.reset\(\);\s*submit\.disabled = false;\s*submit\.textContent = t\("auth\.createAccountBtn"\);/,
   );
-  assert.match(authSrc, /async function handleGoogleCredential\(response\) \{\s*authStatus\.textContent = "Signing in with Google…";/);
+  assert.match(authSrc, /async function handleGoogleCredential\(response\) \{\s*authStatus\.textContent = t\("auth\.googleSigningIn"\);/);
   assert.match(
     turnstileSrc,
     /"expired-callback"\(\)\s*\{\s*token = "";\s*widgetId = null;\s*renderFallback\("Security check expired\."\);/,

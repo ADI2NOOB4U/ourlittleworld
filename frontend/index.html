@@ -48,7 +48,8 @@
   <link rel="stylesheet" href="css/photo-mode.css?v=1">
   <link rel="stylesheet" href="css/voice-notes.css?v=1">
   <link rel="stylesheet" href="css/i18n.css?v=1">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap"></noscript>
   <link rel="stylesheet" href="css/cookie-consent.css?v=1">
   <link rel="stylesheet" href="css/glass-intro.css?v=1">
   <link rel="stylesheet" href="css/dashboard.css?v=1">
@@ -110,6 +111,7 @@
     ]
   }
   </script>
+  <script>try{if(localStorage.getItem('olw_lang')==='hi')document.documentElement.lang='hi';}catch(e){}</script>
 </head>
 <body>
   <div id="olw-lang-switcher" class="olw-lang-corner" aria-label="Language selector"></div>
@@ -588,7 +590,7 @@
                 </svg>
               </span>
               <div>
-                <strong>2027 Question</strong>
+                <strong>The Big Question</strong>
                 <small>Certificate of Bond &amp; golden envelope</small>
               </div>
               <span class="activity-cta">Open</span>
@@ -1157,7 +1159,7 @@
             <div class="demo-panel" data-demo-panel="surprise" hidden>
               <span class="demo-sample-label">Sample surprise</span>
               <div class="demo-letter-box" style="text-align:center;justify-items:center">
-                <h3>Heart Burst &amp; 2027 Keepsake</h3>
+                <h3>Heart Burst &amp; Keepsake Finale</h3>
                 <p id="demo-heart-output">Tap below for a small taste of the interactive surprises inside.</p>
                 <button class="entry-button" id="demo-heart-tap" type="button">Tap the heart</button>
               </div>
@@ -1207,7 +1209,7 @@
           <article class="cap-block cap-third">
             <span class="cap-tag">Interactive</span>
             <h3>Little Surprises</h3>
-            <p>Heart bursts, an animated SVG rose, a canvas Flower Garden drawn in words, Pose Recreation camera collage, and the 2027 Keepsake Question.</p>
+            <p>Heart bursts, an animated SVG rose, a canvas Flower Garden drawn in words, Pose Recreation camera collage, and the Keepsake Question.</p>
           </article>
 
           <article class="cap-block cap-half">
@@ -1337,7 +1339,7 @@
           <div class="step-column">
             <span class="step-numeral">03</span>
             <h3>Save &amp; share</h3>
-            <p>Keep multiple private drafts in your local browser dashboard, export JSON backups, and prepare your link once you host your build online.</p>
+            <p>Keep multiple private drafts in your creator dashboard, save directly to the cloud, export JSON backups, and publish a shareable link with optional password protection.</p>
           </div>
         </div>
       </section>
@@ -1368,7 +1370,7 @@
           <article class="inspiration-card">
             <span class="cap-tag">Example · Special Question</span>
             <h3>The Secret-Word Invitation</h3>
-            <p>Gate the site with an inside joke, let them unlock the Flower Garden, and lead them to the 2027 Question &amp; printable Certificate of Bond.</p>
+            <p>Gate the site with an inside joke, let them unlock the Flower Garden, and lead them to the Keepsake Question &amp; printable Certificate of Bond.</p>
           </article>
           <article class="inspiration-card">
             <span class="cap-tag">Example · Long Distance</span>
@@ -1462,7 +1464,7 @@
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </button>
             <div class="faq-panel" id="faq-p-8" hidden>
-              <p>In its current frontend prototype form, everything is free to explore, customize, and export locally in your browser.</p>
+              <p>Creating, editing, previewing, and publishing keepsake websites is free. Websites are delivered via Cloudflare Workers with backend persistence on Render, TiDB Cloud, Redis, and private Backblaze B2 media storage.</p>
             </div>
           </div>
         </div>

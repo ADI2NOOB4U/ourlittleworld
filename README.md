@@ -21,6 +21,7 @@ soundtracks, games and hand-built animation, written in vanilla HTML, CSS and Ja
 ![Node.js](https://img.shields.io/badge/Node.js-Express_5-e8c4a2?style=flat-square&logo=nodedotjs&logoColor=e8c4a2&labelColor=1d131b)
 ![MySQL](https://img.shields.io/badge/MySQL-8.4-e8c4a2?style=flat-square&logo=mysql&logoColor=e8c4a2&labelColor=1d131b)
 ![Redis](https://img.shields.io/badge/Redis-7-e8c4a2?style=flat-square&logo=redis&logoColor=e8c4a2&labelColor=1d131b)
+![Bilingual](https://img.shields.io/badge/Languages-English_%7C_%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80-d99aa8?style=flat-square&labelColor=1d131b)
 
 **[Live demo](#live-application)** · **[Features](#features)** · **[Animation engine](#the-animation-engine--small-interactions-big-feelings)** · **[Architecture](#architecture)** · **[Quick start](#getting-started)**
 
@@ -52,8 +53,7 @@ soundtracks, games and hand-built animation, written in vanilla HTML, CSS and Ja
 | | |
 |---|---|
 | **Live demo & website** | [https://ourlittleworld.adityasam2007.workers.dev](https://ourlittleworld.adityasam2007.workers.dev) |
-| **Backend API** | [https://ourlittleworld-api.onrender.com/api/health](https://ourlittleworld-api.onrender.com/api/health) |
-| **Demo video** | Not yet recorded (no video or GIF asset is bundled in this repository yet). |
+| **Backend API health** | [https://ourlittleworld-api.onrender.com/api/health](https://ourlittleworld-api.onrender.com/api/health) |
 | **Screenshots** | [`frontend/assets/screenshots/`](frontend/assets/screenshots/) |
 
 ### Preview
@@ -658,9 +658,9 @@ erDiagram
 - The secret word is not protection. Do not reuse a real password.
 - Drafts and media are stored in the browser; avoid shared computers.
 
-**Not yet covered:** registration rate limiting, email verification, password reset, account deletion, server-side media protection, a security audit.
+**Production architecture:** Cloudflare Workers (`wrangler.jsonc` + `node scripts/build-dist.mjs`) serves the static frontend and proxies `/api/*` to the Render Express 5 API (`render.yaml`), backed by TiDB Cloud (MySQL-compatible), Redis (sessions, OTPs, rate limits, scoped preview-unlock tokens), Backblaze B2 (private S3-compatible media storage), and Resend (email OTP & password reset). Includes full **English & Hindi (हिन्दी)** bilingual interface support.
 
-**Reporting a vulnerability:** there is no security policy yet. Please do not post exploit details publicly; open an issue asking the maintainer for a private channel.
+**Reporting a vulnerability:** Please see [`SECURITY.md`](SECURITY.md) for private disclosure instructions.
 
 ---
 
@@ -711,7 +711,7 @@ Detailed engineering documentation lives in focused guides so this README stays 
 
 ## License and acknowledgements
 
-**No open-source license has been specified.** All rights are reserved by default; public visibility does not grant permission to reuse or redistribute this code or its assets.
+**All Rights Reserved — © 2026 AMIGO.** Public visibility on GitHub does not grant permission to reuse or redistribute this code or its assets without explicit permission.
 
 Built with Express, Zod, ioredis, mysql2, bcryptjs and Helmet. Fonts served by Google Fonts.
 
@@ -719,7 +719,7 @@ Built with Express, Zod, ioredis, mysql2, bcryptjs and Helmet. Fonts served by G
 
 <div align="center">
 
-**Developer / Creator:** `[ADD YOUR NAME AND PROFILE LINK]`
+**Developer / Creator:** [Aditya Kumar Sharma (AMIGO / ADI2NOOB4U)](https://github.com/ADI2NOOB4U)
 
 [Live Website](https://ourlittleworld.adityasam2007.workers.dev) · [Backend Health](https://ourlittleworld-api.onrender.com/api/health)
 

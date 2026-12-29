@@ -91,7 +91,15 @@ function initSupport() {
 
   comingSoon.hidden = !placeholder;
   configured.hidden = placeholder;
-  copyButton.disabled = placeholder;
+  if (copyButton) {
+    copyButton.disabled = placeholder;
+    copyButton.hidden = placeholder;
+  }
+  if (upiLink) upiLink.hidden = placeholder;
+  if (qr && placeholder) {
+    qr.removeAttribute("src");
+    qr.hidden = true;
+  }
   qrPlaceholder.hidden = !placeholder;
 
   if (placeholder) return;

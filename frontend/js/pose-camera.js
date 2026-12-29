@@ -5,6 +5,8 @@
  * Stops all camera tracks cleanly when leaving the section or stopping.
  */
 
+import { t } from "./i18n.js";
+
 let activeStream = null;
 
 export function stopPoseCamera() {
@@ -58,7 +60,7 @@ export function initPoseCamera({ mount, config }) {
   opacityRow.hidden = !refUrl;
   const opacityId = "pose-opacity-range";
   const opacityLabel = document.createElement("label");
-  opacityLabel.textContent = "Overlay opacity";
+  opacityLabel.textContent = t("camera.overlayOpacity");
   opacityLabel.setAttribute("for", opacityId);
   const opacityInput = document.createElement("input");
   opacityInput.type = "range";
@@ -88,30 +90,30 @@ export function initPoseCamera({ mount, config }) {
   const openBtn = document.createElement("button");
   openBtn.type = "button";
   openBtn.className = "entry-button";
-  openBtn.textContent = "Open camera";
+  openBtn.textContent = t("camera.open");
 
   const switchBtn = document.createElement("button");
   switchBtn.type = "button";
   switchBtn.className = "editor-reset";
-  switchBtn.textContent = "Switch camera";
+  switchBtn.textContent = t("camera.switchCam");
   switchBtn.hidden = true;
 
   const captureBtn = document.createElement("button");
   captureBtn.type = "button";
   captureBtn.className = "entry-button";
-  captureBtn.textContent = "Capture";
+  captureBtn.textContent = t("camera.capture");
   captureBtn.hidden = true;
 
   const retakeBtn = document.createElement("button");
   retakeBtn.type = "button";
   retakeBtn.className = "editor-reset";
-  retakeBtn.textContent = "Retake";
+  retakeBtn.textContent = t("camera.retake");
   retakeBtn.hidden = true;
 
   const downloadBtn = document.createElement("button");
   downloadBtn.type = "button";
   downloadBtn.className = "editor-reset";
-  downloadBtn.textContent = "Download composition";
+  downloadBtn.textContent = t("camera.download");
   downloadBtn.hidden = true;
 
   controls.append(openBtn, switchBtn, captureBtn, retakeBtn, downloadBtn);
@@ -193,16 +195,16 @@ export function initPoseCamera({ mount, config }) {
       openBtn.hidden = true;
       switchBtn.hidden = false;
       captureBtn.hidden = false;
-      status.textContent = "Align your pose and tap Capture.";
+      status.textContent = t("camera.alignHint");
       captureBtn.focus();
     } catch (err) {
       stage.classList.remove("is-loading");
       if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
-        status.textContent = "Camera permission denied. Allow camera access in your browser settings to try again.";
+        status.textContent = t("camera.permissionDenied");
       } else if (err?.name === "NotFoundError" || err?.name === "DevicesNotFoundError") {
-        status.textContent = "No camera was found on this device.";
+        status.textContent = t("camera.notFound");
       } else {
-        status.textContent = "Could not start the camera on this device.";
+        status.textContent = t("camera.startFailed");
       }
     }
   }
@@ -234,7 +236,7 @@ export function initPoseCamera({ mount, config }) {
     downloadBtn.hidden = false;
     resultWrap.hidden = false;
     renderComposition();
-    status.textContent = "Captured locally! Add a caption or download your composition.";
+    status.textContent = t("camera.captured");
     downloadBtn.focus();
   });
 
@@ -244,7 +246,7 @@ export function initPoseCamera({ mount, config }) {
     downloadBtn.hidden = true;
     openBtn.hidden = false;
     placeholder.hidden = false;
-    status.textContent = "Tap Open camera to try again.";
+    status.textContent = t("camera.retryHint");
     openBtn.focus();
   });
 

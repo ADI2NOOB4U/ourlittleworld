@@ -107,6 +107,38 @@ export const STARTER_TEMPLATES = {
   },
 };
 
+export const STARTER_TEMPLATES_HI = {
+  "love-letter": {
+    name: "प्रेम पत्र",
+    eyebrow: "एक आत्मीय लिफ़ाफ़ा",
+    description: "हल्के संगीत और यादगार एंट्री स्क्रीन के साथ एक शांत वैक्स-सील पत्र।",
+  },
+  "our-story": {
+    name: "हमारी कहानी",
+    eyebrow: "अध्याय और टाइमलाइन",
+    description: "डेस्कटॉप पर अध्याय, फ़ोन पर टाइमलाइन, लाइव काउंटर और सजी हुई यादें।",
+  },
+  scrapbook: {
+    name: "स्क्रैपबुक",
+    eyebrow: "फ़ोटो की यादगार किताब",
+    description: "पोलरॉइड फ़्रेम, संगीत और प्यारे सरप्राइज़ के साथ एक सुंदर फ़ोटो स्क्रैपबुक।",
+  },
+  proposal: {
+    name: "प्रपोज़ल",
+    eyebrow: "यादगार अंतिम पल",
+    description: "आपकी कहानी से होते हुए खिलते गुलाब और उस ख़ास सवाल तक की एक शांत यात्रा।",
+  },
+};
+
+export function getLocalizedStarterTemplate(templateId, lang = "en") {
+  const base = STARTER_TEMPLATES[templateId];
+  if (!base) return null;
+  if (lang === "hi" && STARTER_TEMPLATES_HI[templateId]) {
+    return { ...base, ...STARTER_TEMPLATES_HI[templateId] };
+  }
+  return base;
+}
+
 export const themePresets = {
   "deep-wine": {
     id: "deep-wine",

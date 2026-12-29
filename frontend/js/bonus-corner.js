@@ -15,9 +15,14 @@ import {
   MOVIES,
   ACTIVITY_MOODS,
   COUPLE_ACTIVITIES,
+  ONLINE_GAMES_SUMMARY_HI,
+  COUPLE_ACTIVITIES_HI,
+  READ_CATEGORY_ITEMS_HI,
+  RELATIONSHIP_QUIZZES_HI,
+  getLocalizedBonusLabel,
 } from "../data/bonus-corner-data.js";
 
-import { t } from "./i18n.js";
+import { t, getLanguage, onLanguageChange } from "./i18n.js";
 
 export const DEFAULT_BONUS_CORNER_CONFIG = {
   enabled: false,
@@ -189,7 +194,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
       chips.append(el("button", {
         type: "button",
         className: `bc-chip${gameFilter === cat ? " is-active" : ""}`,
-        textContent: cat,
+        textContent: getLocalizedBonusLabel(cat, getLanguage()),
         onClick: () => { gameFilter = cat; renderBody(); },
       }));
     });
@@ -199,12 +204,16 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
       : ONLINE_GAMES.filter((g) => g.categories.includes(gameFilter));
 
     const grid = el("div", { className: "bc-grid" });
+    const lang = getLanguage();
     filtered.forEach((game) => {
       const safeUrl = sanitizeExternalHttpsUrl(game.url);
+      const summaryText = lang === "hi" && ONLINE_GAMES_SUMMARY_HI[game.id]
+        ? ONLINE_GAMES_SUMMARY_HI[game.id]
+        : game.summary;
       grid.append(el("article", { className: "bc-card" }, [
-        el("div", { className: "bc-card-tags" }, game.categories.map((c) => el("span", { className: "bc-tag", textContent: c }))),
+        el("div", { className: "bc-card-tags" }, game.categories.map((c) => el("span", { className: "bc-tag", textContent: getLocalizedBonusLabel(c, lang) }))),
         el("h3", { textContent: game.name }),
-        el("p", { textContent: game.summary }),
+        el("p", { textContent: summaryText }),
         el("p", { className: "bc-meta", textContent: `${game.players} · ${game.duration}` }),
         safeUrl ? el("a", {
           className: "bc-btn-primary",
@@ -220,17 +229,22 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
   }
 
   function renderRead() {
+    const lang = getLanguage();
     const chips = el("div", { className: "bc-chips" });
     READ_CATEGORIES.forEach((cat) => {
       chips.append(el("button", {
         type: "button",
         className: `bc-chip${readCatId === cat.id ? " is-active" : ""}`,
-        textContent: cat.label,
+        textContent: getLocalizedBonusLabel(cat.id, lang),
         onClick: () => { readCatId = cat.id; randomPromptText = ""; renderBody(); },
       }));
     });
 
     const activeCat = READ_CATEGORIES.find((c) => c.id === readCatId) || READ_CATEGORIES[0];
+    const activeItems = lang === "hi" && Array.isArray(READ_CATEGORY_ITEMS_HI[activeCat.id])
+      ? READ_CATEGORY_ITEMS_HI[activeCat.id]
+      : activeCat.items;
+    const activeCatLabel = getLocalizedBonusLabel(activeCat.id, lang);
     const randomBox = el("div", { className: "bc-highlight-box" }, [
       el("div", { className: "bc-highlight-row" }, [
         el("button", {
@@ -238,18 +252,18 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
           className: "bc-btn-primary",
           textContent: t("bonusCorner.pickRandomPrompt"),
           onClick: () => {
-            const pick = pickRandomItem(activeCat.items.map((x, i) => ({ id: i, text: x })));
+            const pick = pickRandomItem(activeItems.map((x, i) => ({ id: i, text: x })));
             randomPromptText = pick?.text || "";
             renderBody();
           },
         }),
-        el("span", { className: "bc-meta", textContent: t("bonusCorner.promptsCount", { count: activeCat.items.length, category: activeCat.label }) }),
+        el("span", { className: "bc-meta", textContent: t("bonusCorner.promptsCount", { count: activeItems.length, category: activeCatLabel }) }),
       ]),
       randomPromptText ? el("p", { className: "bc-featured-prompt", textContent: randomPromptText }) : null,
     ]);
 
     const list = el("div", { className: "bc-prompt-list" });
-    activeCat.items.forEach((text, i) => {
+    activeItems.forEach((text, i) => {
       const key = `${activeCat.id}:${i}`;
       const done = state.completedPrompts.includes(key);
       const fav = state.favoritePrompts.includes(key);
@@ -280,9 +294,10 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
       ]));
     });
 
+    const quizItems = lang === "hi" ? RELATIONSHIP_QUIZZES_HI : RELATIONSHIP_QUIZZES;
     const quizBox = el("div", { className: "bc-card bc-quiz-box" }, [
       el("h3", { textContent: t("bonusCorner.quizHeading") }),
-      ...RELATIONSHIP_QUIZZES.map((item) => el("div", { className: "bc-quiz-row" }, [
+      ...quizItems.map((item) => el("div", { className: "bc-quiz-row" }, [
         el("strong", { textContent: item.q }),
         el("span", { className: "bc-meta", textContent: `${item.a}  ·  ${t("bonusCorner.orWord")}  ·  ${item.b}` }),
       ])),
@@ -297,7 +312,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
       chips.append(el("button", {
         type: "button",
         className: `bc-chip${movieFilter === cat ? " is-active" : ""}`,
-        textContent: cat,
+        textContent: getLocalizedBonusLabel(cat, getLanguage()),
         onClick: () => { movieFilter = cat; renderBody(); },
       }));
     });
@@ -407,7 +422,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
       chips.append(el("button", {
         type: "button",
         className: `bc-chip${activeMood === m.id ? " is-active" : ""}`,
-        textContent: m.label,
+        textContent: getLocalizedBonusLabel(m.id, getLanguage()),
         onClick: () => {
           activeMood = m.id;
           currentActivity = pickRandomItem(COUPLE_ACTIVITIES.filter((a) => a.mood === activeMood));
@@ -417,10 +432,14 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
     });
 
     const isFav = currentActivity && state.favoriteActivities.includes(currentActivity.id);
+    const activeLang = getLanguage();
+    const localizedAct = activeLang === "hi" && currentActivity && COUPLE_ACTIVITIES_HI[currentActivity.id]
+      ? COUPLE_ACTIVITIES_HI[currentActivity.id]
+      : null;
     const card = currentActivity ? el("article", { className: "bc-card bc-generator-card" }, [
       el("p", { className: "bc-script-kicker", textContent: t("bonusCorner.generatorTitle") }),
-      el("h2", { className: "bc-title", textContent: currentActivity.title }),
-      el("p", { textContent: currentActivity.instructions }),
+      el("h2", { className: "bc-title", textContent: localizedAct?.title || currentActivity.title }),
+      el("p", { textContent: localizedAct?.instructions || currentActivity.instructions }),
       el("p", {
         className: "bc-meta",
         textContent: t("bonusCorner.estimatedDuration", {
@@ -475,6 +494,15 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
 
   renderTabs();
   renderBody();
+  onLanguageChange(() => {
+    randomPromptText = "";
+    tabDefs[0].label = t("bonusCorner.tabs.play");
+    tabDefs[1].label = t("bonusCorner.tabs.read");
+    tabDefs[2].label = t("bonusCorner.tabs.movies");
+    tabDefs[3].label = t("bonusCorner.tabs.challenges");
+    renderTabs();
+    renderBody();
+  });
   root.append(header, nav, body);
   mount.append(root);
   return { root };
