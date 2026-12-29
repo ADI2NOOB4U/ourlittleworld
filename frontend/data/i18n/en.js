@@ -37,6 +37,7 @@ export const en = {
     mediaTooLarge: "This file exceeds the maximum allowed size.",
     mediaNotFound: "The requested media file could not be found.",
     storageError: "Storage operation failed. Please try again later.",
+    migrationRequired: "The account database needs an update. Please try again after the site administrator updates it.",
     notFound: "The requested item was not found.",
     serviceUnavailable: "This service is temporarily unavailable. Please try again shortly.",
     generic: "Something went wrong. Please try again.",
