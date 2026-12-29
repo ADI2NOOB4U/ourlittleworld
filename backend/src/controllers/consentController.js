@@ -30,19 +30,6 @@ function parseConsentCookieValue(raw) {
   return { version, acceptedAt, token };
 }
 
-async function persistCookieConsent(token, sessionId) {
-  try {
-    const session = sessionId ? await getSession(sessionId).catch(() => null) : null;
-    await dbPool.execute(
-      `INSERT INTO cookie_consents (id, consent_token_hash, user_id, policy_version)
-       VALUES (?, ?, ?, ?)`,
-      [crypto.randomUUID(), hashConsentToken(token), session?.userId || null, CONSENT_POLICY_VERSION],
-    );
-  } catch {
-    // The HttpOnly consent cookie remains authoritative if audit persistence is unavailable.
-  }
-}
-
 export async function getCookieConsent(req, res) {
   const parsed = parseConsentCookieValue(req.cookies?.[CONSENT_COOKIE_NAME]);
   const valid = Boolean(parsed && parsed.version === CONSENT_POLICY_VERSION);
@@ -67,13 +54,27 @@ export async function recordCookieConsent(req, res, next) {
     const token = crypto.randomBytes(24).toString('base64url');
     const cookieVal = `${CONSENT_POLICY_VERSION}~${acceptedAt}~${token}`;
 
+    // Best-effort DB persistence (safe before migration 014 is executed on production)
+    let userId = null;
+    try {
+      const sessionId = req.cookies?.[env.sessionCookieName];
+      const session = sessionId ? await getSession(sessionId).catch(() => null) : null;
+      userId = session?.userId || null;
+      await dbPool.execute(
+        `INSERT INTO cookie_consents (id, consent_token_hash, user_id, policy_version)
+         VALUES (?, ?, ?, ?)`,
+        [crypto.randomUUID(), hashConsentToken(token), userId, CONSENT_POLICY_VERSION],
+      );
+    } catch {
+      // Cookie still holds the server-issued HttpOnly consent record
+    }
+
     res.cookie(CONSENT_COOKIE_NAME, cookieVal, consentCookieOptions());
     res.status(201).json({
       policyVersion: CONSENT_POLICY_VERSION,
       consented: true,
       acceptedAt,
     });
-    void persistCookieConsent(token, req.cookies?.[env.sessionCookieName]);
   } catch (error) { next(error); }
 }
 

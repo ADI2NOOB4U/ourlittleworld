@@ -203,7 +203,7 @@ test('3D depth mode settings normalize safely and CSS defines fx-3d-enabled rule
 });
 
 test('GitHub Repository link, DEVELOPMENT.md, guest passcode warning, and idle overlay pauses are wired', async () => {
-  const [indexHtml, readmeMd, devMd, editorSrc, appSrc, landingSrc, scrollFilmSrc, fxCssSrc, enDictSrc] = await Promise.all([
+  const [indexHtml, readmeMd, devMd, editorSrc, appSrc, landingSrc, scrollFilmSrc, fxCssSrc] = await Promise.all([
     fs.readFile(new URL('../../frontend/index.html', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../README.md', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../DEVELOPMENT.md', import.meta.url), 'utf8'),
@@ -212,7 +212,6 @@ test('GitHub Repository link, DEVELOPMENT.md, guest passcode warning, and idle o
     fs.readFile(new URL('../../frontend/js/landing.js', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/js/scroll-film.js', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/css/cinematic-effects.css', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../../frontend/data/i18n/en.js', import.meta.url), 'utf8'),
   ]);
 
   // 1. GitHub link in platform footer with safe external attributes
@@ -222,10 +221,8 @@ test('GitHub Repository link, DEVELOPMENT.md, guest passcode warning, and idle o
 
   // 2. Guest passcode card positioned before input + explicit non-secret confirmation warning + clear when hidden
   assert.ok(indexHtml.indexOf('id="entry-guest-card"') < indexHtml.indexOf('id="entry-answer"'));
-  assert.match(editorSrc, /t\("editor\.shareUi\.showGuestPasscode"\)/);
-  assert.match(editorSrc, /t\("editor\.shareUi\.confirmGuestVisibility"\)/);
-  assert.match(enDictSrc, /Show guest passcode to visitors/);
-  assert.match(enDictSrc, /Anyone visiting this website can see the displayed passcode\. This makes the passcode non-secret\./);
+  assert.match(editorSrc, /Show guest passcode to visitors/);
+  assert.match(editorSrc, /Anyone visiting this website can see the displayed passcode\. This makes the passcode non-secret\./);
   assert.match(appSrc, /guestCodeEl\.textContent = "";\s*guestCard\.hidden = true;/);
 
   // 3. DEVELOPMENT.md linked from README.md and documents missing LICENSE honestly

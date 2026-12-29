@@ -14,16 +14,8 @@ test.after(async () => {
 test('cookie consent API records versioned consent, rejects stale versions, and clears on reset', async () => {
   const origExecute = dbPool.execute;
   const inserted = [];
-  let releaseInsert;
-  let notifyInsertStarted;
-  const insertStarted = new Promise((resolve) => { notifyInsertStarted = resolve; });
-  const insertGate = new Promise((resolve) => { releaseInsert = resolve; });
   dbPool.execute = async (sql, params) => {
-    if (String(sql).includes('INSERT INTO cookie_consents')) {
-      inserted.push(params);
-      notifyInsertStarted();
-      await insertGate;
-    }
+    if (String(sql).includes('INSERT INTO cookie_consents')) inserted.push(params);
     return [{ affectedRows: 1 }];
   };
 
@@ -46,22 +38,16 @@ test('cookie consent API records versioned consent, rejects stale versions, and 
     assert.equal(bad.status, 400);
 
     // 3. Allow and Continue with current version -> 201 + HttpOnly cookie
-    const requestController = new AbortController();
-    const requestTimeout = setTimeout(() => requestController.abort(), 1500);
     const ok = await fetch(`${baseUrl}/api/consent/cookies`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ policyVersion: CONSENT_POLICY_VERSION }),
-      signal: requestController.signal,
     });
-    clearTimeout(requestTimeout);
     assert.equal(ok.status, 201);
     const setCookie = ok.headers.get('set-cookie') || '';
     assert.match(setCookie, new RegExp(`${CONSENT_COOKIE_NAME}=`));
     assert.match(setCookie, /HttpOnly/i);
-    await insertStarted;
     assert.equal(inserted.length, 1);
-    releaseInsert();
 
     // 4. Subsequent visit with cookie -> consented = true
     const cookiePair = setCookie.split(';')[0];
@@ -77,7 +63,6 @@ test('cookie consent API records versioned consent, rejects stale versions, and 
     const clearedBody = await cleared.json();
     assert.equal(clearedBody.consented, false);
   } finally {
-    releaseInsert();
     dbPool.execute = origExecute;
     server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));

@@ -130,13 +130,12 @@ test('relationship presets support all 15 selections and keep non-romantic wordi
 });
 
 test('Photo Mode and Relationship wiring preserves security, demo-only showcase, and zero innerHTML', async () => {
-  const [pmSrc, relSrc, indexHtml, editorSrc, appSrc, enDictSrc] = await Promise.all([
+  const [pmSrc, relSrc, indexHtml, editorSrc, appSrc] = await Promise.all([
     fs.readFile(new URL('../../frontend/js/photo-mode.js', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/js/relationships.js', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/index.html', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/js/editor.js', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/js/app.js', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../../frontend/data/i18n/en.js', import.meta.url), 'utf8'),
   ]);
 
   assert.doesNotMatch(pmSrc, /\.innerHTML\s*=/);
@@ -147,8 +146,7 @@ test('Photo Mode and Relationship wiring preserves security, demo-only showcase,
   assert.match(indexHtml, /id="photo-mode-overlay-mount"/);
   assert.match(indexHtml, /id="photo-mode-custom-mount"/);
   assert.match(editorSrc, /createPhotoModeEditorSection/);
-  assert.match(editorSrc, /t\("editor\.form\.forWhom"\)/);
-  assert.match(enDictSrc, /forWhom:\s*"Who is this website for\?"/);
+  assert.match(editorSrc, /Who is this website for\?/);
   assert.match(appSrc, /renderPublicPhotoShowcase/);
   assert.match(appSrc, /createOverlayRevealElement/);
 });

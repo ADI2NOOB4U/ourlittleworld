@@ -151,7 +151,6 @@ const ERROR_CODE_MAP = {
   MEDIA_NOT_FOUND: "errors.mediaNotFound",
   STORAGE_ERROR: "errors.storageError",
   MIGRATION_PENDING: "admin.migrationPending",
-  MIGRATION_REQUIRED: "errors.migrationRequired",
   POLICY_VERSION_MISMATCH: "cookie.policyUpdated",
   NOT_FOUND: "errors.notFound",
   NETWORK_ERROR: "errors.network",

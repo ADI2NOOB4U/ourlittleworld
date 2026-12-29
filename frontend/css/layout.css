@@ -4338,12 +4338,6 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
   font-size: var(--text-sm);
 }
 
-.hug-hold-button {
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-
 .hug-progress {
   width: 100%;
   height: 0.4rem;

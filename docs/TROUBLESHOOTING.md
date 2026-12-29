@@ -29,6 +29,3 @@ Production requires a non-localhost `REDIS_URL` (`redis://` or `rediss://`) inje
 
 ## 6. Chrome DevTools QA cannot attach (`DevToolsActivePort` ENOENT)
 The `chrome_devtools` MCP server expects `DevToolsActivePort` inside Chrome's default profile (`%LOCALAPPDATA%\Google\Chrome\User Data\DevToolsActivePort`). Open your default Chrome profile and enable remote debugging at `chrome://inspect/#remote-debugging`.
-
-## 7. Login works but websites fail to load or create
-If website requests return `503 MIGRATION_REQUIRED`, the database is missing a table or column expected by the deployed backend. Apply pending migrations from the backend directory with `npm run db:migrate` (use `npm.cmd` in PowerShell), then retry. Production deployments do not run migrations automatically; review the migration instructions and take a recoverable database snapshot first.

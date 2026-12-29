@@ -340,12 +340,17 @@
 .hero-stage {
   position: relative;
   width: min(100%, 38rem);
+  aspect-ratio: 4 / 3;
   justify-self: center;
   display: grid;
-  grid-template-rows: auto auto auto;
-  gap: var(--space-2);
-  padding: 0;
-  overflow: visible;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: clamp(0.875rem, 2.5vw, 1.4rem);
+  border: 1px solid rgba(232, 196, 162, 0.18);
+  border-radius: var(--radius-lg);
+  background: rgba(18, 10, 15, 0.78);
+  box-shadow: var(--shadow-brand-md);
+  overflow: hidden;
 }
 
 .hero-stage-bar {
@@ -375,7 +380,7 @@
   border-radius: var(--radius-sm);
   background: var(--surface-glass);
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   cursor: pointer;
 }
 
@@ -387,14 +392,9 @@
 .hero-desk {
   position: relative;
   width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 3;
+  height: 100%;
   min-width: 0;
   min-height: 0;
-  border: 1px solid rgba(232, 196, 162, 0.28);
-  border-radius: var(--radius-md);
-  background: rgba(18, 10, 15, 0.82);
-  box-shadow: var(--shadow-brand-md);
   overflow: hidden;
 }
 
@@ -403,15 +403,14 @@
   inset: 0;
   min-width: 0;
   min-height: 0;
-  padding: 0.5rem 1rem;
+  padding: 0.25rem 1rem 2.5rem;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transform: none;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: center;
-  justify-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
   gap: 0.75rem;
   transition: opacity 420ms var(--ease-cinematic), visibility 420ms var(--ease-cinematic);
@@ -428,7 +427,7 @@
   justify-items: center;
   align-content: center;
   text-align: center;
-  gap: 0.6rem;
+  gap: 0.65rem;
 }
 
 .desk-entry-seal {
@@ -493,30 +492,22 @@
 
 .desk-env {
   position: relative;
-  width: min(76%, 23rem);
-  aspect-ratio: 1.55;
+  width: min(82%, 25rem);
+  aspect-ratio: 1.7;
   border-radius: 2px;
-  border: 1px solid rgba(245, 216, 177, 0.54);
-  background: #d8bfaa;
+  background:
+    linear-gradient(28deg, transparent 49%, rgba(232, 196, 162, 0.24) 49.6%, transparent 50.4%),
+    linear-gradient(-28deg, transparent 49%, rgba(232, 196, 162, 0.24) 49.6%, transparent 50.4%),
+    #e6d5c4;
   box-shadow: 0 12px 24px rgba(0, 0, 0, 0.38);
   overflow: hidden;
 }
 
-.desk-env::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(32deg, transparent 49.4%, rgba(112, 63, 62, 0.34) 50%, transparent 50.6%),
-    linear-gradient(-32deg, transparent 49.4%, rgba(112, 63, 62, 0.28) 50%, transparent 50.6%);
-  pointer-events: none;
-}
-
-.desk-env-flap::after {
+.desk-env::after {
   content: "";
   position: absolute;
   left: 50%;
-  top: 74%;
+  top: 60%;
   width: 1.2rem;
   height: 1.2rem;
   transform: translate(-50%, -50%);
@@ -525,12 +516,16 @@
   border: 1px solid rgba(232, 196, 162, 0.55);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
   pointer-events: none;
+  transition: opacity 280ms ease;
+}
+
+.desk-letter.is-active .desk-env::after {
+  opacity: 0;
 }
 
 .desk-env-flap {
   position: absolute;
   inset: 0 0 auto;
-  z-index: 2;
   height: 64%;
   background: #d4bfae;
   border-bottom: 1px solid rgba(82, 42, 45, 0.42);
@@ -545,16 +540,15 @@
 
 .desk-env-note {
   position: absolute;
-  z-index: 1;
   inset: 0.55rem 0.65rem auto;
-  min-height: 62%;
+  min-height: 50%;
   display: grid;
   place-items: center;
   padding: 0.4rem 0.55rem;
   border-radius: 2px;
   background: #f5eadd;
   font-family: var(--font-script);
-  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-size: 1rem;
   line-height: 1.3;
   text-align: center;
   color: #4c2932;
@@ -564,7 +558,7 @@
 }
 
 .desk-letter.is-active .desk-env-note {
-  transform: translateY(-0.35rem);
+  transform: translateY(0);
   opacity: 1;
 }
 
@@ -626,7 +620,7 @@
   overflow: hidden;
   color: #4b3030;
   font-family: var(--font-script);
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   line-height: 1.15;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -689,7 +683,6 @@
 .desk-surprise {
   overflow: hidden;
   padding-inline: 0;
-  align-content: center;
 }
 
 .desk-surprise-image,
@@ -699,15 +692,6 @@
   display: block;
   width: 100%;
   height: 100%;
-}
-
-.desk-surprise-image {
-  transform: scale(0.96);
-  transition: transform 760ms var(--ease-cinematic);
-}
-
-.desk-surprise.is-active .desk-surprise-image {
-  transform: scale(1);
 }
 
 .desk-surprise-image img {
@@ -760,29 +744,23 @@
   background: #a92d48;
 }
 
-.hero-stage-footer {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 .desk-step-label {
-  min-width: 0;
-  flex: 1 1 auto;
+  position: absolute;
+  inset: auto 0 2rem;
   color: #f5d8bd;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   line-height: 1.25;
-  text-align: left;
-  pointer-events: none;
+  text-align: center;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.84);
 }
 
 .hero-stage-steps {
+  position: absolute;
+  inset: auto 0 0.2rem;
+  z-index: 2;
   display: flex;
   justify-content: center;
   gap: 0.25rem;
-  flex: 0 0 auto;
 }
 
 .hero-step-dot {
@@ -1610,15 +1588,19 @@
     transition: none;
   }
   .desk-env-flap,
-  .desk-env-note {
+  .desk-env-note,
+  .desk-env::after {
     transition: none;
   }
   .desk-letter.is-active .desk-env-flap {
     transform: perspective(360px) rotateX(155deg);
   }
   .desk-letter.is-active .desk-env-note {
-    transform: translateY(-0.35rem);
+    transform: translateY(0);
     opacity: 1;
+  }
+  .desk-letter.is-active .desk-env::after {
+    opacity: 0;
   }
   .desk-music.is-active .desk-vinyl {
     animation: none;
@@ -1628,14 +1610,14 @@
 /* Mobile-first hero sizing & full-width buttons on small phones */
 @media (max-width: 30rem) {
   .hero-stage {
-    gap: var(--space-2);
-    padding: 0;
+    gap: 0.25rem;
+    padding: 0.625rem;
   }
   .hero-stage-title {
     font-size: 0.875rem;
   }
   .desk-piece {
-    padding: 0.2rem 0.5rem;
+    padding: 0.2rem 0.5rem 3rem;
     gap: 0.5rem;
   }
   .desk-entry-seal {
@@ -1646,11 +1628,11 @@
   }
   .desk-entry-copy > span,
   .desk-secret-field {
-    font-size: 0.875rem;
+    font-size: 0.75rem;
   }
   .desk-secret-field {
     width: min(100%, 15rem);
-    min-height: 2.25rem;
+    min-height: 1.8rem;
   }
   .desk-secret-action {
     padding: 0.28rem 0.5rem;
@@ -1664,8 +1646,8 @@
     font-size: 1.25rem;
   }
   .desk-step-label {
-    bottom: 2.15rem;
-    font-size: 0.75rem;
+    bottom: 1.8rem;
+    font-size: 0.7rem;
   }
   .lp-hero {
     padding-block: var(--space-6) var(--space-8);
@@ -1932,104 +1914,6 @@
   margin: 0;
   color: var(--text-secondary);
   font-size: var(--text-sm);
-}
-
-@media (max-width: 47.999rem) {
-  .scroll-film-section {
-    position: relative;
-    height: 280svh;
-    min-height: 250svh;
-    padding: 0;
-  }
-
-  .scroll-film-section.is-fallback {
-    height: 100svh;
-    min-height: 100svh;
-    padding: 0;
-  }
-
-  .scroll-film-background {
-    position: sticky;
-    inset: auto;
-    top: 0;
-    height: 100svh;
-    min-height: 100svh;
-    pointer-events: auto;
-    background: #0e080c;
-  }
-
-  .scroll-film-section.is-fallback .scroll-film-background {
-    position: relative;
-    top: auto;
-  }
-
-  .scroll-film-poster,
-  #scroll-film-canvas {
-    object-fit: contain;
-    object-position: center;
-  }
-
-  .scroll-film-vignette {
-    background: linear-gradient(180deg, transparent 58%, rgba(8, 4, 7, 0.72) 100%);
-  }
-
-  .scroll-film-overlay {
-    position: absolute;
-    left: 50%;
-    bottom: max(9svh, calc(3.75rem + env(safe-area-inset-bottom)));
-    width: min(calc(100% - 2rem), 28rem);
-    margin: 0;
-    padding: 0 0.25rem;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    transform: translateX(-50%);
-    text-align: center;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-
-  .scroll-film-overlay h2 {
-    margin: 0;
-    color: #fff9f7;
-    font-size: 1.35rem;
-    line-height: 1.2;
-    text-shadow: 0 1px 5px rgba(8, 4, 7, 0.8);
-  }
-
-  .scroll-film-overlay .eyebrow,
-  .scroll-film-overlay p {
-    display: none;
-  }
-
-  .scroll-film-progress {
-    width: min(8rem, 100%);
-    height: 2px;
-    margin: var(--space-3) auto 0;
-  }
-
-  .scroll-film-skip {
-    top: calc(4.5rem + env(safe-area-inset-top));
-    right: max(0.75rem, env(safe-area-inset-right));
-    min-height: 44px;
-    padding-inline: 1rem;
-    font-size: 0.875rem;
-  }
-}
-
-@media (min-width: 48rem) {
-  .scroll-film-section,
-  .scroll-film-section.is-fallback {
-    height: 0;
-    min-height: 0;
-    padding: 0;
-  }
-
-  .scroll-film-skip,
-  .scroll-film-overlay {
-    display: none;
-  }
 }
 
 .film-still-art {

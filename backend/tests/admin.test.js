@@ -46,7 +46,6 @@ test('listUserActiveSessions returns safe metadata and never exposes raw session
 test('admin API enforces 401 unauthenticated, 403 ordinary user, and 200 admin with no secret fields', async () => {
   const origAdmins = env.adminEmails;
   const origRedisGet = redis.get;
-  const origRedisMulti = redis.multi;
   const origRedisPing = redis.ping;
   const origRedisSet = redis.set;
   const origRedisExpire = redis.expire;
@@ -56,15 +55,6 @@ test('admin API enforces 401 unauthenticated, 403 ordinary user, and 200 admin w
 
   env.adminEmails = ['admin@example.com'];
   redis.ping = async () => 'PONG';
-  redis.multi = () => {
-    const commands = [];
-    const transaction = {
-      set: (...args) => { commands.push(['set', ...args]); return transaction; },
-      expire: (...args) => { commands.push(['expire', ...args]); return transaction; },
-      async exec() { return commands.map(() => [null, 'OK']); },
-    };
-    return transaction;
-  };
   redis.set = async () => 'OK';
   redis.expire = async () => 1;
   redis.smembers = async () => ['secret-sid-abc'];
@@ -147,7 +137,6 @@ test('admin API enforces 401 unauthenticated, 403 ordinary user, and 200 admin w
   } finally {
     env.adminEmails = origAdmins;
     redis.get = origRedisGet;
-    redis.multi = origRedisMulti;
     redis.ping = origRedisPing;
     redis.set = origRedisSet;
     redis.expire = origRedisExpire;

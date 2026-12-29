@@ -30,87 +30,59 @@ export function newCsrfToken() {
   return crypto.randomBytes(32).toString('base64url');
 }
 
-async function execTransaction(transaction) {
-  const results = await transaction.exec();
-  const failedCommand = results?.find(([error]) => error);
-  if (failedCommand) throw failedCommand[0];
-}
-
-function canBatchSessionWrites(client) {
-  return typeof client?.multi === 'function'
-    && (client.status === undefined || client.status === 'ready');
-}
-
-export async function createSession(user, client = redis) {
+export async function createSession(user) {
+  await redis.ping();
   const sessionId = newSessionId();
   const nowIso = new Date().toISOString();
-  const sessionValue = JSON.stringify({
-    userId: user.id,
-    username: user.username,
-    email: user.email,
-    createdAt: nowIso,
-    lastSeenAt: nowIso,
-  });
-  if (canBatchSessionWrites(client)) {
-    const transaction = client.multi()
-      .set(`session:${sessionId}`, sessionValue, 'EX', env.sessionTtlSeconds)
-      .sadd(`user-sessions:${user.id}`, sessionId)
-      .expire(`user-sessions:${user.id}`, env.sessionTtlSeconds);
-    await execTransaction(transaction);
-  } else {
-    await client.set(`session:${sessionId}`, sessionValue, 'EX', env.sessionTtlSeconds);
-    await client.sadd(`user-sessions:${user.id}`, sessionId);
-    await client.expire(`user-sessions:${user.id}`, env.sessionTtlSeconds);
-  }
+  await redis.set(
+    `session:${sessionId}`,
+    JSON.stringify({
+      userId: user.id,
+      username: user.username,
+      email: user.email,
+      createdAt: nowIso,
+      lastSeenAt: nowIso,
+    }),
+    'EX',
+    env.sessionTtlSeconds,
+  );
+  await redis.sadd(`user-sessions:${user.id}`, sessionId);
+  await redis.expire(`user-sessions:${user.id}`, env.sessionTtlSeconds);
   return sessionId;
 }
 
-export async function getSession(sessionId, client = redis) {
+export async function getSession(sessionId) {
   if (!sessionId) return null;
-  const value = await client.get(`session:${sessionId}`);
+  await redis.ping();
+  const value = await redis.get(`session:${sessionId}`);
   if (!value) return null;
   const parsed = JSON.parse(value);
   parsed.lastSeenAt = new Date().toISOString();
-  const sessionValue = JSON.stringify(parsed);
-  if (canBatchSessionWrites(client)) {
-    const transaction = client.multi()
-      .set(`session:${sessionId}`, sessionValue, 'EX', env.sessionTtlSeconds);
-    if (parsed?.userId) {
-      transaction.expire(`user-sessions:${parsed.userId}`, env.sessionTtlSeconds);
-    }
-    await execTransaction(transaction);
-  } else {
-    await client.set(`session:${sessionId}`, sessionValue, 'EX', env.sessionTtlSeconds);
-    if (parsed?.userId) {
-      await client.expire(`user-sessions:${parsed.userId}`, env.sessionTtlSeconds);
-    }
+  await redis.set(`session:${sessionId}`, JSON.stringify(parsed), 'EX', env.sessionTtlSeconds);
+  if (parsed?.userId) {
+    await redis.expire(`user-sessions:${parsed.userId}`, env.sessionTtlSeconds);
   }
   return parsed;
 }
 
-export async function destroySession(sessionId, client = redis) {
+export async function destroySession(sessionId) {
   if (!sessionId) return;
-  const value = await client.get(`session:${sessionId}`);
-  let userId = null;
+  await redis.ping();
+  const value = await redis.get(`session:${sessionId}`);
+  await redis.del(`session:${sessionId}`);
   if (value) {
     try {
-      userId = JSON.parse(value)?.userId || null;
+      const parsed = JSON.parse(value);
+      if (parsed?.userId) await redis.srem(`user-sessions:${parsed.userId}`, sessionId);
     } catch {
       // Ignore malformed session payloads during cleanup
     }
-  }
-  if (canBatchSessionWrites(client)) {
-    const transaction = client.multi().del(`session:${sessionId}`);
-    if (userId) transaction.srem(`user-sessions:${userId}`, sessionId);
-    await execTransaction(transaction);
-  } else {
-    await client.del(`session:${sessionId}`);
-    if (userId) await client.srem(`user-sessions:${userId}`, sessionId);
   }
 }
 
 export async function revokeAllUserSessions(userId, client = redis) {
   if (!userId) return 0;
+  await client.ping();
   const setKey = `user-sessions:${userId}`;
   const sessionIds = await client.smembers(setKey);
   if (Array.isArray(sessionIds) && sessionIds.length) {
@@ -126,6 +98,7 @@ export async function revokeAllUserSessions(userId, client = redis) {
  */
 export async function listUserActiveSessions(userId, client = redis) {
   if (!userId) return [];
+  await client.ping();
   const setKey = `user-sessions:${userId}`;
   const sessionIds = await client.smembers(setKey);
   if (!Array.isArray(sessionIds) || !sessionIds.length) return [];

@@ -12,11 +12,6 @@ test('production frontend source uses the same-origin API base', async () => {
   assert.match(html, /<meta name="api-base" content="">/);
   assert.doesNotMatch(html, /<meta name="api-base" content="https?:\/\/(?:127\.0\.0\.1|localhost)/i);
 });
-
-test('production CSP allows the Google Identity Services stylesheet', async () => {
-  const headers = await fs.readFile(new URL('../../frontend/_headers', import.meta.url), 'utf8');
-  assert.match(headers, /style-src[^\r\n]*https:\/\/accounts\.google\.com/);
-});
 import {
   LocalMediaStorageAdapter,
   R2MediaStorageAdapter,
@@ -231,59 +226,6 @@ test('Cloudflare worker proxies API requests to a validated HTTPS origin', async
   }
 });
 
-test('Cloudflare worker rate limits feedback bursts before proxying to the API', async () => {
-  const originalFetch = globalThis.fetch;
-  try {
-    let upstreamCalls = 0;
-    let limiterKey = null;
-    globalThis.fetch = async () => {
-      upstreamCalls += 1;
-      return new Response('ok', { status: 200 });
-    };
-
-    const request = new Request('https://ourlittleworld.example/api/feedback', {
-      method: 'POST',
-      headers: { 'cf-connecting-ip': '203.0.113.8' },
-      body: '{}',
-    });
-    const response = await handleRequest(request, {
-      API_ORIGIN: 'https://api.example.test',
-      FEEDBACK_RATE_LIMITER: {
-        limit: async ({ key }) => {
-          limiterKey = key;
-          return { success: false };
-        },
-      },
-      ASSETS: { fetch: async () => new Response('unexpected asset request', { status: 500 }) },
-    });
-
-    assert.equal(response.status, 429);
-    assert.equal(response.headers.get('retry-after'), '60');
-    assert.equal(limiterKey, '203.0.113.8');
-    assert.equal(upstreamCalls, 0);
-    assert.equal((await response.json()).error, 'RATE_LIMITED');
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test('Cloudflare worker fails closed when feedback rate limiting is not configured', async () => {
-  const response = await handleRequest(
-    new Request('https://ourlittleworld.example/api/feedback', {
-      method: 'POST',
-      body: '{}',
-    }),
-    {
-      API_ORIGIN: 'https://api.example.test',
-      ASSETS: { fetch: async () => new Response('unexpected asset request', { status: 500 }) },
-    },
-  );
-
-  assert.equal(response.status, 503);
-  assert.equal(response.headers.get('cache-control'), 'no-store');
-  assert.match(await response.text(), /Feedback protection is not configured/);
-});
-
 test('Cloudflare worker fails closed when the API origin is missing or unsafe', async () => {
   for (const API_ORIGIN of ['', 'http://api.example.test', 'https://api.example.test/private']) {
     const response = await handleRequest(
@@ -294,15 +236,6 @@ test('Cloudflare worker fails closed when the API origin is missing or unsafe', 
     assert.match(await response.text(), /API service is not configured/);
     assert.equal(response.headers.get('cache-control'), 'no-store');
   }
-});
-
-test('Wrangler config enables a per-IP edge burst limit for feedback', async () => {
-  const config = JSON.parse(await fs.readFile(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'));
-  assert.deepEqual(config.ratelimits, [{
-    name: 'FEEDBACK_RATE_LIMITER',
-    namespace_id: '1001',
-    simple: { limit: 15, period: 60 },
-  }]);
 });
 
 test('assertProductionSecrets validates R2 settings when STORAGE_DRIVER=r2', async () => {

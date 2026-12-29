@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { parseByteRange } from '../src/controllers/mediaController.js';
-import { createSession, destroySession, getSession, revokeAllUserSessions } from '../src/services/sessionService.js';
+import { revokeAllUserSessions } from '../src/services/sessionService.js';
 
 test('parseByteRange handles standard, open-ended, suffix, invalid, and unsatisfiable ranges', () => {
   assert.deepEqual(parseByteRange('bytes=0-499', 1000), { start: 0, end: 499 });
@@ -27,42 +27,6 @@ test('revokeAllUserSessions deletes every tracked session key for the account', 
   const count = await revokeAllUserSessions('u1', mockRedis);
   assert.equal(count, 2);
   assert.deepEqual(deleted, ['session:sid-a', 'session:sid-b', 'user-sessions:u1']);
-});
-
-test('session create, refresh, and destroy batch Redis writes without per-operation PINGs', async () => {
-  const batches = [];
-  let storedSession;
-  let sessionKey;
-  const client = {
-    async get(key) {
-      assert.equal(key, sessionKey);
-      return JSON.stringify(storedSession);
-    },
-    multi() {
-      const commands = [];
-      const transaction = {
-        set: (...args) => { commands.push(['set', ...args]); return transaction; },
-        sadd: (...args) => { commands.push(['sadd', ...args]); return transaction; },
-        expire: (...args) => { commands.push(['expire', ...args]); return transaction; },
-        del: (...args) => { commands.push(['del', ...args]); return transaction; },
-        srem: (...args) => { commands.push(['srem', ...args]); return transaction; },
-        async exec() { batches.push(commands); return commands.map(() => [null, 'OK']); },
-      };
-      return transaction;
-    },
-  };
-
-  sessionKey = `session:${await createSession({ id: 'u1', username: 'Alex', email: 'alex@example.com' }, client)}`;
-  assert.equal(batches[0].length, 3);
-  assert.deepEqual(batches[0].map(([command]) => command), ['set', 'sadd', 'expire']);
-  storedSession = JSON.parse(batches[0][0][2]);
-
-  const refreshed = await getSession(sessionKey.slice('session:'.length), client);
-  assert.equal(refreshed.userId, 'u1');
-  assert.deepEqual(batches[1].map(([command]) => command), ['set', 'expire']);
-
-  await destroySession(sessionKey.slice('session:'.length), client);
-  assert.deepEqual(batches[2].map(([command]) => command), ['del', 'srem']);
 });
 
 test('server enforces 100kb global JSON limit and scopes larger limits after requireAuth', async () => {
