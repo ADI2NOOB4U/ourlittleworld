@@ -98,9 +98,11 @@ test('Just Us UI enforces non-explicit content, skip/revoke, reduced motion, and
   const clientJs = fs.readFileSync(path.join(ROOT, 'js/just-us.js'), 'utf8');
   const panelJs = fs.readFileSync(path.join(ROOT, 'js/editor/panels/just-us.js'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'css/just-us.css'), 'utf8');
+  const enDict = fs.readFileSync(path.join(ROOT, 'data/i18n/en.js'), 'utf8');
 
   assert.match(clientJs, /not verified age/i);
-  assert.match(panelJs, /NOT verified age/i);
+  assert.match(panelJs, /t\("editor\.justUs\.ageConfirmation"\)/);
+  assert.match(enDict, /ageConfirmation:\s*"[^"]*NOT verified age/i);
   assert.match(clientJs, /Revoke 18\+ consent/i);
   assert.match(clientJs, /Skip for now/i);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
