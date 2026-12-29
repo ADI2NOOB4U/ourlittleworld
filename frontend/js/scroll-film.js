@@ -2,11 +2,11 @@
  * Scroll-Controlled 180-Frame Cinematic Film for Our Little World.
  *
  * Asset source (verified):
- * - Folder: assets/images/scroll-film/
- * - Pattern: ezgif-frame-001.jpg .. ezgif-frame-180.jpg (1280x720, 12fps source)
+ * - Optimized WebP frames ship in assets/images/scroll-film/{compact,mobile}/.
+ * - The static poster uses frame 1 from the matching responsive tier.
  *
  * Mobile-first performance strategy:
- * - Shows ezgif-frame-001.jpg immediately as static poster (no layout shift).
+ * - Shows optimized ezgif-frame-001.webp immediately as static poster.
  * - Never downloads all 180 frames (~50 MB) upfront.
  * - Waits for the first scroll before fetching keyframes.
  * - Progressively fetches only a small sliding window around scroll position.

@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const DIST_DIR = path.join(REPO_ROOT, 'dist');
+
+function listHtmlFiles(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) return listHtmlFiles(fullPath);
+    return entry.isFile() && entry.name.toLowerCase().endsWith('.html') ? [fullPath] : [];
+  });
+}
+
+test('built HTML local src and href targets exist in dist', () => {
+  execFileSync(process.execPath, [path.join(REPO_ROOT, 'scripts', 'build-dist.mjs')], {
+    cwd: REPO_ROOT,
+    stdio: 'pipe',
+  });
+
+  const missing = [];
+  for (const htmlFile of listHtmlFiles(DIST_DIR)) {
+    const html = fs.readFileSync(htmlFile, 'utf8');
+    const relativeHtml = path.relative(DIST_DIR, htmlFile).replace(/\\/g, '/');
+    const attributes = html.matchAll(/\b(?:src|href)\s*=\s*(["'])(.*?)\1/gi);
+
+    for (const [, , value] of attributes) {
+      if (!value || value.startsWith('#')) continue;
+      const target = new URL(value, `https://dist.invalid/${relativeHtml}`);
+      if (target.origin !== 'https://dist.invalid') continue;
+      const targetPath = decodeURIComponent(target.pathname);
+      const relativeTarget = targetPath.replace(/^\/+/, '');
+      const resolved = path.resolve(DIST_DIR, relativeTarget);
+      if (!resolved.startsWith(`${DIST_DIR}${path.sep}`) && resolved !== DIST_DIR) continue;
+      if (!fs.existsSync(resolved)) {
+        missing.push(`${relativeHtml} -> ${value}`);
+      }
+    }
+  }
+
+  assert.deepEqual(missing, [], `Missing local build targets:\n${missing.join('\n')}`);
+});
