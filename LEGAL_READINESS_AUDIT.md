@@ -21,7 +21,7 @@
 
 | Statute / Instrument | Status & Official Commencement | Applicability to Our Little World | Technical / Operational Status |
 | --- | --- | --- | --- |
-| **Digital Personal Data Protection Act, 2023 & DPDP Rules, 2025** (`G.S.R. 843(E)` & `G.S.R. 846(E)`, notified Nov 13, 2025) | Phased: Phase I (Nov 13, 2025 — DPBI/procedural); Phase II (Nov 13, 2026 — Consent Managers); **Phase III (May 13, 2027 — core Data Fiduciary obligations, itemized notices, valid consent, 72h breach notice, retention limits, Data Principal rights)** | **Upcoming (prepare now)** — applies when processing digital personal data in India or offering services to individuals in India | **Implemented, not yet browser-tested** (account deletion, consent separation, retention notices); **Requires owner input** (grievance contact); **Requires legal counsel** (itemized notice & children's data policy) |
+| **Digital Personal Data Protection Act, 2023 & DPDP Rules, 2025** (`G.S.R. 843(E)` & `G.S.R. 846(E)`, notified Nov 13, 2025) | Phased: Phase I (Nov 13, 2025 — DPBI/procedural); Phase II (Nov 13, 2026 — Consent Managers); **Phase III (May 13, 2027 — core Data Fiduciary obligations, itemized notices, valid consent, 72h breach notice, retention limits, Data Principal rights)** | **Upcoming (prepare now)** — applies when processing digital personal data in India or offering services to individuals in India | **Implemented, not yet browser-tested** (account deletion, consent separation, retention notices); **Requires owner input** (Grievance Officer name/role and contact monitoring); **Requires legal counsel** (itemized notice and safeguards for the selected children's-data policy) |
 | **Information Technology Act, 2000** | In force | **Applicable** — intermediary safe harbour (s. 79), unauthorized access/privacy offences | **Requires legal counsel** (intermediary classification review) |
 | **IT (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021** incl. **Feb 2026 Amendments** (notified Feb 10, 2026; effective **Feb 20, 2026**) | In force | **Potentially applicable** — introduces Rule 2(1)(wa) Synthetically Generated Information (SGI) and compressed takedowns (**3 hours** court/government orders; **2 hours** NCII / severe impersonation) | **Requires owner input** (real Grievance Officer contact details); **Requires operational setup** (2h/3h incident escalation SLA) |
 | **IT (SPDI) Rules, 2011** | In force during transition to DPDP May 2027 | **Conditional** — applies to body corporates handling Sensitive Personal Data or Information | **Requires legal counsel** |
@@ -72,9 +72,11 @@
 
 ---
 
-## 6. Age & Children's Data Decision (Requires Owner + Legal Counsel)
-- Current product copy states an **18+ policy** for creators, but no government ID, Aadhaar, or DOB verification is performed.
-- **Decision required:** Either formally prohibit uploading identifiable personal data (photos/voices) of minors, OR obtain qualified legal advice and implement verifiable parent/legal guardian consent safeguards before May 13, 2027 (DPDP s. 9). A simple checkbox does not constitute verifiable parental consent.
+## 6. Age & Children's Data Decision (Owner Choice Recorded; Implementation + Legal Review Open)
+- Options presented to the owner: restrict creators to adults; allow ages 13–17 with guardian protections while excluding younger children; allow all ages only with verified parent/guardian involvement; or defer the product decision.
+- **Owner-selected product policy (Dec 29, 2026):** allow all ages only with verified parent/guardian involvement. This records a product choice, **not** a legal conclusion or compliance determination.
+- Code check: there is no general creator age gate, date-of-birth collection, or parent/guardian verification. The optional Just Us Level 3 feature has a self-declared 18+ confirmation; that is a feature gate, not a platform-wide age policy or verified age check.
+- **Open work:** implement the selected age/guardian flow and have qualified counsel assess the policy and safeguards before launch. Do not treat a checkbox or this audit as proof of verifiable parental involvement.
 
 ---
 
