@@ -8,6 +8,17 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DIST_DIR = path.join(REPO_ROOT, 'dist');
 
+test('all landing-page images declare dimensions to reserve layout space', () => {
+  const indexHtml = fs.readFileSync(path.join(REPO_ROOT, 'frontend', 'index.html'), 'utf8');
+  const imageTags = [...indexHtml.matchAll(/<img\b[^>]*>/gi)].map(([tag]) => tag);
+
+  assert.equal(imageTags.length, 4);
+  for (const tag of imageTags) {
+    assert.match(tag, /\bwidth="\d+"/);
+    assert.match(tag, /\bheight="\d+"/);
+  }
+});
+
 function listHtmlFiles(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const fullPath = path.join(dir, entry.name);
