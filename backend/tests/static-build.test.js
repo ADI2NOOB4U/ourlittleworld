@@ -19,6 +19,15 @@ test('all landing-page images declare dimensions to reserve layout space', () =>
   }
 });
 
+test('static assets receive bounded cache headers while HTML is revalidated', () => {
+  const headers = fs.readFileSync(path.join(REPO_ROOT, 'frontend', '_headers'), 'utf8').replace(/\r\n/g, '\n');
+
+  assert.match(headers, /\/\*\.html\s+Cache-Control:\s*public, max-age=0, must-revalidate/);
+  for (const assetPath of ['/assets/*', '/css/*', '/js/*', '/data/*']) {
+    assert.ok(headers.includes(`${assetPath}\n  Cache-Control: public, max-age=3600`), `${assetPath} must have bounded caching`);
+  }
+});
+
 function listHtmlFiles(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const fullPath = path.join(dir, entry.name);
