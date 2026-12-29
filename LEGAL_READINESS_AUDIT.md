@@ -23,10 +23,10 @@
 | --- | --- | --- | --- |
 | **Digital Personal Data Protection Act, 2023 & DPDP Rules, 2025** (`G.S.R. 843(E)` & `G.S.R. 846(E)`, notified Nov 13, 2025) | Phased: Phase I (Nov 13, 2025 — DPBI/procedural); Phase II (Nov 13, 2026 — Consent Managers); **Phase III (May 13, 2027 — core Data Fiduciary obligations, itemized notices, valid consent, 72h breach notice, retention limits, Data Principal rights)** | **Upcoming (prepare now)** — applies when processing digital personal data in India or offering services to individuals in India | **Implemented, not yet browser-tested** (account deletion, consent separation, retention notices); **Requires owner input** (Grievance Officer name/role and contact monitoring); **Requires legal counsel** (itemized notice and safeguards for the selected children's-data policy) |
 | **Information Technology Act, 2000** | In force | **Applicable** — intermediary safe harbour (s. 79), unauthorized access/privacy offences | **Requires legal counsel** (intermediary classification review) |
-| **IT (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021** incl. **Feb 2026 Amendments** (notified Feb 10, 2026; effective **Feb 20, 2026**) | In force | **Potentially applicable** — introduces Rule 2(1)(wa) Synthetically Generated Information (SGI) and compressed takedowns (**3 hours** court/government orders; **2 hours** NCII / severe impersonation) | **Requires owner input** (real Grievance Officer contact details); **Requires operational setup** (2h/3h incident escalation SLA) |
+| **IT (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021** incl. **Feb 2026 Amendments** (notified Feb 10, 2026; effective **Feb 20, 2026**) | In force | **Potentially applicable** — introduces Rule 2(1)(wa) Synthetically Generated Information (SGI) and compressed takedowns (**3 hours** court/government orders; **2 hours** NCII / severe impersonation) | **Owner input partly supplied** (email configured; officer name/role and contact monitoring remain unverified); **Requires operational setup** (2h/3h incident escalation SLA) |
 | **IT (SPDI) Rules, 2011** | In force during transition to DPDP May 2027 | **Conditional** — applies to body corporates handling Sensitive Personal Data or Information | **Requires legal counsel** |
 | **CERT-In Directions (28 Apr 2022)** | In force | **Conditional / Likely applicable** — 6-hour cybersecurity incident reporting, 180-day log retention in India, PoC designation | **Requires infrastructure change & legal counsel** (verify log retention location/duration across Render/TiDB/Cloudflare) |
-| **Copyright Act, 1957** (incl. sound recordings & performer rights) | In force | **Applicable** — uploaded songs, recordings, photos, and PDFs | **Implemented and tested** (terms, rights confirmation checkbox, reporting route); **Requires owner input** (takedown email) |
+| **Copyright Act, 1957** (incl. sound recordings & performer rights) | In force | **Applicable** — uploaded songs, recordings, photos, and PDFs | **Implemented and tested** (terms, rights confirmation checkbox, reporting route); **Owner-provided takedown email configured** (monitoring not verified) |
 | **POCSO Act, 2012** | In force | **Applicable** — zero tolerance for any sexual content involving minors | **Requires operational escalation** (reporting & immediate takedown workflow) |
 | **Bharatiya Nyaya Sanhita, 2023 (BNS)** | In force | **Applicable** — harassment, extortion, defamation, impersonation, voyeurism/privacy offences | **Implemented** (prohibitions in Community Guidelines & Content Rules) |
 | **Consumer Protection Act, 2019 & E-Commerce Rules** | In force | **Conditional** — triggered only if paid plans/transactions are offered | **Not applicable, with explanation** (no live paid checkout currently in codebase) |
@@ -62,7 +62,7 @@
 ## 5. Media Retention & Deletion Lifecycle
 | Media Type | Storage Category / Purpose | Auto-Expiry | Deletion Triggers |
 | --- | --- | --- | --- |
-| Ordinary uploaded images | `images` / `general` | **10 days** (note: `mediaRetentionService.js` SQL currently filters `category = 'image'` — align before relying on backfill) | Manual delete, website delete, account delete, retention job |
+| Ordinary uploaded images | `images` / `general` | **10 days after upload**; `mediaRetentionService.js` filters `category = 'images'` and excludes handwritten letters / voice notes by `media_purpose` | Manual delete, website delete, account delete, retention job; cleanup does not exclude published websites |
 | Handwritten letter pages | `images` / `handwritten_letter` | **Exempt** (kept until creator deletes) | Creator deletes page/letter, deletes website, or deletes account |
 | PDF handwritten letters | `documents` / `handwritten_letter` *(requires migration 015)* | **Exempt** | Creator deletes page/letter, deletes website, or deletes account |
 | Voice Notes | `voice-notes` / `voice_note` | **Exempt** (kept until creator deletes) | Creator deletes note, replaces note (old deleted), deletes website, or deletes account |
@@ -88,7 +88,7 @@
 ---
 
 ## 8. Launch Blockers (Owner Input / Infrastructure / Legal)
-1. **Verified contact emails & Grievance Officer details** — privacy/grievance email, legal/support email, abuse/takedown email (`privacy.html`, `terms.html`, `content-rules.html`).
+1. **Contact readiness** — owner-provided `adityasam2007@gmail.com` is configured for privacy, support, grievance, and takedown contacts (`frontend/data/support-config.js`). The Grievance Officer name/role is still blank, and monitoring of this inbox must be confirmed before launch.
 2. **Legal entity name, governing-law clause, and registered jurisdiction** (`terms.html`).
 3. **Production DB migrations** — Review, back up TiDB, and approve pending migrations `012`, `013`, `014`, and `015`.
 4. **Render env var** — Set `ADMIN_EMAILS`.
