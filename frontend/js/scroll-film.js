@@ -15,6 +15,7 @@
  * - Automatically falls back to static framed stills on prefers-reduced-motion,
  *   Save-Data, 2G networks, or repeated fetch failures.
  */
+import { onLanguageChange, t } from "./i18n.js";
 
 const TOTAL_FRAMES = 180;
 const KEYFRAME_STRIDE = 12;
@@ -56,6 +57,11 @@ const STORY_CHAPTERS = [
     copy: "A luminous rose at the centre — calm, personal, and unmistakably yours.",
   },
 ];
+const MOBILE_STORY_CAPTIONS = [
+  "landingPage.preview.filmCaptionSealed",
+  "landingPage.preview.filmCaptionUnfolds",
+  "landingPage.preview.filmCaptionKeepsake",
+];
 
 let activeCleanup = null;
 
@@ -88,6 +94,16 @@ function drawCover(ctx, source, cw, ch, focusX = 0.5, focusY = 0.5) {
   ctx.drawImage(source, dx, dy, dw, dh);
 }
 
+function drawContain(ctx, source, cw, ch) {
+  const sw = source.width || source.naturalWidth || 1280;
+  const sh = source.height || source.naturalHeight || 720;
+  if (!sw || !sh || !cw || !ch) return;
+  const scale = Math.min(cw / sw, ch / sh);
+  const dw = sw * scale;
+  const dh = sh * scale;
+  ctx.drawImage(source, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+}
+
 export function destroyScrollFilm() {
   if (activeCleanup) {
     activeCleanup();
@@ -100,8 +116,9 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
   const section = document.querySelector(containerSelector) || document.querySelector("#scroll-film-background");
   if (!section) return null;
 
+  const stage = section.closest(".scroll-film-section") || section;
+  stage.hidden = false;
   section.hidden = false;
-  const stickyWrap = section;
   const canvas = section.querySelector("#scroll-film-canvas");
   const posterImg = section.querySelector("#scroll-film-poster");
   const fallback = null;
@@ -109,8 +126,6 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
   const captionTitle = section.querySelector("#scroll-film-caption-title");
   const captionCopy = section.querySelector("#scroll-film-caption-copy");
   const progressFill = section.querySelector("#scroll-film-progress-fill");
-  const skipLink = section.querySelector(".scroll-film-skip");
-
   if (!canvas) return null;
 
   const isMobile = window.matchMedia("(max-width: 47.999rem)").matches;
@@ -145,10 +160,10 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
 
   function enableStillFallback() {
     if (destroyed) return;
-    section.classList.add("is-fallback");
+    stage.classList.add("is-fallback");
     section.classList.remove("is-film-ready");
+    stage.hidden = false;
     section.hidden = false;
-    if (stickyWrap) stickyWrap.hidden = false;
     if (fallback) fallback.hidden = false;
     if (canvas) canvas.hidden = true;
     if (posterImg) posterImg.hidden = false;
@@ -221,8 +236,8 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
     const bmp = bitmapCache.get(chosen);
     if (!bmp) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // Keep subject centered on portrait mobile viewports without distorting aspect ratio.
-    drawCover(ctx, bmp, canvas.width, canvas.height, 0.5, 0.5);
+    if (isMobile) drawContain(ctx, bmp, canvas.width, canvas.height);
+    else drawCover(ctx, bmp, canvas.width, canvas.height, 0.5, 0.5);
     lastDrawnFrame = chosen;
     if (posterImg && !posterImg.hidden) {
       posterImg.hidden = true;
@@ -316,19 +331,28 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
   }
 
   function updateCaption(progress) {
-    const idx = Math.min(STORY_CHAPTERS.length - 1, Math.floor(progress * STORY_CHAPTERS.length));
-    const chapter = STORY_CHAPTERS[idx];
+    const chapters = isMobile ? MOBILE_STORY_CAPTIONS : STORY_CHAPTERS;
+    const idx = Math.min(chapters.length - 1, Math.floor(progress * chapters.length));
+    const chapter = chapters[idx];
+    const title = isMobile ? t(chapter) : chapter.title;
     if (captionTag && captionTag.textContent !== chapter.time) captionTag.textContent = chapter.time;
-    if (captionTitle && captionTitle.textContent !== chapter.title) captionTitle.textContent = chapter.title;
-    if (captionCopy && captionCopy.textContent !== chapter.copy) captionCopy.textContent = chapter.copy;
+    if (captionTitle && captionTitle.textContent !== title) captionTitle.textContent = title;
+    if (captionCopy && !isMobile && captionCopy.textContent !== chapter.copy) captionCopy.textContent = chapter.copy;
     if (progressFill) progressFill.style.transform = `scaleX(${progress.toFixed(3)})`;
   }
 
   function getProgress() {
+    if (isMobile && stage !== section) {
+      const rect = stage.getBoundingClientRect();
+      const travel = Math.max(1, rect.height - window.innerHeight);
+      return Math.min(1, Math.max(0, -rect.top / travel));
+    }
     const root = document.documentElement;
     const scrollable = Math.max(1, root.scrollHeight - window.innerHeight);
     return Math.min(1, Math.max(0, window.scrollY / scrollable));
   }
+
+  const removeLanguageListener = onLanguageChange(() => updateCaption(getProgress()));
 
   function tick() {
     if (destroyed) return;
@@ -372,15 +396,10 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
     drawFrame(Math.round(currentFrameFloat));
   }
 
-  function onSkip(e) {
-    if (e) e.preventDefault();
-  }
-
   if (shouldUseStillFallback()) {
     enableStillFallback();
   } else {
     if (fallback) fallback.hidden = true;
-    if (stickyWrap) stickyWrap.hidden = false;
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
     updateCaption(getProgress());
@@ -388,10 +407,9 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
     if (window.scrollY > 0) onScroll();
   }
 
-  skipLink?.addEventListener("click", onSkip);
-
   activeCleanup = () => {
     destroyed = true;
+    stage.hidden = true;
     section.hidden = true;
     if (rafId) cancelAnimationFrame(rafId);
     if (queueTimer) clearTimeout(queueTimer);
@@ -401,7 +419,7 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
     }
     window.removeEventListener("scroll", onScroll);
     window.removeEventListener("resize", onResize);
-    skipLink?.removeEventListener("click", onSkip);
+    removeLanguageListener();
     disposeBitmaps();
     blobCache.clear();
   };

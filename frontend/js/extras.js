@@ -333,7 +333,7 @@ export function initOptionalSurprises({ mount, config }) {
     hugActions.className = "optional-card-actions";
     const hugBtn = document.createElement("button");
     hugBtn.type = "button";
-    hugBtn.className = "entry-button";
+    hugBtn.className = "entry-button hug-hold-button";
     hugBtn.textContent = t("extras.hugHoldBtn");
     const hugReset = document.createElement("button");
     hugReset.type = "button";

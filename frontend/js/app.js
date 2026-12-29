@@ -17,7 +17,7 @@ import {
 import { createCinematicEngine, normalizeCinematicConfig } from "./cinematic-effects.js";
 import { initCreatorAuth } from "./auth.js";
 import { initLanding } from "./landing.js?v=2";
-import { initScrollFilm, destroyScrollFilm } from "./scroll-film.js?v=2";
+import { initScrollFilm, destroyScrollFilm } from "./scroll-film.js?v=3";
 import { initAppLoader, initNetworkStatus } from "./loader.js";
 import { initPublicPages } from "./public-pages.js?v=3";
 import { getApiBase } from "./api-base.js";

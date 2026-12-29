@@ -33,10 +33,10 @@
   <meta name="twitter:image" content="https://ourlittleworld.adityasam2007.workers.dev/assets/social/share-og-1200x630.png">
 
   <link rel="stylesheet" href="css/base.css?v=5">
-  <link rel="stylesheet" href="css/layout.css?v=11">
+  <link rel="stylesheet" href="css/layout.css?v=12">
   <link rel="stylesheet" href="css/animations.css?v=10">
   <link rel="stylesheet" href="css/cinematic-effects.css?v=1">
-  <link rel="stylesheet" href="css/platform.css?v=8">
+  <link rel="stylesheet" href="css/platform.css?v=11">
   <link rel="stylesheet" href="css/public-pages.css?v=4" media="print" data-async-stylesheet>
   <link rel="stylesheet" href="css/just-us.css?v=1" media="print" data-async-stylesheet>
   <link rel="stylesheet" href="css/handwritten-letter.css?v=1" media="print" data-async-stylesheet>
@@ -112,15 +112,6 @@
   <script src="/js/async-styles.js" defer></script>
 </head>
 <body>
-  <div class="scroll-film-background" id="scroll-film-background" aria-hidden="true" hidden>
-    <picture>
-      <source media="(max-width: 47.999rem)" srcset="assets/images/scroll-film/mobile/ezgif-frame-001.webp" type="image/webp">
-      <source media="(max-width: 60rem)" srcset="assets/images/scroll-film/compact/ezgif-frame-001.webp" type="image/webp">
-      <img id="scroll-film-poster" class="scroll-film-poster" src="assets/images/scroll-film/compact/ezgif-frame-001.webp" width="960" height="540" alt="" loading="eager" fetchpriority="high" decoding="async">
-    </picture>
-    <canvas id="scroll-film-canvas"></canvas>
-    <div class="scroll-film-vignette"></div>
-  </div>
   <!-- Delayed Initial Branded Loader (shown only if init > 550ms) -->
   <div class="app-loader" id="app-loader" role="status" aria-live="polite" hidden>
     <div class="app-loader-inner">
@@ -1093,18 +1084,35 @@
             </div>
           </div>
 
-          <small class="desk-step-label" id="hero-step-label" data-i18n="landingPage.preview.entry">01 · Entry</small>
-
-          <div class="hero-stage-steps" aria-label="Preview sequence steps" data-i18n-aria="landingPage.chrome.sequence">
-            <button class="hero-step-dot is-active" type="button" data-step="0" aria-label="Step 1: Welcome" data-i18n-aria="landingPage.chrome.stepWelcome"></button>
-            <button class="hero-step-dot" type="button" data-step="1" aria-label="Step 2: Letter" data-i18n-aria="landingPage.chrome.stepLetter"></button>
-            <button class="hero-step-dot" type="button" data-step="2" aria-label="Step 3: Memory" data-i18n-aria="landingPage.chrome.stepMemory"></button>
-            <button class="hero-step-dot" type="button" data-step="3" aria-label="Step 4: Music" data-i18n-aria="landingPage.chrome.stepMusic"></button>
-            <button class="hero-step-dot" type="button" data-step="4" aria-label="Step 5: Surprise" data-i18n-aria="landingPage.chrome.stepSurprise"></button>
+          <div class="hero-stage-footer">
+            <small class="desk-step-label" id="hero-step-label" data-i18n="landingPage.preview.entry">01 · Entry</small>
+            <div class="hero-stage-steps" aria-label="Preview sequence steps" data-i18n-aria="landingPage.chrome.sequence">
+              <button class="hero-step-dot is-active" type="button" data-step="0" aria-label="Step 1: Welcome" data-i18n-aria="landingPage.chrome.stepWelcome"></button>
+              <button class="hero-step-dot" type="button" data-step="1" aria-label="Step 2: Letter" data-i18n-aria="landingPage.chrome.stepLetter"></button>
+              <button class="hero-step-dot" type="button" data-step="2" aria-label="Step 3: Memory" data-i18n-aria="landingPage.chrome.stepMemory"></button>
+              <button class="hero-step-dot" type="button" data-step="3" aria-label="Step 4: Music" data-i18n-aria="landingPage.chrome.stepMusic"></button>
+              <button class="hero-step-dot" type="button" data-step="4" aria-label="Step 5: Surprise" data-i18n-aria="landingPage.chrome.stepSurprise"></button>
+            </div>
           </div>
         </div>
       </header>
 
+      <section class="scroll-film-section" id="scroll-film-section" aria-label="A keepsake story unfolds" data-i18n-aria="landingPage.chrome.filmSection">
+        <div class="scroll-film-background" id="scroll-film-background">
+          <picture>
+            <source media="(max-width: 47.999rem)" srcset="assets/images/scroll-film/mobile/ezgif-frame-001.webp" type="image/webp">
+            <source media="(max-width: 60rem)" srcset="assets/images/scroll-film/compact/ezgif-frame-001.webp" type="image/webp">
+            <img id="scroll-film-poster" class="scroll-film-poster" src="assets/images/scroll-film/compact/ezgif-frame-001.webp" width="960" height="540" alt="" loading="eager" fetchpriority="high" decoding="async">
+          </picture>
+          <canvas id="scroll-film-canvas" aria-hidden="true"></canvas>
+          <div class="scroll-film-vignette" aria-hidden="true"></div>
+          <a class="scroll-film-skip" href="#lp-demo" data-i18n="landingPage.chrome.filmSkip" data-i18n-aria="landingPage.chrome.filmSkipAria">Skip</a>
+          <div class="scroll-film-overlay" aria-live="polite" aria-atomic="true">
+            <h2 id="scroll-film-caption-title" data-i18n="landingPage.preview.filmCaptionSealed">Sealed just for you</h2>
+            <div class="scroll-film-progress" aria-hidden="true"><span id="scroll-film-progress-fill"></span></div>
+          </div>
+        </div>
+      </section>
 
       <!-- 3. INTERACTIVE SAMPLE DEMONSTRATION -->
       <section class="lp-section reveal-on-scroll" id="lp-demo" aria-labelledby="lp-demo-heading">
