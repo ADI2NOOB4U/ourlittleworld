@@ -738,10 +738,11 @@ Detailed engineering documentation lives in focused guides so this README stays 
 | Document | Contents |
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System diagram, frontend modules, 40 cinematic effects, security, storage & migration overview |
-| [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md) | Windows PowerShell & Linux/macOS setup plus verified environment variables |
+| [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md) | Windows PowerShell & Linux/macOS setup plus verified environment variables (incl. `STORAGE_DRIVER`) |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | [Development guide](DEVELOPMENT.md) for local setup and testing |
 | [docs/API.md](docs/API.md) | Complete REST API endpoint reference (`/api/auth`, `/api/websites`, `/api/media`, `/api/admin`, `/api/consent`) |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common local, rehearsal, migration, Redis, microphone & DevTools fixes |
-| [LEGAL_READINESS_AUDIT.md](LEGAL_READINESS_AUDIT.md) | Indian & international legal-readiness audit (DPDP, IT Rules 2026, CERT-In) |
+| [LEGAL_READINESS_AUDIT.md](LEGAL_READINESS_AUDIT.md) | Indian & international legal-readiness audit (DPDP, IT Rules 2026, CERT-In) — `Copyright (c) 2026 AMIGO` |
 
 ---
 
