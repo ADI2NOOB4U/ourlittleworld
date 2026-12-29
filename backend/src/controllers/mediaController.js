@@ -16,6 +16,7 @@ import {
   ALLOWED_IMAGE_TYPES,
   ALLOWED_AUDIO_TYPES,
   ALLOWED_VIDEO_TYPES,
+  ALLOWED_DOCUMENT_TYPES,
   LocalMediaStorageAdapter,
   computeSha256,
   createMediaStorageAdapter,
@@ -32,10 +33,13 @@ if (storage instanceof LocalMediaStorageAdapter) {
   await ensureStorageDirectories(storageRoot);
 }
 
-function categoryForMime(mimeType) {
+function categoryForMime(mimeType, mediaPurpose = 'general') {
   if (ALLOWED_IMAGE_TYPES.has(mimeType)) return 'images';
-  if (ALLOWED_AUDIO_TYPES.has(mimeType)) return 'music';
+  if (ALLOWED_AUDIO_TYPES.has(mimeType)) {
+    return mediaPurpose === 'voice_note' ? 'voice-notes' : 'music';
+  }
   if (ALLOWED_VIDEO_TYPES.has(mimeType)) return 'videos';
+  if (ALLOWED_DOCUMENT_TYPES.has(mimeType)) return 'documents';
   return null;
 }
 
@@ -127,13 +131,19 @@ export async function upload(req, res, next) {
   try {
     const website = await findWebsiteByOwner(req.params.id, req.user.id);
     if (!website) return res.status(404).json({ error: 'WEBSITE_NOT_FOUND', message: 'Website not found' });
-    const { dataBase64, name, mimeType, width, height, isVariant, parentMediaId } = req.body || {};
+    const { dataBase64, name, mimeType, width, height, isVariant, parentMediaId, mediaPurpose } = req.body || {};
     if (!dataBase64 || !name || !mimeType) {
       return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Media name, MIME type, and data are required' });
     }
+    const cleanPurpose = mediaPurpose === undefined || mediaPurpose === null || mediaPurpose === ''
+      ? 'general'
+      : String(mediaPurpose).trim();
+    if (!['general', 'handwritten_letter', 'voice_note'].includes(cleanPurpose)) {
+      return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Unsupported media purpose' });
+    }
     const bytes = Buffer.from(dataBase64, 'base64');
     const extension = path.extname(name).toLowerCase() || '.bin';
-    const invalid = validateMediaFile({ mimeType, extension, size: bytes.length, bytes });
+    const invalid = validateMediaFile({ mimeType: String(mimeType).split(';', 1)[0].trim().toLowerCase(), extension, size: bytes.length, bytes });
     if (invalid) {
       const msg = invalid === 'INVALID_SIZE'
         ? 'Media exceeds the allowed size limit'
@@ -143,8 +153,17 @@ export async function upload(req, res, next) {
       return res.status(invalid === 'INVALID_SIZE' ? 413 : 400).json({ error: invalid, message: msg });
     }
     const detected = detectRealMediaType(bytes) || mimeType;
-    const canonicalMime = ALLOWED_AUDIO_TYPES.has(detected) || ALLOWED_IMAGE_TYPES.has(detected) ? detected : mimeType;
-    const category = categoryForMime(canonicalMime) || categoryForMime(mimeType);
+    const baseMime = String(mimeType).split(';', 1)[0].trim().toLowerCase();
+    const canonicalMime = baseMime === 'audio/webm' && detected === 'video/webm'
+      ? 'audio/webm'
+      : (baseMime === 'audio/mp4' && detected === 'video/mp4'
+        ? 'audio/mp4'
+        : (ALLOWED_AUDIO_TYPES.has(detected)
+          || ALLOWED_IMAGE_TYPES.has(detected)
+          || ALLOWED_DOCUMENT_TYPES.has(detected)
+          ? detected
+          : baseMime));
+    const category = categoryForMime(canonicalMime, cleanPurpose) || categoryForMime(baseMime, cleanPurpose);
     if (!category) return res.status(400).json({ error: 'INVALID_TYPE', message: 'Unsupported media type' });
 
     const USER_STORAGE_QUOTA_BYTES = 100 * 1024 * 1024;
@@ -182,6 +201,7 @@ export async function upload(req, res, next) {
         height: Number.isFinite(Number(height)) && Number(height) > 0 ? Math.round(Number(height)) : null,
         processingStatus: 'ready',
         visibility: 'private',
+        mediaPurpose: cleanPurpose,
         isVariant: Boolean(isVariant),
         parentMediaId: cleanParentMediaId,
       });

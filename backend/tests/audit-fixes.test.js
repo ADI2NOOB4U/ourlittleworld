@@ -49,5 +49,5 @@ test('cleanupExpiredImages does not touch images newer than 10 days', async () =
   assert.equal(res.scanned, 0);
   assert.equal(res.deleted, 0);
   assert.equal(res.cutoff, '2026-12-18 12:00:00.000');
-  assert.match(queries[0].sql, /category = 'image' AND created_at <= \?/);
+  assert.match(queries[0].sql, /category = 'images' AND created_at <= \?/);
 });

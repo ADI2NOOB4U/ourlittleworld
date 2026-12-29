@@ -1,0 +1,304 @@
+/* Long-Distance Bonus Corner — "Still Together, Miles Apart" */
+.bc-shell {
+  max-width: 1020px;
+  margin: 0 auto;
+  padding: 1.5rem 0.5rem 2.5rem;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.bc-header {
+  text-align: center;
+  padding: 1.5rem 1.25rem;
+  border-radius: var(--radius-lg, 1.2rem);
+  background: var(--surface-paper, #191017);
+  border: 1px solid var(--border-strong, rgba(232, 196, 162, 0.24));
+}
+
+.bc-script-kicker {
+  margin: 0 0 0.25rem;
+  font-family: var(--font-script, "Caveat", cursive);
+  font-size: 1.25rem;
+  color: var(--accent-secondary, #e8c4a2);
+}
+
+.bc-title {
+  margin: 0;
+  font-family: var(--font-display, "Cormorant Garamond", serif);
+  font-size: clamp(1.75rem, 3.2vw, 2.6rem);
+  color: var(--text-heading, #fdf6f0);
+  line-height: 1.15;
+}
+
+.bc-subtitle {
+  margin: 0.5rem auto 0;
+  max-width: 56ch;
+  font-size: 0.96rem;
+  color: var(--text-secondary, rgba(253, 246, 240, 0.82));
+}
+
+.bc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.bc-tab {
+  padding: 0.58rem 1.1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 196, 162, 0.28);
+  background: rgba(255, 255, 255, 0.04);
+  color: #fdf6f0;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.bc-tab.is-active {
+  background: #c93a56;
+  border-color: #c93a56;
+  color: #fffaf5;
+}
+
+.bc-section {
+  display: grid;
+  gap: 1rem;
+}
+
+.bc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.bc-chip {
+  padding: 0.38rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 196, 162, 0.22);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(253, 246, 240, 0.88);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.bc-chip.is-active {
+  background: rgba(232, 196, 162, 0.2);
+  border-color: #e8c4a2;
+  color: #fdf6f0;
+}
+
+.bc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.bc-card {
+  padding: 1.15rem;
+  border-radius: var(--radius-md, 1rem);
+  background: var(--surface-paper, #191017);
+  border: 1px solid var(--border-subtle, rgba(232, 196, 162, 0.18));
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+}
+
+.bc-card h3 {
+  margin: 0;
+  font-family: var(--font-display, "Cormorant Garamond", serif);
+  font-size: 1.38rem;
+  color: var(--text-heading, #fdf6f0);
+}
+
+.bc-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text-secondary, rgba(253, 246, 240, 0.86));
+}
+
+.bc-card input[type="text"] {
+  width: 100%;
+  padding: 0.48rem 0.68rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(232, 196, 162, 0.22);
+  background: rgba(14, 8, 12, 0.45);
+  color: #fdf6f0;
+  font-size: 0.82rem;
+}
+
+.bc-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.bc-tag {
+  font-size: 0.72rem;
+  padding: 0.18rem 0.52rem;
+  border-radius: 999px;
+  background: rgba(232, 196, 162, 0.14);
+  color: #e8c4a2;
+}
+
+.bc-meta {
+  font-size: 0.8rem;
+  color: rgba(232, 196, 162, 0.78);
+}
+
+.bc-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  padding: 0.52rem 1rem;
+  border-radius: 999px;
+  border: 0;
+  background: #c93a56;
+  color: #fffaf5;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.bc-btn-primary:hover {
+  background: #d84a66;
+}
+
+.bc-mini-btn {
+  padding: 0.34rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 196, 162, 0.24);
+  background: rgba(255, 255, 255, 0.04);
+  color: #fdf6f0;
+  font-size: 0.76rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.bc-mini-btn.is-active {
+  background: rgba(201, 58, 86, 0.26);
+  border-color: #d99aa8;
+}
+
+.bc-highlight-box {
+  padding: 1rem;
+  border-radius: 0.9rem;
+  background: rgba(232, 196, 162, 0.08);
+  border: 1px solid rgba(232, 196, 162, 0.2);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.bc-highlight-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.bc-featured-prompt {
+  margin: 0;
+  font-family: "Cormorant Garamond", serif;
+  font-size: 1.25rem;
+  color: #fdf6f0;
+}
+
+.bc-prompt-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.bc-prompt-card {
+  padding: 0.85rem 1rem;
+  border-radius: 0.8rem;
+  background: rgba(29, 19, 27, 0.72);
+  border: 1px solid rgba(232, 196, 162, 0.16);
+  display: grid;
+  gap: 0.5rem;
+}
+
+.bc-prompt-card.is-done {
+  opacity: 0.75;
+}
+
+.bc-prompt-text {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #fdf6f0;
+}
+
+.bc-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.bc-planner-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.75rem;
+}
+
+.bc-planner-row label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  color: rgba(232, 196, 162, 0.9);
+}
+
+.bc-planner-row input {
+  padding: 0.48rem 0.65rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(232, 196, 162, 0.24);
+  background: rgba(14, 8, 12, 0.5);
+  color: #fdf6f0;
+}
+
+.bc-quiz-row {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid rgba(232, 196, 162, 0.1);
+}
+
+.bc-quiz-row:last-child {
+  border-bottom: 0;
+}
+
+.bc-generator-card {
+  text-align: center;
+  justify-items: center;
+  padding: 1.75rem 1.25rem;
+}
+
+@media (max-width: 600px) {
+  .bc-grid {
+    grid-template-columns: 1fr;
+  }
+  .bc-tabs {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  .bc-tab {
+    flex: 0 0 auto;
+    min-height: 44px;
+  }
+  .bc-btn-primary,
+  .bc-mini-btn,
+  .bc-chip {
+    min-height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bc-tab {
+    transition: none;
+  }
+}

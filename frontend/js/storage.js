@@ -181,6 +181,114 @@ async function uploadRawMedia(websiteId, file, kind, extraMeta = {}) {
   };
 }
 
+export function isValidLetterFile(file) {
+  if (!file) return false;
+  const maxBytes = 20 * 1024 * 1024;
+  if (file.size <= 0 || file.size > maxBytes) return false;
+  const type = String(file.type || "").toLowerCase();
+  const ext = String(file.name || "").split(".").pop()?.toLowerCase() || "";
+  if (["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"].includes(type)) {
+    return true;
+  }
+  return ["jpg", "jpeg", "png", "webp", "pdf"].includes(ext);
+}
+
+export async function putHandwrittenLetterMedia(websiteId, file) {
+  if (!isValidLetterFile(file)) {
+    throw new Error("Please upload a JPG, JPEG, PNG, WebP, or PDF file under 20 MB.");
+  }
+  const type = String(file.type || "").toLowerCase();
+  const ext = String(file.name || "").split(".").pop()?.toLowerCase() || "";
+  const isPdf = type === "application/pdf" || ext === "pdf";
+  const kind = isPdf ? "document" : "image";
+  const uploadMime = isPdf
+    ? "application/pdf"
+    : normalizeUploadMime(file, "image");
+  const dataBase64 = await fileToBase64(file);
+  const result = await mediaApiRequest(`/api/websites/${encodeURIComponent(websiteId)}/media`, {
+    method: "POST",
+    body: JSON.stringify({
+      dataBase64,
+      name: file.name || `letter-page-${Date.now()}.${isPdf ? "pdf" : "jpg"}`,
+      mimeType: uploadMime,
+      mediaPurpose: "handwritten_letter",
+    }),
+  });
+  const id = result.media.id;
+  const url = `${API_BASE}/api/media/${encodeURIComponent(id)}`;
+  objectUrlCache.set(id, url);
+  return {
+    id,
+    name: result.media.name,
+    mimeType: result.media.mimeType,
+    size: result.media.size,
+    retentionExempt: true,
+    url,
+  };
+}
+
+export function isValidVoiceNoteFile(fileOrBlob, maxBytes = 25 * 1024 * 1024) {
+  if (!fileOrBlob || !Number.isFinite(fileOrBlob.size) || fileOrBlob.size <= 0 || fileOrBlob.size > maxBytes) {
+    return false;
+  }
+  const baseType = String(fileOrBlob.type || "").split(";", 1)[0].trim().toLowerCase();
+  const allowed = [
+    "audio/webm",
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/mp4",
+    "audio/x-m4a",
+    "audio/ogg",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/wave",
+  ];
+  if (baseType && allowed.includes(baseType)) return true;
+  const ext = String(fileOrBlob.name || "").split(".").pop()?.toLowerCase() || "";
+  return ["webm", "mp3", "m4a", "ogg", "wav"].includes(ext);
+}
+
+export async function putVoiceNoteMedia(websiteId, fileOrBlob, filename = "") {
+  if (!isValidVoiceNoteFile(fileOrBlob)) {
+    throw new Error("Please record or upload a supported audio file (WebM, MP3, M4A, OGG, or WAV) under 25 MB.");
+  }
+  const baseType = String(fileOrBlob.type || "").split(";", 1)[0].trim().toLowerCase() || "audio/webm";
+  const extMap = {
+    "audio/webm": "webm",
+    "audio/mpeg": "mp3",
+    "audio/mp3": "mp3",
+    "audio/mp4": "m4a",
+    "audio/x-m4a": "m4a",
+    "audio/ogg": "ogg",
+    "audio/wav": "wav",
+    "audio/x-wav": "wav",
+    "audio/wave": "wav",
+  };
+  const ext = extMap[baseType] || "webm";
+  const safeName = filename || fileOrBlob.name || `voice-note-${Date.now()}.${ext}`;
+  const dataBase64 = await fileToBase64(fileOrBlob);
+  const result = await mediaApiRequest(`/api/websites/${encodeURIComponent(websiteId)}/media`, {
+    method: "POST",
+    body: JSON.stringify({
+      dataBase64,
+      name: safeName,
+      mimeType: baseType === "audio/mp3" ? "audio/mpeg" : baseType,
+      mediaPurpose: "voice_note",
+    }),
+  });
+  const id = result.media.id;
+  const url = `${API_BASE}/api/media/${encodeURIComponent(id)}`;
+  objectUrlCache.set(id, url);
+  return {
+    id,
+    name: result.media.name,
+    mimeType: result.media.mimeType,
+    size: result.media.size,
+    retentionExempt: true,
+    url,
+  };
+}
+
 export async function putImageWithVariants(websiteId, file, onProgress = null) {
   onProgress?.("Uploading original…");
   const original = await uploadRawMedia(websiteId, file, "image");

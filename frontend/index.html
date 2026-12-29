@@ -43,6 +43,12 @@
   <link rel="stylesheet" href="css/platform.css?v=5">
   <link rel="stylesheet" href="css/public-pages.css?v=4">
   <link rel="stylesheet" href="css/just-us.css?v=1">
+  <link rel="stylesheet" href="css/handwritten-letter.css?v=1">
+  <link rel="stylesheet" href="css/bonus-corner.css?v=1">
+  <link rel="stylesheet" href="css/photo-mode.css?v=1">
+  <link rel="stylesheet" href="css/voice-notes.css?v=1">
+  <link rel="stylesheet" href="css/i18n.css?v=1">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/cookie-consent.css?v=1">
   <link rel="stylesheet" href="css/glass-intro.css?v=1">
   <link rel="stylesheet" href="css/dashboard.css?v=1">
@@ -106,6 +112,7 @@
   </script>
 </head>
 <body>
+  <div id="olw-lang-switcher" class="olw-lang-corner" aria-label="Language selector"></div>
   <div class="scroll-film-background" id="scroll-film-background" aria-hidden="true" hidden>
     <picture>
       <source media="(max-width: 47.999rem)" srcset="assets/images/scroll-film/mobile/ezgif-frame-001.webp" type="image/webp">
@@ -377,6 +384,8 @@
           <h1>Memories</h1>
           <p class="placeholder-copy">A curated gallery for photographs, handwritten captions, and the days worth keeping forever.</p>
         </div>
+        <div id="photo-mode-overlay-mount" hidden></div>
+        <div id="photo-mode-custom-mount" hidden></div>
         <div class="memory-gallery-grid" id="memories-gallery">
           <div class="gallery-empty">
             <p>No memories added yet. Open the editor to upload photos, captions, and dates.</p>
@@ -659,6 +668,20 @@
               <span class="activity-cta">Open</span>
             </div>
           </a>
+
+          <a class="activity-card card-surprise" id="bonus-corner-card" href="#bonus-corner" data-activity="bonus-corner" hidden>
+            <div class="activity-preview preview-soon-hearts" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 12a8 8 0 0 1 16 0"/><circle cx="7" cy="15" r="2.2"/><circle cx="17" cy="15" r="2.2"/><path d="M9.2 15h5.6"/></svg>
+            </div>
+            <div class="activity-meta">
+              <span class="activity-icon" aria-hidden="true">✦</span>
+              <div>
+                <strong>Still Together, Miles Apart</strong>
+                <small>Games, prompts, movies &amp; date ideas for two</small>
+              </div>
+              <span class="activity-cta">Explore</span>
+            </div>
+          </a>
         </div>
       </section>
 
@@ -727,6 +750,24 @@
           <h1>Just Us</h1>
         </div>
         <div id="just-us-mount"></div>
+      </section>
+
+      <!-- LONG-DISTANCE BONUS CORNER (OPTIONAL) -->
+      <section class="tab-panel panel-bonus-corner" id="bonus-corner" role="tabpanel" hidden>
+        <a class="back-to-zone" href="#surprises" data-zone="surprises">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+          <span>Back to Surprises</span>
+        </a>
+        <div id="bonus-corner-mount"></div>
+      </section>
+
+      <!-- VOICE NOTES (OPTIONAL) -->
+      <section class="tab-panel panel-voice-notes" id="voice-notes" role="tabpanel" hidden>
+        <a class="back-to-zone" href="#surprises" data-zone="surprises">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+          <span>Back to Surprises</span>
+        </a>
+        <div id="voice-notes-mount"></div>
       </section>
 
       <!-- ROSE PROPOSAL -->
@@ -897,6 +938,9 @@
             </div>
           </div>
         </article>
+
+        <!-- Handwritten Letter Keepsake Mount -->
+        <div id="handwritten-letter-mount" hidden></div>
       </section>
     </main>
 
@@ -1166,7 +1210,7 @@
         </div>
 
         <p class="scope-honesty-note">
-          <strong>Current platform scope:</strong> All editor customization, photo uploads (IndexedDB), audio playback (from URLs or local files you provide), and interactive surprises run locally in your browser today. Cloud hosting, cross-device sync, public URLs, and Spotify Web Playback SDK require future backend infrastructure.
+          <strong>Current platform scope:</strong> Our Little World runs with a Render Node.js backend, TiDB Cloud database, and private Backblaze B2 object storage for uploaded media. Ordinary uploaded images follow a 10-day automatic deletion policy; handwritten letter keepsakes and voice notes are exempt and retained until you delete them, your website, or your account. See our <a href="/privacy.html">Privacy Policy</a> for details.
         </p>
       </section>
 
@@ -1255,6 +1299,7 @@
             </div>
           </article>
         </div>
+        <div id="lp-photo-templates-mount"></div>
       </section>
 
       <!-- 5. HOW IT WORKS -->
@@ -1353,7 +1398,7 @@
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </button>
             <div class="faq-panel" id="faq-p-3" hidden>
-              <p>Yes. You can upload JPG, PNG, or WEBP photos (stored locally in IndexedDB) and add direct audio URLs or local audio files, then assign tracks to specific sections.</p>
+              <p>Yes. You can upload JPG, PNG, or WEBP photos and MP3, M4A, OGG, WAV, or WebM audio stored in private Backblaze B2 object storage (served through authorized access routes), or link direct audio/YouTube/Spotify embeds. Ordinary uploaded images are automatically deleted after 10 days; handwritten letters and voice notes are kept until deleted.</p>
             </div>
           </div>
 
@@ -1373,7 +1418,7 @@
               <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             </button>
             <div class="faq-panel" id="faq-p-5" hidden>
-              <p>Right now Our Little World runs as a local-first frontend prototype: drafts and uploaded media live inside your browser's storage. Public cloud hosting and shareable hosted URLs require connecting a backend server.</p>
+              <p>Your websites, settings, and media metadata are saved to your account in TiDB Cloud via our Render backend so you can manage drafts and publish shareable links (with optional password protection and QR codes) from your dashboard. Local recovery drafts are also cached on your device while editing.</p>
             </div>
           </div>
 

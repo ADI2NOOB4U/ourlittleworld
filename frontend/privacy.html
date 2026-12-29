@@ -7,19 +7,22 @@
   <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/public-pages.css">
+  <link rel="stylesheet" href="/css/i18n.css?v=1">
 </head>
 <body class="public-legal-page">
   <main style="max-width: 780px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; line-height: 1.65;">
     <p><a href="/">← Back to Our Little World</a></p>
-    <h1>Privacy Policy</h1>
-    <p><strong>Last reviewed:</strong> December 28, 2026 · <em>Draft prepared for professional legal review.</em></p>
+    <div id="legal-lang-switcher" style="display:flex;justify-content:flex-end;margin-bottom:0.5rem;"></div>
+    <h1 data-i18n="legal.privacy">Privacy Policy</h1>
+    <p><strong>Last reviewed:</strong> December 29, 2026 · <em>Draft prepared for qualified Indian legal review — not a compliance certification.</em></p>
 
     <h2>1. Data We Process</h2>
     <ul>
       <li><strong>Account &amp; authentication data:</strong> email address, username, password hash (bcrypt), and optional Google Sign-In identifier.</li>
       <li><strong>Website content:</strong> titles, names, dates, love letters, timelines, templates, and animation settings.</li>
-      <li><strong>Uploaded media:</strong> photos and audio files you upload, stored privately in Backblaze B2 (S3-compatible) with server-generated keys.</li>
-      <li><strong>Sessions, security &amp; cookies:</strong> essential first-party cookies (<code>olw_session</code>, <code>olw_csrf</code>, <code>olw_wu_&lt;websiteId&gt;</code>, <code>olw_consent</code>), Redis sessions, CSRF tokens, and login activity logs. See our <a href="/cookies.html">Cookie Policy</a> for exact durations and flags.</li>
+      <li><strong>Uploaded media:</strong> ordinary photos (10-day automatic deletion), handwritten letter keepsake scans/PDFs (retained until deleted by the creator), and audio/music files stored privately in Backblaze B2 (S3-compatible) with random server-generated keys.</li>
+      <li><strong>Voice Notes (optional):</strong> microphone access is requested only after you explicitly click <em>Start Recording</em>. Audio stays locally in your browser until you confirm permission and click <em>Save</em>. Saved voice notes are stored privately for that website. We do <strong>not</strong> perform voice cloning, AI voice generation, speaker identification, voiceprints, or automatic external transcription.</li>
+      <li><strong>Sessions, security &amp; cookies:</strong> essential first-party cookies (<code>olw_session</code>, <code>olw_csrf</code>, <code>olw_wu_&lt;websiteId&gt;</code>, <code>olw_consent</code>), Redis sessions, CSRF tokens, and login activity logs. See our <a href="/cookies.html">Cookie Policy</a> for exact durations and flags. Cookie consent is separate from voice-recording consent.</li>
       <li><strong>Technical logs &amp; support requests:</strong> operational error logs (with credentials sanitized) and feedback or deletion requests.</li>
     </ul>
 
@@ -36,18 +39,35 @@
       <li><strong>Google Fonts:</strong> browser typography.</li>
     </ul>
 
-    <h2>3. 10-Day Image Retention &amp; Account Deletion</h2>
-    <p><strong>10-day uploaded image retention:</strong> Uploaded images (including images on published and private websites) are scheduled for automatic permanent deletion <strong>10 days after upload</strong> by our backend retention cleanup job, which deletes both the Backblaze B2 object and database record and retries safely if a storage error occurs. Please keep your own backups of important photos. Note that the sample/demo entry word (<code>ourlittleworld</code>) is strictly a demo placeholder and is never a shared password for real accounts.</p>
-    <p>Authenticated users can permanently delete their account via <code>DELETE /api/auth/me</code> (with explicit confirmation), which revokes active sessions, deletes websites and media metadata, removes stored media objects (best-effort with failure tracking), and deletes the user record. Encrypted provider backup copies may persist temporarily under infrastructure retention policies.</p>
+    <h2>3. Retention Periods, Handwritten Letters, Voice Notes &amp; Account Deletion</h2>
+    <p><strong>10-day ordinary uploaded image retention:</strong> Ordinary uploaded images (including images on published and private websites) are scheduled for automatic permanent deletion <strong>10 days after upload</strong> by our backend retention cleanup job, which deletes both the Backblaze B2 object and database record and retries safely if a storage error occurs. Please keep your own backups of important photos.</p>
+    <p><strong>Handwritten letters &amp; voice notes:</strong> Handwritten letter pages (<code>media_purpose = 'handwritten_letter'</code>), PDF letter documents, and voice notes (<code>category = 'voice-notes'</code>) are <strong>exempt</strong> from the 10-day image expiry and are retained until the creator deletes the item, deletes the website, or deletes their account (subject to any legally required retention).</p>
+    <p><strong>Security &amp; encryption note:</strong> Content is transmitted over HTTPS and stored in private access-controlled buckets; it is <strong>not</strong> end-to-end encrypted (authorized backend services can access stored media to serve it to permitted recipients or process takedowns).</p>
+    <p>Authenticated users can permanently delete their account via <code>DELETE /api/auth/me</code> (with explicit confirmation), which revokes active sessions, deletes websites and media metadata, removes stored media objects (best-effort with failure tracking), and deletes the user record. Encrypted provider backup copies may persist temporarily under infrastructure retention policies. Note that the sample/demo entry word (<code>ourlittleworld</code>) is strictly a demo placeholder and is never a shared password for real accounts.</p>
 
-    <h2>4. Digital Personal Data Protection (DPDP) Act &amp; Rules</h2>
-    <p>Reviewed on December 28, 2026: India's DPDP Act commencement (<code>G.S.R. 843(E)</code>, Nov 13, 2025) and DPDP Rules (<code>G.S.R. 846(E)</code>, Nov 13, 2025) follow phased rollout dates (Nov 13, 2025 initial provisions; Nov 13, 2026 Consent Manager phase; May 13, 2027 main Data Fiduciary obligations and Data Principal rights). This draft does not certify legal compliance.</p>
+    <h2>4. India Legal Framework Status</h2>
+    <p>Reviewed on December 29, 2026: India's DPDP Act, 2023 and DPDP Rules, 2025 (<code>G.S.R. 843(E)</code> and <code>G.S.R. 846(E)</code>, Nov 13, 2025) follow staged commencement: Phase I (Nov 13, 2025 — DPBI &amp; procedural rules), Phase II (Nov 13, 2026 — Consent Manager framework), and Phase III (<strong>May 13, 2027</strong> — core Data Fiduciary obligations, itemized notices, valid consent, breach reporting, and Data Principal rights). The IT (Intermediary Guidelines) Amendment Rules, 2026 (notified Feb 10, 2026; effective Feb 20, 2026) introduce rules for Synthetically Generated Information (SGI) and compressed takedown windows (3 hours court/government; 2 hours intimate/impersonation complaints). This policy does not certify compliance with all laws worldwide.</p>
 
-    <h2>5. Contact &amp; Grievance (Release Blocker)</h2>
-    <p><strong>Owner input required:</strong> A verified, monitored privacy and grievance contact address must be supplied by AMIGO before broader public launch.</p>
+    <h2>5. Contact, Grievance Officer &amp; Reporting (Release Blocker)</h2>
+    <p><strong>Owner input required:</strong> Verified, monitored privacy, grievance officer, and abuse/takedown contact details must be supplied by AMIGO before broader public launch. See <a href="/content-rules.html#report-audio">Content Removal &amp; Reporting</a> for how to report unauthorized audio or media.</p>
 
+    <section lang="hi" style="margin-top:2rem;padding-top:1.5rem;border-top:1px solid rgba(255,255,255,0.16);">
+      <h2>गोपनीयता नीति (हिन्दी अनुवाद)</h2>
+      <p data-i18n="legal.translationNotice">यह हिन्दी संस्करण संबंधित अंग्रेज़ी नीति का अनुवाद है। दोनों संस्करण समन्वित रखे जाते हैं; किसी भी अंतर की स्थिति में, योग्य कानूनी समीक्षा तक अंग्रेज़ी पाठ मान्य होगा।</p>
+      <ul>
+        <li><strong>डेटा संग्रह:</strong> खाता जानकारी (ईमेल, उपयोगकर्ता नाम, हैश्ड पासवर्ड, वैकल्पिक Google साइन-इन), वेबसाइट सामग्री, अपलोड की गई फ़ोटो, हाथ से लिखे पत्र, PDF और वॉइस नोट्स।</li>
+        <li><strong>वॉइस नोट्स और अनुमति:</strong> माइक्रोफ़ोन की अनुमति केवल आपके <em>रिकॉर्डिंग शुरू करें</em> दबाने पर माँगी जाती है। सेव करने से पहले ऑडियो आपके ब्राउज़र में रहता है। हम वॉइस क्लोनिंग, AI आवाज़ निर्माण, स्पीकर पहचान या बाहरी ट्रांसक्रिप्शन नहीं करते।</li>
+        <li><strong>रिटेंशन:</strong> सामान्य अपलोड की गई इमेज 10 दिनों बाद स्वतः हटती हैं। हाथ से लिखे पत्रों के पेज और वॉइस नोट्स आपके हटाने (या वेबसाइट/खाता हटाने) तक सुरक्षित रहते हैं। यह सामग्री एंड-टू-एंड एन्क्रिप्टेड नहीं है।</li>
+        <li><strong>लॉन्च ब्लॉकर:</strong> सत्यापित गोपनीयता, शिकायत अधिकारी और रिपोर्टिंग ईमेल पते सार्वजनिक लॉन्च से पहले AMIGO द्वारा जोड़े जाने आवश्यक हैं।</li>
+      </ul>
+    </section>
     <hr>
     <p><a href="/terms.html">Terms &amp; Conditions</a> · <a href="/cookies.html">Cookie Policy</a> · <a href="/community-guidelines.html">Community Guidelines</a> · <a href="/content-rules.html">Content Removal &amp; Reporting</a> · © 2026 AMIGO</p>
   </main>
+  <script type="module">
+    import { initI18n, mountLanguageSelector } from '/js/i18n.js';
+    initI18n({ scope: 'global' });
+    mountLanguageSelector(document.querySelector('#legal-lang-switcher'), { scope: 'global' });
+  </script>
 </body>
 </html>

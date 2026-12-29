@@ -1,0 +1,478 @@
+/**
+ * Long-Distance Bonus Corner — "Still Together, Miles Apart"
+ * Curated games, reading & couple prompts, movie night planner, and activity generator.
+ *
+ * All user-supplied text is rendered with textContent only (never innerHTML).
+ * All external links strictly require https:// and use target="_blank" rel="noopener noreferrer nofollow".
+ */
+
+import {
+  GAME_CATEGORIES,
+  ONLINE_GAMES,
+  READ_CATEGORIES,
+  RELATIONSHIP_QUIZZES,
+  MOVIE_CATEGORIES,
+  MOVIES,
+  ACTIVITY_MOODS,
+  COUPLE_ACTIVITIES,
+} from "../data/bonus-corner-data.js";
+
+import { t } from "./i18n.js";
+
+export const DEFAULT_BONUS_CORNER_CONFIG = {
+  enabled: false,
+  title: "Still Together, Miles Apart",
+  subtitle: "Little activities, shared adventures and movie nights for two.",
+};
+
+export function normalizeBonusCornerConfig(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  return {
+    enabled: Boolean(src.enabled),
+    title: typeof src.title === "string" && src.title.trim()
+      ? src.title.trim().slice(0, 100)
+      : DEFAULT_BONUS_CORNER_CONFIG.title,
+    subtitle: typeof src.subtitle === "string" && src.subtitle.trim()
+      ? src.subtitle.trim().slice(0, 200)
+      : DEFAULT_BONUS_CORNER_CONFIG.subtitle,
+  };
+}
+
+export function sanitizeExternalHttpsUrl(raw) {
+  if (!raw || typeof raw !== "string") return "";
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === "https:" ? parsed.href : "";
+  } catch {
+    return "";
+  }
+}
+
+export function filterMoviesByCategory(movies, category) {
+  const list = Array.isArray(movies) ? movies : [];
+  if (!category || category === "All") return list;
+  return list.filter((m) => m.category === category);
+}
+
+export function pickRandomItem(items, excludeId = null, rng = Math.random) {
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) return null;
+  if (list.length === 1) return list[0];
+  const candidates = excludeId ? list.filter((x) => x?.id !== excludeId) : list;
+  const pool = candidates.length ? candidates : list;
+  const idx = Math.floor(rng() * pool.length) % pool.length;
+  return pool[Math.max(0, idx)];
+}
+
+function loadState(storageKey) {
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return {
+      completedPrompts: Array.isArray(parsed.completedPrompts) ? parsed.completedPrompts : [],
+      favoritePrompts: Array.isArray(parsed.favoritePrompts) ? parsed.favoritePrompts : [],
+      favoriteActivities: Array.isArray(parsed.favoriteActivities) ? parsed.favoriteActivities : [],
+      wantToWatch: Array.isArray(parsed.wantToWatch) ? parsed.wantToWatch : [],
+      watched: Array.isArray(parsed.watched) ? parsed.watched : [],
+      movieNotes: parsed.movieNotes && typeof parsed.movieNotes === "object" ? parsed.movieNotes : {},
+      moviePlan: parsed.moviePlan && typeof parsed.moviePlan === "object" ? parsed.moviePlan : { date: "", snack: "" },
+    };
+  } catch {
+    return {
+      completedPrompts: [],
+      favoritePrompts: [],
+      favoriteActivities: [],
+      wantToWatch: [],
+      watched: [],
+      movieNotes: {},
+      moviePlan: { date: "", snack: "" },
+    };
+  }
+}
+
+function saveState(storageKey, state) {
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota/private-mode errors gracefully
+  }
+}
+
+function el(tag, attrs = {}, children = []) {
+  const node = document.createElement(tag);
+  Object.entries(attrs).forEach(([k, v]) => {
+    if (k === "className") node.className = v;
+    else if (k === "textContent") node.textContent = v;
+    else if (k.startsWith("on") && typeof v === "function") {
+      node.addEventListener(k.slice(2).toLowerCase(), v);
+    } else if (v !== undefined && v !== null && v !== false) {
+      node.setAttribute(k, v === true ? "" : String(v));
+    }
+  });
+  children.forEach((child) => {
+    if (child == null) return;
+    node.append(typeof child === "string" ? document.createTextNode(child) : child);
+  });
+  return node;
+}
+
+function toggleInList(list, value) {
+  const set = new Set(list);
+  if (set.has(value)) set.delete(value);
+  else set.add(value);
+  return [...set];
+}
+
+export function initBonusCorner({ mount, config = {}, websiteKey = "default" } = {}) {
+  if (!mount || typeof document === "undefined") return null;
+  const cfg = normalizeBonusCornerConfig(config);
+  mount.replaceChildren();
+  if (!cfg.enabled) {
+    mount.hidden = true;
+    return null;
+  }
+  mount.hidden = false;
+
+  const storageKey = `olw-bonus-corner:${websiteKey || "default"}`;
+  const state = loadState(storageKey);
+
+  let activeTab = "play";
+  let gameFilter = "All";
+  let readCatId = READ_CATEGORIES[0].id;
+  let movieFilter = "All";
+  let activeMood = ACTIVITY_MOODS[0].id;
+  let currentActivity = pickRandomItem(COUPLE_ACTIVITIES.filter((a) => a.mood === activeMood));
+  let randomPromptText = "";
+  let randomMovieId = null;
+
+  const persist = () => saveState(storageKey, state);
+
+  const root = el("div", { className: "bc-shell" });
+  const header = el("header", { className: "bc-header" }, [
+    el("p", { className: "bc-script-kicker", textContent: "Long-Distance Bonus Corner" }),
+    el("h1", { className: "bc-title", textContent: cfg.title }),
+    el("p", { className: "bc-subtitle", textContent: cfg.subtitle }),
+  ]);
+
+  const tabDefs = [
+    { id: "play", label: t("bonusCorner.tabs.play") },
+    { id: "read", label: t("bonusCorner.tabs.read") },
+    { id: "movies", label: t("bonusCorner.tabs.movies") },
+    { id: "challenges", label: t("bonusCorner.tabs.challenges") },
+  ];
+
+  const nav = el("div", { className: "bc-tabs", role: "tablist", "aria-label": "Bonus Corner sections" });
+  const body = el("div", { className: "bc-body", role: "tabpanel" });
+
+  function renderTabs() {
+    nav.replaceChildren();
+    tabDefs.forEach((t) => {
+      const btn = el("button", {
+        type: "button",
+        role: "tab",
+        className: `bc-tab${activeTab === t.id ? " is-active" : ""}`,
+        "aria-selected": activeTab === t.id ? "true" : "false",
+        textContent: t.label,
+        onClick: () => {
+          activeTab = t.id;
+          renderTabs();
+          renderBody();
+        },
+      });
+      nav.append(btn);
+    });
+  }
+
+  function renderPlay() {
+    const chips = el("div", { className: "bc-chips" });
+    GAME_CATEGORIES.forEach((cat) => {
+      chips.append(el("button", {
+        type: "button",
+        className: `bc-chip${gameFilter === cat ? " is-active" : ""}`,
+        textContent: cat,
+        onClick: () => { gameFilter = cat; renderBody(); },
+      }));
+    });
+
+    const filtered = gameFilter === "All"
+      ? ONLINE_GAMES
+      : ONLINE_GAMES.filter((g) => g.categories.includes(gameFilter));
+
+    const grid = el("div", { className: "bc-grid" });
+    filtered.forEach((game) => {
+      const safeUrl = sanitizeExternalHttpsUrl(game.url);
+      grid.append(el("article", { className: "bc-card" }, [
+        el("div", { className: "bc-card-tags" }, game.categories.map((c) => el("span", { className: "bc-tag", textContent: c }))),
+        el("h3", { textContent: game.name }),
+        el("p", { textContent: game.summary }),
+        el("p", { className: "bc-meta", textContent: `${game.players} · ${game.duration}` }),
+        safeUrl ? el("a", {
+          className: "bc-btn-primary",
+          href: safeUrl,
+          target: "_blank",
+          rel: "noopener noreferrer nofollow",
+          textContent: "Play Together ↗",
+        }) : null,
+      ]));
+    });
+
+    return el("div", { className: "bc-section" }, [chips, grid]);
+  }
+
+  function renderRead() {
+    const chips = el("div", { className: "bc-chips" });
+    READ_CATEGORIES.forEach((cat) => {
+      chips.append(el("button", {
+        type: "button",
+        className: `bc-chip${readCatId === cat.id ? " is-active" : ""}`,
+        textContent: cat.label,
+        onClick: () => { readCatId = cat.id; randomPromptText = ""; renderBody(); },
+      }));
+    });
+
+    const activeCat = READ_CATEGORIES.find((c) => c.id === readCatId) || READ_CATEGORIES[0];
+    const randomBox = el("div", { className: "bc-highlight-box" }, [
+      el("div", { className: "bc-highlight-row" }, [
+        el("button", {
+          type: "button",
+          className: "bc-btn-primary",
+          textContent: "Pick a random prompt",
+          onClick: () => {
+            const pick = pickRandomItem(activeCat.items.map((t, i) => ({ id: i, text: t })));
+            randomPromptText = pick?.text || "";
+            renderBody();
+          },
+        }),
+        el("span", { className: "bc-meta", textContent: `${activeCat.items.length} prompts in ${activeCat.label}` }),
+      ]),
+      randomPromptText ? el("p", { className: "bc-featured-prompt", textContent: randomPromptText }) : null,
+    ]);
+
+    const list = el("div", { className: "bc-prompt-list" });
+    activeCat.items.forEach((text, i) => {
+      const key = `${activeCat.id}:${i}`;
+      const done = state.completedPrompts.includes(key);
+      const fav = state.favoritePrompts.includes(key);
+      list.append(el("div", { className: `bc-prompt-card${done ? " is-done" : ""}` }, [
+        el("p", { className: "bc-prompt-text", textContent: text }),
+        el("div", { className: "bc-prompt-actions" }, [
+          el("button", {
+            type: "button",
+            className: `bc-mini-btn${done ? " is-active" : ""}`,
+            textContent: done ? "✓ Completed" : "Mark done",
+            onClick: () => {
+              state.completedPrompts = toggleInList(state.completedPrompts, key);
+              persist();
+              renderBody();
+            },
+          }),
+          el("button", {
+            type: "button",
+            className: `bc-mini-btn${fav ? " is-active" : ""}`,
+            textContent: fav ? "♥ Saved" : "Save",
+            onClick: () => {
+              state.favoritePrompts = toggleInList(state.favoritePrompts, key);
+              persist();
+              renderBody();
+            },
+          }),
+        ]),
+      ]));
+    });
+
+    const quizBox = el("div", { className: "bc-card bc-quiz-box" }, [
+      el("h3", { textContent: "Quick Couple Quiz: This or That" }),
+      ...RELATIONSHIP_QUIZZES.map((item) => el("div", { className: "bc-quiz-row" }, [
+        el("strong", { textContent: item.q }),
+        el("span", { className: "bc-meta", textContent: `${item.a}  ·  or  ·  ${item.b}` }),
+      ])),
+    ]);
+
+    return el("div", { className: "bc-section" }, [chips, randomBox, list, quizBox]);
+  }
+
+  function renderMovies() {
+    const chips = el("div", { className: "bc-chips" });
+    MOVIE_CATEGORIES.forEach((cat) => {
+      chips.append(el("button", {
+        type: "button",
+        className: `bc-chip${movieFilter === cat ? " is-active" : ""}`,
+        textContent: cat,
+        onClick: () => { movieFilter = cat; renderBody(); },
+      }));
+    });
+
+    const filtered = filterMoviesByCategory(MOVIES, movieFilter);
+    const pickedMovie = randomMovieId ? MOVIES.find((m) => m.id === randomMovieId) : null;
+
+    const plannerDate = el("input", { type: "date", value: state.moviePlan?.date || "" });
+    const plannerSnack = el("input", { type: "text", placeholder: "Snacks, tea, blanket notes…" });
+    plannerSnack.value = state.moviePlan?.snack || "";
+    plannerDate.addEventListener("change", () => { state.moviePlan.date = plannerDate.value; persist(); });
+    plannerSnack.addEventListener("input", () => { state.moviePlan.snack = plannerSnack.value; persist(); });
+
+    const topTools = el("div", { className: "bc-highlight-box" }, [
+      el("div", { className: "bc-highlight-row" }, [
+        el("button", {
+          type: "button",
+          className: "bc-btn-primary",
+          textContent: "Random Movie Picker",
+          onClick: () => {
+            const pick = pickRandomItem(filtered, randomMovieId);
+            randomMovieId = pick?.id || null;
+            renderBody();
+          },
+        }),
+        el("span", {
+          className: "bc-meta",
+          textContent: `${state.wantToWatch.length} Want to Watch · ${state.watched.length} Watched`,
+        }),
+      ]),
+      pickedMovie ? el("p", {
+        className: "bc-featured-prompt",
+        textContent: `Tonight's pick: ${pickedMovie.title} (${pickedMovie.year}) — ${pickedMovie.genre}`,
+      }) : null,
+      el("div", { className: "bc-planner-row" }, [
+        el("label", {}, ["Movie night date", plannerDate]),
+        el("label", {}, ["Snack & cozy plan", plannerSnack]),
+      ]),
+    ]);
+
+    const grid = el("div", { className: "bc-grid" });
+    filtered.forEach((movie) => {
+      const want = state.wantToWatch.includes(movie.id);
+      const watched = state.watched.includes(movie.id);
+      const safeSearch = sanitizeExternalHttpsUrl(movie.searchUrl);
+
+      const noteInput = el("input", { type: "text", placeholder: "Add a personal note or rating…" });
+      noteInput.value = state.movieNotes[movie.id] || "";
+      noteInput.addEventListener("input", () => {
+        state.movieNotes[movie.id] = noteInput.value;
+        persist();
+      });
+
+      grid.append(el("article", { className: "bc-card" }, [
+        el("div", { className: "bc-card-tags" }, [
+          el("span", { className: "bc-tag", textContent: movie.category }),
+          el("span", { className: "bc-tag", textContent: `${movie.year}` }),
+          el("span", { className: "bc-tag", textContent: movie.language }),
+        ]),
+        el("h3", { textContent: movie.title }),
+        el("p", { className: "bc-meta", textContent: movie.genre }),
+        el("p", { textContent: movie.synopsis }),
+        el("div", { className: "bc-prompt-actions" }, [
+          el("button", {
+            type: "button",
+            className: `bc-mini-btn${want ? " is-active" : ""}`,
+            textContent: want ? "★ Want to Watch" : "Want to Watch",
+            onClick: () => {
+              state.wantToWatch = toggleInList(state.wantToWatch, movie.id);
+              persist();
+              renderBody();
+            },
+          }),
+          el("button", {
+            type: "button",
+            className: `bc-mini-btn${watched ? " is-active" : ""}`,
+            textContent: watched ? "✓ Watched" : "Mark watched",
+            onClick: () => {
+              state.watched = toggleInList(state.watched, movie.id);
+              persist();
+              renderBody();
+            },
+          }),
+          safeSearch ? el("a", {
+            className: "bc-mini-btn",
+            href: safeSearch,
+            target: "_blank",
+            rel: "noopener noreferrer nofollow",
+            textContent: "Where to watch ↗",
+          }) : null,
+        ]),
+        noteInput,
+      ]));
+    });
+
+    const noteDisclaimer = el("p", {
+      className: "bc-meta",
+      textContent: "Streaming availability varies by country. Links open legal availability searches—no films are hosted here.",
+    });
+
+    return el("div", { className: "bc-section" }, [chips, topTools, grid, noteDisclaimer]);
+  }
+
+  function renderChallenges() {
+    const chips = el("div", { className: "bc-chips" });
+    ACTIVITY_MOODS.forEach((m) => {
+      chips.append(el("button", {
+        type: "button",
+        className: `bc-chip${activeMood === m.id ? " is-active" : ""}`,
+        textContent: m.label,
+        onClick: () => {
+          activeMood = m.id;
+          currentActivity = pickRandomItem(COUPLE_ACTIVITIES.filter((a) => a.mood === activeMood));
+          renderBody();
+        },
+      }));
+    });
+
+    const isFav = currentActivity && state.favoriteActivities.includes(currentActivity.id);
+    const card = currentActivity ? el("article", { className: "bc-card bc-generator-card" }, [
+      el("p", { className: "bc-script-kicker", textContent: t("bonusCorner.generatorTitle") }),
+      el("h2", { className: "bc-title", textContent: currentActivity.title }),
+      el("p", { textContent: currentActivity.instructions }),
+      el("p", {
+        className: "bc-meta",
+        textContent: `Estimated: ${currentActivity.duration} · ${currentActivity.videoCall ? "Video call suggested" : "Can be done over text/voice notes"}`,
+      }),
+      el("div", { className: "bc-prompt-actions" }, [
+        el("button", {
+          type: "button",
+          className: "bc-btn-primary",
+          textContent: t("bonusCorner.tryAnother"),
+          onClick: () => {
+            const pool = COUPLE_ACTIVITIES.filter((a) => a.mood === activeMood);
+            currentActivity = pickRandomItem(pool, currentActivity.id);
+            renderBody();
+          },
+        }),
+        el("button", {
+          type: "button",
+          className: `bc-mini-btn${isFav ? " is-active" : ""}`,
+          textContent: isFav ? `♥ ${t("bonusCorner.savedFavourite")}` : t("bonusCorner.saveFavourite"),
+          onClick: () => {
+            state.favoriteActivities = toggleInList(state.favoriteActivities, currentActivity.id);
+            persist();
+            renderBody();
+          },
+        }),
+      ]),
+    ]) : null;
+
+    const favSection = state.favoriteActivities.length
+      ? el("div", { className: "bc-card" }, [
+        el("h3", { textContent: "Saved favourite activities" }),
+        ...state.favoriteActivities
+          .map((id) => COUPLE_ACTIVITIES.find((a) => a.id === id))
+          .filter(Boolean)
+          .map((a) => el("p", { className: "bc-meta", textContent: `♥ ${a.title} (${a.duration})` })),
+      ])
+      : null;
+
+    return el("div", { className: "bc-section" }, [chips, card, favSection]);
+  }
+
+  function renderBody() {
+    body.replaceChildren();
+    if (activeTab === "play") body.append(renderPlay());
+    else if (activeTab === "read") body.append(renderRead());
+    else if (activeTab === "movies") body.append(renderMovies());
+    else body.append(renderChallenges());
+  }
+
+  renderTabs();
+  renderBody();
+  root.append(header, nav, body);
+  mount.append(root);
+  return { root };
+}

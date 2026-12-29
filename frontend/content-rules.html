@@ -7,24 +7,26 @@
   <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/public-pages.css">
+  <link rel="stylesheet" href="/css/i18n.css?v=1">
 </head>
 <body class="public-legal-page">
   <main style="max-width: 780px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; line-height: 1.65;">
     <p><a href="/">← Back to Our Little World</a></p>
-    <h1>Content Removal &amp; Reporting Policy</h1>
-    <p><strong>Last reviewed:</strong> December 28, 2026 · <em>Draft prepared for professional legal review.</em></p>
+    <div id="legal-lang-switcher" style="display:flex;justify-content:flex-end;margin-bottom:0.5rem;"></div>
+    <h1 data-i18n="legal.contentRules">Content Removal &amp; Reporting Policy</h1>
+    <p><strong>Last reviewed:</strong> December 29, 2026 · <em>Draft prepared for qualified Indian legal review.</em></p>
 
-    <h2>1. How to Report Inappropriate Content</h2>
-    <p>Include the following in your report so admins can investigate quickly:</p>
+    <h2 id="report-audio">1. How to Report Inappropriate Content or Unauthorized Audio</h2>
+    <p>Use this process to report unauthorized voice recordings, non-consensual intimate material, voice impersonation, child safety concerns, copyright claims, privacy violations, or other unlawful content. Include:</p>
     <ul>
-      <li>The specific website URL or slug involved.</li>
+      <li>The specific website URL or slug involved (and voice-note title or page number if applicable).</li>
       <li>A clear description of the content and which <a href="/community-guidelines.html">Community Guidelines</a> rule it violates.</li>
-      <li>Proof of ownership if submitting a copyright or trademark claim.</li>
+      <li>Proof of ownership or authorization if submitting a copyright, performer-rights, or voice-consent claim.</li>
       <li>A reply email where we can share updates.</li>
     </ul>
 
-    <h2>2. How Admins Investigate &amp; Remove Content</h2>
-    <p>Authorized admins review reported websites and media through restricted, audit-logged admin tools. Verified violations may lead to immediate removal of uploaded files from Backblaze B2 storage and database records, unpublishing of a website, or account suspension/termination.</p>
+    <h2>2. Takedown Review &amp; Operational Notice</h2>
+    <p>Authorized admins review reported websites and media through restricted, audit-logged admin tools. Verified violations may lead to immediate removal of uploaded files from Backblaze B2 storage and database records, unpublishing of a website, or account suspension/termination. We do not claim automated AI moderation is active. Under India's IT (Intermediary Guidelines) Amendment Rules, 2026 (effective Feb 20, 2026), statutory takedown timelines apply where intermediary classification is triggered (3 hours for court/government orders; 2 hours for non-consensual intimate or severe impersonation complaints).</p>
 
     <h2>3. Appeals &amp; Repeated Violations</h2>
     <p>Users affected by a moderation decision may appeal by replying with context explaining why the content complies with our guidelines. Repeated violations result in permanent account termination.</p>
@@ -32,8 +34,18 @@
     <h2>4. Reporting Contact (Release Blocker)</h2>
     <p><strong>Owner input required:</strong> AMIGO must publish a verified, monitored abuse/takedown email address before broader public launch.</p>
 
+    <section lang="hi" style="margin-top:2rem;padding-top:1.5rem;border-top:1px solid rgba(255,255,255,0.16);">
+      <h2>सामग्री हटाना और रिपोर्टिंग नीति (हिन्दी अनुवाद)</h2>
+      <p data-i18n="legal.translationNotice">यह हिन्दी संस्करण संबंधित अंग्रेज़ी नीति का अनुवाद है। दोनों संस्करण समन्वित रखे जाते हैं; किसी भी अंतर की स्थिति में, योग्य कानूनी समीक्षा तक अंग्रेज़ी पाठ मान्य होगा।</p>
+      <p>बिना अनुमति रिकॉर्ड किए गए ऑडियो, निजी सामग्री, वॉइस प्रतिरूपण, बाल सुरक्षा, कॉपीराइट या गोपनीयता उल्लंघन की रिपोर्ट के लिए वेबसाइट URL, उल्लंघन का विवरण और अपना संपर्क ईमेल दें। IT Rules 2026 संशोधनों (20 फ़रवरी 2026 से प्रभावी) के तहत जहाँ लागू हो वहाँ 3 घंटे (न्यायालय/सरकारी आदेश) और 2 घंटे (अंतरंग/प्रतिरूपण शिकायत) की समय-सीमा लागू होती है। वास्तविक रिपोर्टिंग ईमेल पता सार्वजनिक लॉन्च से पहले AMIGO द्वारा जोड़ा जाना आवश्यक है।</p>
+    </section>
     <hr>
     <p><a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms &amp; Conditions</a> · <a href="/cookies.html">Cookie Policy</a> · <a href="/community-guidelines.html">Community Guidelines</a> · © 2026 AMIGO</p>
   </main>
+  <script type="module">
+    import { initI18n, mountLanguageSelector } from '/js/i18n.js';
+    initI18n({ scope: 'global' });
+    mountLanguageSelector(document.querySelector('#legal-lang-switcher'), { scope: 'global' });
+  </script>
 </body>
 </html>

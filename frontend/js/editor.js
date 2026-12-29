@@ -7,6 +7,8 @@ import {
 import {
   putMedia,
   putImageWithVariants,
+  putHandwrittenLetterMedia,
+  putVoiceNoteMedia,
   deleteMedia,
   getMediaUrl,
   getPreferredVariantId,
@@ -21,6 +23,16 @@ import { previewTrack, stopPreview, setPlaylistConfig } from "./music.js";
 import { renderQrToCanvas, downloadQrPng } from "./qr-code.js";
 import { createAnimationsPanel } from "./editor/panels/animations.js";
 import { createJustUsPanel } from "./editor/panels/just-us.js";
+import { createHandwrittenLetterEditorSection, normalizeHandwrittenConfig, normalizeLoveLetterMode } from "./handwritten-letter.js";
+import { normalizeBonusCornerConfig } from "./bonus-corner.js";
+import {
+  RELATIONSHIP_OPTIONS,
+  normalizeRelationshipConfig,
+  buildRelationshipSuggestions,
+} from "./relationships.js";
+import { createPhotoModeEditorSection, normalizePhotoModeConfig } from "./photo-mode.js";
+import { createVoiceNotesEditorSection, normalizeVoiceNotesConfig } from "./voice-notes.js";
+import { normalizeLanguage, t } from "./i18n.js";
 import { parseMediaEmbed, renderMediaEmbed } from "./embeds.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -40,6 +52,7 @@ const EDITOR_GROUPS = [
       { id: "story", label: "Our Story" },
       { id: "memories", label: "Memories" },
       { id: "music", label: "Music" },
+      { id: "voice-notes", label: "Voice Notes" },
       { id: "letter", label: "Love Letter" },
     ],
   },
@@ -57,6 +70,7 @@ const EDITOR_GROUPS = [
       { id: "games", label: "Games" },
       { id: "surprises", label: "Surprises" },
       { id: "just-us", label: "Just Us" },
+      { id: "bonus-corner", label: "Bonus Corner" },
     ],
   },
   {
@@ -561,8 +575,56 @@ export function initEditor({
 
   function renderIdentity() {
     const c = config;
+    c.relationship = normalizeRelationshipConfig(c.relationship);
+    const relSel = el("select", { id: "st-rel-type" }, RELATIONSHIP_OPTIONS.map((opt) => (
+      el("option", { value: opt.id, textContent: opt.label })
+    )));
+    relSel.value = c.relationship.type;
+    const customRelInput = makeTextInput("st-rel-custom", c.relationship.customLabel, "e.g. My Mentor, My Cousin…", (v) => {
+      c.relationship.customLabel = v;
+      scheduleUpdate();
+    });
+    const customRelWrap = makeField("Custom relationship label", customRelInput);
+    customRelWrap.hidden = c.relationship.type !== "custom";
+    relSel.addEventListener("change", () => {
+      c.relationship = normalizeRelationshipConfig({ type: relSel.value, customLabel: customRelInput.value });
+      customRelWrap.hidden = c.relationship.type !== "custom";
+      scheduleUpdate();
+    });
+    const applyRelSuggestionsBtn = el("button", {
+      type: "button",
+      className: "btn-ghost",
+      textContent: "Apply suggested wording for this relationship",
+      onClick: () => {
+        if (!window.confirm("Update your suggested headings, entry line, and letter greeting to match this relationship? You can edit every line afterward.")) return;
+        const s = buildRelationshipSuggestions(c.relationship.type, c.relationship.customLabel);
+        c.title = s.title;
+        c.entry.eyebrow = s.entryEyebrow;
+        c.entry.copy = s.entryCopy;
+        c.home.eyebrow = s.homeEyebrow;
+        c.home.intro = s.homeIntro;
+        c.loveLetter.title = s.letterTitle;
+        c.loveLetter.greeting = s.letterGreeting;
+        c.loveLetter.closing = s.letterClosing;
+        scheduleUpdate({ immediateSave: true });
+        renderStudio();
+      },
+    });
+    const langSel = el("select", { id: "st-default-lang" }, [
+      el("option", { value: "en", textContent: "English" }),
+      el("option", { value: "hi", textContent: "हिन्दी (Hindi)" }),
+    ]);
+    langSel.value = normalizeLanguage(c.defaultLanguage);
+    langSel.addEventListener("change", () => {
+      c.defaultLanguage = normalizeLanguage(langSel.value);
+      scheduleUpdate();
+    });
     return el("div", { className: "studio-section" }, [
       el("p", { className: "editor-section-note", textContent: "Set the core identity for this website. Empty fields fall back to clean defaults." }),
+      makeField(t("editor.defaultLanguageLabel"), langSel, t("editor.defaultLanguageHint")),
+      makeField("Who is this website for?", relSel, "Works for partners, best friends, parents, family, or any custom relationship."),
+      customRelWrap,
+      applyRelSuggestionsBtn,
       makeField("Website title", makeTextInput("st-title", c.title, "Our Little World", (v) => {
         c.title = v;
         if (!c.identity.browserTitle || c.identity.browserTitle === freshTemplate.title) c.identity.browserTitle = v;
@@ -934,8 +996,18 @@ export function initEditor({
       });
     }
 
+    memories.photoMode = normalizePhotoModeConfig(memories.photoMode);
+    const photoModeSection = createPhotoModeEditorSection({
+      memories,
+      websiteId: config.id || "",
+      onChange: scheduleUpdate,
+      uploadImage: putImageWithVariants,
+      getMediaUrl,
+    });
+
     return el("div", { className: "studio-section" }, [
       makeCheckbox("Enable Memories gallery", config.features.memories, (v) => { config.features.memories = v; scheduleUpdate(); }),
+      photoModeSection,
       makeField("Gallery layout", layoutSel),
       el("div", { className: "upload-drop-area" }, [
         el("label", { className: "entry-button full-width-btn", for: "st-mem-upload", textContent: "+ Upload photos" }),
@@ -1218,6 +1290,8 @@ export function initEditor({
 
   function renderLetter() {
     const l = config.loveLetter;
+    l.displayMode = normalizeLoveLetterMode(l.displayMode);
+    if (!l.handwritten) l.handwritten = normalizeHandwrittenConfig({});
     const countLabel = el("small", { className: "field-hint char-count", textContent: `${(l.copy || "").length} characters` });
     const bodyTa = makeTextarea("st-letter-body", l.copy, 8, "Write from the heart… Line breaks are preserved.", (v) => {
       l.copy = v;
@@ -1225,8 +1299,32 @@ export function initEditor({
       scheduleUpdate();
     });
 
+    const modeSelect = el("select", { id: "st-letter-mode" }, [
+      el("option", { value: "typed", textContent: "Typed Love Letter only" }),
+      el("option", { value: "handwritten", textContent: "Handwritten Letter only" }),
+      el("option", { value: "both", textContent: "Both Typed & Handwritten together" }),
+    ]);
+    modeSelect.value = l.displayMode;
+    modeSelect.addEventListener("change", () => {
+      l.displayMode = normalizeLoveLetterMode(modeSelect.value);
+      if (l.displayMode === "handwritten" || l.displayMode === "both") {
+        l.handwritten.enabled = true;
+      }
+      scheduleUpdate();
+    });
+
+    const handwrittenSection = createHandwrittenLetterEditorSection({
+      loveLetter: l,
+      websiteId: config.id || "",
+      onChange: scheduleUpdate,
+      uploadLetterMedia: putHandwrittenLetterMedia,
+      deleteMedia,
+      getMediaUrl,
+    });
+
     return el("div", { className: "studio-section" }, [
       makeCheckbox("Show Love Letter tab", config.features.loveLetter, (v) => { config.features.loveLetter = v; scheduleUpdate(); }),
+      makeField("Letter presentation", modeSelect, "Choose whether recipients see a typed letter, your handwritten pages, or both together."),
       makeField("Letter title", makeTextInput("st-letter-title", l.title, "Love Letter", (v) => { l.title = v; scheduleUpdate(); })),
       makeField("Greeting", makeTextInput("st-letter-greet", l.greeting, "My dearest,", (v) => { l.greeting = v; scheduleUpdate(); })),
       el("div", { className: "form-field" }, [
@@ -1239,6 +1337,7 @@ export function initEditor({
         makeField("Signature", makeTextInput("st-letter-sig", l.signature, "Your name", (v) => { l.signature = v; scheduleUpdate(); })),
       ]),
       makeField("Handwritten postscript", makeTextInput("st-letter-note", l.handwrittenNote, "P.S. Thank you for being you.", (v) => { l.handwrittenNote = v; scheduleUpdate(); })),
+      handwrittenSection,
     ]);
   }
 
@@ -2475,6 +2574,62 @@ export function initEditor({
     onPreviewEffect,
   });
 
+  let activeVoiceNotesEl = null;
+  function renderVoiceNotes() {
+    if (typeof activeVoiceNotesEl?.cleanup === "function") {
+      activeVoiceNotesEl.cleanup();
+      activeVoiceNotesEl = null;
+    }
+    config.voiceNotes = normalizeVoiceNotesConfig(config.voiceNotes);
+    const vn = config.voiceNotes;
+    const section = createVoiceNotesEditorSection({
+      voiceNotes: vn,
+      relationshipGroup: config.relationship?.group || "custom",
+      websiteId: config.id || "",
+      onChange: scheduleUpdate,
+      uploadVoiceNote: putVoiceNoteMedia,
+      deleteMedia,
+      getMediaUrl,
+    });
+    activeVoiceNotesEl = section;
+    return el("div", { className: "studio-section" }, [
+      makeCheckbox(
+        "Show Voice Notes section",
+        Boolean(config.features.voiceNotes && vn.enabled),
+        (v) => {
+          config.features.voiceNotes = v;
+          vn.enabled = v;
+          scheduleUpdate();
+        },
+      ),
+      makeField("Section title", makeTextInput("st-vn-title", vn.title, "Voice Notes", (v) => { vn.title = v; scheduleUpdate(); })),
+      makeField("Subtitle", makeTextInput("st-vn-subtitle", vn.subtitle, "Some memories deserve to be heard, not just remembered.", (v) => { vn.subtitle = v; scheduleUpdate(); })),
+      section,
+    ]);
+  }
+
+  function renderBonusCorner() {
+    config.bonusCorner = normalizeBonusCornerConfig(config.bonusCorner);
+    const bc = config.bonusCorner;
+    return el("div", { className: "studio-section" }, [
+      makeCheckbox(
+        "Enable Long-Distance Bonus Corner (Still Together, Miles Apart)",
+        Boolean(config.features.bonusCorner && bc.enabled),
+        (v) => {
+          config.features.bonusCorner = v;
+          bc.enabled = v;
+          scheduleUpdate();
+        },
+      ),
+      el("p", {
+        className: "field-hint",
+        textContent: "Adds an optional section under Surprises featuring online games, 50 questions, 30 virtual dates, movie night picks, and a couple activity generator.",
+      }),
+      makeField("Section title", makeTextInput("st-bc-title", bc.title, "Still Together, Miles Apart", (v) => { bc.title = v; scheduleUpdate(); })),
+      makeField("Subtitle", makeTextInput("st-bc-subtitle", bc.subtitle, "Little activities, shared adventures and movie nights for two.", (v) => { bc.subtitle = v; scheduleUpdate(); })),
+    ]);
+  }
+
   const renderJustUs = createJustUsPanel({
     config,
     el,
@@ -2499,6 +2654,8 @@ export function initEditor({
     games: { title: "Games", render: renderGames },
     surprises: { title: "Surprises", render: renderSurprises },
     "just-us": { title: "Just Us", render: renderJustUs },
+    "bonus-corner": { title: "Long-Distance Bonus Corner", render: renderBonusCorner },
+    "voice-notes": { title: "Voice Notes", render: renderVoiceNotes },
     privacy: { title: "Privacy & Entry Gate", render: renderPrivacy },
     settings: { title: "Website Settings", render: renderSettings },
   };

@@ -19,10 +19,21 @@ export function isNotFoundError(err) {
   );
 }
 
+export function isRetentionExempt(row) {
+  return Boolean(
+    row?.media_purpose === 'handwritten_letter'
+    || row?.media_purpose === 'voice_note'
+    || row?.category === 'documents'
+    || row?.category === 'voice-notes',
+  );
+}
+
 /**
  * Deletes images older than IMAGE_RETENTION_DAYS (10 days) from both storage
- * and database. If storage deletion fails with a non-404 error, the DB record
- * is retained so the next scheduled run retries safely.
+ * and database. Handwritten letter keepsakes (media_purpose = 'handwritten_letter')
+ * and documents are explicitly exempt and retained until creator deletes them.
+ * If storage deletion fails with a non-404 error, the DB record is retained so
+ * the next scheduled run retries safely.
  */
 export async function cleanupExpiredImages({
   db = dbPool,
@@ -35,20 +46,36 @@ export async function cleanupExpiredImages({
     .slice(0, 23)
     .replace('T', ' ');
 
-  const [rows] = await db.execute(
-    `SELECT id, website_id, owner_id, storage_key, original_name, created_at
-     FROM website_media
-     WHERE category = 'image' AND created_at <= ?
-     ORDER BY created_at ASC
-     LIMIT ?`,
-    [cutoffIso, batchLimit],
-  );
+  let rows;
+  try {
+    [rows] = await db.execute(
+      `SELECT id, website_id, owner_id, storage_key, original_name, media_purpose, created_at
+       FROM website_media
+       WHERE category = 'images' AND created_at <= ?
+         AND (media_purpose IS NULL OR media_purpose <> 'handwritten_letter')
+       ORDER BY created_at ASC
+       LIMIT ?`,
+      [cutoffIso, batchLimit],
+    );
+  } catch (err) {
+    if (err?.code !== 'ER_BAD_FIELD_ERROR') throw err;
+    // Pre-migration 015 fallback when media_purpose column does not exist yet
+    [rows] = await db.execute(
+      `SELECT id, website_id, owner_id, storage_key, original_name, created_at
+       FROM website_media
+       WHERE category = 'images' AND created_at <= ?
+       ORDER BY created_at ASC
+       LIMIT ?`,
+      [cutoffIso, batchLimit],
+    );
+  }
 
   let deleted = 0;
   let failed = 0;
   const deletedIds = [];
 
   for (const row of rows) {
+    if (isRetentionExempt(row)) continue;
     try {
       await storage.remove(row.storage_key);
     } catch (err) {

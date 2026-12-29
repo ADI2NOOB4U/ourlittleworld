@@ -11,11 +11,13 @@ export const ALLOWED_AUDIO_TYPES = new Set([
   'audio/mp4',
   'audio/x-m4a',
   'audio/ogg',
+  'audio/webm',
   'audio/wav',
   'audio/x-wav',
   'audio/wave',
 ]);
 export const ALLOWED_VIDEO_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
+export const ALLOWED_DOCUMENT_TYPES = new Set(['application/pdf']);
 
 export function computeSha256(bytes) {
   return crypto.createHash('sha256').update(bytes).digest('hex');
@@ -63,6 +65,11 @@ export function detectRealMediaType(bytes) {
     return 'video/webm';
   }
 
+  // PDF document (%PDF-)
+  if (bytes.length >= 5 && bytes.subarray(0, 5).toString('ascii') === '%PDF-') {
+    return 'application/pdf';
+  }
+
   return null;
 }
 
@@ -80,9 +87,10 @@ export function validateMediaFile({ mimeType, extension, size, bytes = null }) {
     'm4a': ALLOWED_AUDIO_TYPES,
     'ogg': ALLOWED_AUDIO_TYPES,
     'wav': ALLOWED_AUDIO_TYPES,
-    'mp4': ALLOWED_VIDEO_TYPES,
-    'webm': ALLOWED_VIDEO_TYPES,
+    'mp4': new Set([...ALLOWED_VIDEO_TYPES, 'audio/mp4']),
+    'webm': new Set([...ALLOWED_VIDEO_TYPES, ...ALLOWED_AUDIO_TYPES]),
     'mov': ALLOWED_VIDEO_TYPES,
+    'pdf': ALLOWED_DOCUMENT_TYPES,
   }[normalizedExtension];
   if (!allowed || !allowed.has(mimeType)) return 'INVALID_TYPE';
 
@@ -91,10 +99,16 @@ export function validateMediaFile({ mimeType, extension, size, bytes = null }) {
     if (!detected) return 'INVALID_CONTENT';
     const isImageExt = ['jpg', 'jpeg', 'png', 'webp'].includes(normalizedExtension);
     const isAudioExt = ['mp3', 'm4a', 'ogg', 'wav'].includes(normalizedExtension);
+    const isWebmAudio = normalizedExtension === 'webm' && ALLOWED_AUDIO_TYPES.has(mimeType);
+    const isMp4Audio = normalizedExtension === 'mp4' && mimeType === 'audio/mp4';
+    const isDocExt = normalizedExtension === 'pdf';
     if (isImageExt && !ALLOWED_IMAGE_TYPES.has(detected)) return 'INVALID_CONTENT';
     if (isAudioExt && !ALLOWED_AUDIO_TYPES.has(detected) && !(normalizedExtension === 'm4a' && detected === 'video/mp4')) {
       return 'INVALID_CONTENT';
     }
+    if (isWebmAudio && detected !== 'video/webm') return 'INVALID_CONTENT';
+    if (isMp4Audio && detected !== 'video/mp4' && detected !== 'audio/mp4') return 'INVALID_CONTENT';
+    if (isDocExt && !ALLOWED_DOCUMENT_TYPES.has(detected)) return 'INVALID_CONTENT';
   }
   return null;
 }
@@ -113,6 +127,7 @@ export async function ensureStorageDirectories(rootDir) {
     'music/variants',
     'voice-notes',
     'videos',
+    'documents',
   ].map((name) => fs.mkdir(path.join(rootDir, name), { recursive: true })));
 }
 

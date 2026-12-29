@@ -7,12 +7,14 @@
   <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/public-pages.css">
+  <link rel="stylesheet" href="/css/i18n.css?v=1">
 </head>
 <body class="public-legal-page">
   <main style="max-width: 780px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; line-height: 1.65;">
     <p><a href="/">← Back to Our Little World</a></p>
-    <h1>Community Guidelines</h1>
-    <p><strong>Last reviewed:</strong> December 28, 2026 · <em>Draft prepared for professional legal review.</em></p>
+    <div id="legal-lang-switcher" style="display:flex;justify-content:flex-end;margin-bottom:0.5rem;"></div>
+    <h1 data-i18n="legal.guidelines">Community Guidelines</h1>
+    <p><strong>Last reviewed:</strong> December 29, 2026 · <em>Draft prepared for qualified Indian legal review.</em></p>
 
     <h2>1. Our Standard</h2>
     <p>Our Little World is built for warm, respectful, affectionate keepsake websites. All uploaded images, audio, and text must comply with these guidelines.</p>
@@ -27,14 +29,29 @@
       <li>Harassment, threats, stalking, and abuse.</li>
       <li>Illegal content or encouragement of harm.</li>
       <li>Privacy violations (unauthorized sharing of personal data).</li>
-      <li>Copyright or trademark infringement.</li>
+      <li>Non-consensual recordings of identifiable people, private conversations, or secret interception.</li>
+      <li>Voice impersonation, deceptive voice cloning, or synthetically altered impersonation content.</li>
+      <li>Threatening, blackmailing, extorting, defamatory, or harassing recordings or messages.</li>
+      <li>Doxxing and unauthorized disclosure of private personal data.</li>
+      <li>Attempts to bypass private-media access controls or use stolen credentials.</li>
+      <li>Copyright or trademark infringement (including unauthorized songs or sound recordings).</li>
     </ul>
 
     <h2>3. Enforcement, Reporting &amp; Appeals</h2>
     <p>Violations may result in immediate content removal, unpublishing of a website, account suspension, or permanent account termination. Repeated violations result in permanent bans. See our <a href="/content-rules.html">Content Removal &amp; Reporting Policy</a> for how to report violations or appeal a moderation decision.</p>
 
+    <section lang="hi" style="margin-top:2rem;padding-top:1.5rem;border-top:1px solid rgba(255,255,255,0.16);">
+      <h2>समुदाय दिशा-निर्देश (हिन्दी अनुवाद)</h2>
+      <p data-i18n="legal.translationNotice">यह हिन्दी संस्करण संबंधित अंग्रेज़ी नीति का अनुवाद है। दोनों संस्करण समन्वित रखे जाते हैं; किसी भी अंतर की स्थिति में, योग्य कानूनी समीक्षा तक अंग्रेज़ी पाठ मान्य होगा।</p>
+      <p>बिना सहमति रिकॉर्डिंग, वॉइस क्लोनिंग/प्रतिरूपण, धमकी, ब्लैकमेल, डॉक्सिंग, अश्लील सामग्री, नाबालिगों से जुड़ी कोई भी अनुचित सामग्री (शून्य सहनशीलता), निजी-मीडिया सुरक्षा तोड़ना और कॉपीराइट उल्लंघन सख़्त वर्जित हैं।</p>
+    </section>
     <hr>
     <p><a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms &amp; Conditions</a> · <a href="/cookies.html">Cookie Policy</a> · <a href="/content-rules.html">Content Removal &amp; Reporting</a> · © 2026 AMIGO</p>
   </main>
+  <script type="module">
+    import { initI18n, mountLanguageSelector } from '/js/i18n.js';
+    initI18n({ scope: 'global' });
+    mountLanguageSelector(document.querySelector('#legal-lang-switcher'), { scope: 'global' });
+  </script>
 </body>
 </html>

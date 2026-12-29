@@ -9,7 +9,7 @@ export async function listAdminImages({ page = 1, limit = 25, search = '', db = 
   const offset = (safePage - 1) * safeLimit;
   const cleanSearch = String(search || '').trim().toLowerCase();
 
-  const clauses = ["category = 'image'"];
+  const clauses = ["category = 'images'"];
   const params = [];
   if (cleanSearch) {
     clauses.push('(LOWER(original_name) LIKE ? OR LOWER(owner_id) LIKE ? OR LOWER(website_id) LIKE ?)');

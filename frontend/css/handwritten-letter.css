@@ -1,0 +1,322 @@
+/* Handwritten Love Letter — warm cream keepsake paper, envelope & reading view */
+.hw-envelope-card {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) 1fr;
+  gap: 1.5rem;
+  align-items: center;
+  max-width: 680px;
+  margin: 1.75rem auto;
+  padding: 1.5rem;
+  border-radius: 1.15rem;
+  background: linear-gradient(155deg, #fbf4e8 0%, #f2e4ce 100%);
+  color: #362229;
+  border: 1px solid rgba(138, 92, 74, 0.24);
+  box-shadow: 0 12px 28px rgba(14, 8, 12, 0.2);
+}
+
+.hw-envelope-visual {
+  position: relative;
+  height: 112px;
+  border-radius: 0.65rem;
+  background: linear-gradient(160deg, #fffaf1 0%, #ead8bf 100%);
+  border: 1px solid rgba(138, 92, 74, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 8px 18px rgba(54, 34, 41, 0.16);
+  overflow: hidden;
+}
+
+.hw-env-flap {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 62%;
+  background: linear-gradient(180deg, #f3e4cd, #e5cfaf);
+  clip-path: polygon(0 0, 100% 0, 50% 96%);
+  border-bottom: 1px solid rgba(138, 92, 74, 0.2);
+}
+
+.hw-env-seal {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #d45b72, #8c263a);
+  color: #fff3eb;
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+  box-shadow: 0 4px 10px rgba(80, 18, 30, 0.35);
+}
+
+.hw-eyebrow {
+  margin: 0 0 0.25rem;
+  font-family: "Caveat", cursive;
+  font-size: 1.15rem;
+  color: #8a4252;
+}
+
+.hw-title {
+  margin: 0 0 0.35rem;
+  font-family: "Cormorant Garamond", serif;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  color: #2f1a22;
+}
+
+.hw-date,
+.hw-meta {
+  margin: 0.2rem 0;
+  font-size: 0.82rem;
+  color: #6b4b54;
+}
+
+.hw-intro {
+  margin: 0.5rem 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  color: #462c34;
+}
+
+.hw-open-btn {
+  margin-top: 0.8rem;
+  padding: 0.65rem 1.2rem;
+  border-radius: 999px;
+  border: 0;
+  background: #8c263a;
+  color: #fff7f2;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hw-open-btn:hover {
+  background: #a13046;
+}
+
+.hw-reader-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: rgba(14, 8, 12, 0.92);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  overflow: auto;
+}
+
+.hw-reader-paper {
+  width: min(920px, 100%);
+  max-height: 94vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 0.75rem;
+  padding: 1rem 1.2rem;
+  border-radius: 1rem;
+  background:
+    radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.55), transparent 55%),
+    linear-gradient(180deg, #fcf6eb 0%, #f4e8d5 100%);
+  color: #2f1a22;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.36);
+}
+
+.hw-reader-toolbar,
+.hw-reader-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.hw-reader-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+}
+
+.hw-counter,
+.hw-zoom-label {
+  font-size: 0.82rem;
+  color: #6b4b54;
+}
+
+.hw-zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.hw-ctrl-btn {
+  padding: 0.42rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid rgba(115, 72, 82, 0.35);
+  background: #fffaf1;
+  color: #2f1a22;
+  cursor: pointer;
+  font-size: 0.84rem;
+  text-decoration: none;
+}
+
+.hw-ctrl-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hw-page-stage {
+  min-height: 300px;
+  max-height: 66vh;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: rgba(255, 252, 245, 0.8);
+  border: 1px dashed rgba(138, 92, 74, 0.28);
+  padding: 0.75rem;
+}
+
+.hw-page-stage.is-turning {
+  animation: hw-page-turn 0.28s ease;
+}
+
+@keyframes hw-page-turn {
+  from { opacity: 0.4; transform: translateX(10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.hw-page-img {
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  transform-origin: center center;
+  transition: transform 0.2s ease;
+}
+
+.hw-pdf-frame {
+  width: 100%;
+  min-height: 55vh;
+  border: 0;
+  border-radius: 0.5rem;
+}
+
+.hw-page-caption,
+.hw-sig {
+  margin: 0;
+  font-family: "Caveat", cursive;
+  font-size: 1.2rem;
+  color: #7a3c4a;
+  text-align: center;
+}
+
+/* Editor controls */
+.hw-editor-box {
+  margin-top: 1.2rem;
+  padding: 1rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(232, 196, 162, 0.25);
+  background: rgba(255, 255, 255, 0.03);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.hw-upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.hw-editor-pages {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.hw-editor-card {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 0.75rem;
+  padding: 0.65rem;
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(232, 196, 162, 0.18);
+}
+
+.hw-editor-thumb {
+  width: 76px;
+  height: 92px;
+  border-radius: 0.45rem;
+  overflow: hidden;
+  background: #f4e8d5;
+  display: grid;
+  place-items: center;
+}
+
+.hw-editor-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hw-pdf-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #8c263a;
+}
+
+.hw-editor-meta {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.hw-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.hw-crop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.hw-crop-label {
+  font-size: 0.76rem;
+  display: grid;
+  gap: 0.2rem;
+}
+
+@media (max-width: 600px) {
+  .hw-envelope-card {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .hw-envelope-visual {
+    width: 160px;
+    margin: 0 auto;
+  }
+  .hw-editor-card {
+    grid-template-columns: 1fr;
+  }
+  .hw-crop-grid {
+    grid-template-columns: 1fr;
+  }
+  .hw-ctrl-btn,
+  .hw-open-btn {
+    min-height: 44px;
+  }
+  .hw-reader-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .hw-zoom-controls {
+    justify-content: space-between;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hw-page-stage.is-turning,
+  .hw-page-img {
+    animation: none;
+    transition: none;
+  }
+}

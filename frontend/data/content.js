@@ -1,5 +1,11 @@
 import { normalizeCinematicConfig } from "../js/cinematic-effects.js";
 import { DEFAULT_JUST_US_CONFIG, normalizeJustUsConfig } from "../js/just-us.js";
+import { DEFAULT_BONUS_CORNER_CONFIG, normalizeBonusCornerConfig } from "../js/bonus-corner.js";
+import { DEFAULT_HANDWRITTEN_CONFIG, normalizeHandwrittenConfig, normalizeLoveLetterMode } from "../js/handwritten-letter.js";
+import { DEFAULT_RELATIONSHIP_CONFIG, normalizeRelationshipConfig } from "../js/relationships.js";
+import { normalizePhotoModeConfig } from "../js/photo-mode.js";
+import { DEFAULT_VOICE_NOTES_CONFIG, normalizeVoiceNotesConfig } from "../js/voice-notes.js";
+import { normalizeLanguage } from "../js/i18n.js";
 
 export const LOVE_LANGUAGES_50 = [
   { id: 1, lang: "English", code: "en", dir: "ltr", verified: true, phrase: "I love you" },
@@ -249,6 +255,8 @@ export const demoWebsite = {
     robloxSurprise: true,
     optionalSurprises: true,
     justUs: false,
+    bonusCorner: false,
+    voiceNotes: false,
     museum: true,
   },
   heartRose: {
@@ -289,6 +297,10 @@ export const demoWebsite = {
     ],
   },
   justUs: DEFAULT_JUST_US_CONFIG,
+  bonusCorner: DEFAULT_BONUS_CORNER_CONFIG,
+  voiceNotes: DEFAULT_VOICE_NOTES_CONFIG,
+  relationship: DEFAULT_RELATIONSHIP_CONFIG,
+  defaultLanguage: "en",
   tracks: {
     entry: { title: "Entry", src: "" },
     home: { title: "Home", src: "" },
@@ -456,6 +468,8 @@ export const demoWebsite = {
     closing: "Always yours,",
     signature: "",
     handwrittenNote: "",
+    displayMode: "typed",
+    handwritten: DEFAULT_HANDWRITTEN_CONFIG,
   },
   privacy: {
     isPrivateDraft: true,
@@ -539,6 +553,21 @@ export function normalizeWebsiteConfig(raw) {
     ...(raw?.justUs || {}),
     enabled: Boolean(merged.features.justUs && raw?.justUs?.enabled === true),
   });
+  merged.features.bonusCorner = raw?.features?.bonusCorner === true;
+  merged.bonusCorner = normalizeBonusCornerConfig({
+    ...(raw?.bonusCorner || {}),
+    enabled: Boolean(merged.features.bonusCorner && raw?.bonusCorner?.enabled === true),
+  });
+  merged.loveLetter.displayMode = normalizeLoveLetterMode(merged.loveLetter?.displayMode);
+  merged.loveLetter.handwritten = normalizeHandwrittenConfig(merged.loveLetter?.handwritten);
+  merged.features.voiceNotes = raw?.features?.voiceNotes === true;
+  merged.voiceNotes = normalizeVoiceNotesConfig({
+    ...(raw?.voiceNotes || {}),
+    enabled: Boolean(merged.features.voiceNotes && raw?.voiceNotes?.enabled === true),
+  });
+  merged.relationship = normalizeRelationshipConfig(raw?.relationship);
+  merged.defaultLanguage = normalizeLanguage(raw?.defaultLanguage);
+  merged.memories.photoMode = normalizePhotoModeConfig(raw?.memories?.photoMode);
   merged.metadata = {
     createdAt: merged.metadata?.createdAt || new Date().toISOString(),
     updatedAt: merged.metadata?.updatedAt || new Date().toISOString(),

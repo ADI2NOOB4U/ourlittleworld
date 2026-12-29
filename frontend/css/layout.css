@@ -1910,12 +1910,10 @@
 .template-card {
   display: flex;
   flex-direction: column;
-  border: 1px solid rgba(232, 196, 162, 0.2);
+  border: 1px solid var(--border-subtle, rgba(232, 196, 162, 0.2));
   border-radius: var(--radius-lg);
   overflow: hidden;
-  background: rgba(18, 10, 15, 0.58);
-  backdrop-filter: blur(14px) saturate(120%);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  background: var(--surface-paper, #191017);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 
@@ -3337,9 +3335,7 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  background: var(--surface-glass);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--surface-paper, #191017);
   transition: border-color var(--transition-fast), background-color var(--transition-fast);
 }
 

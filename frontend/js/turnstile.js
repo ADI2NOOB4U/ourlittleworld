@@ -60,10 +60,44 @@ export function createTurnstileWidget(container) {
   let localMock = false;
   let mountPromise = null;
 
+  function escapeHtml(raw) {
+    return String(raw || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   function renderFallback(message) {
     if (!container) return;
     container.hidden = false;
-    container.innerHTML = `<small class="field-hint">${message} <button type="button" class="text-button" data-turnstile-retry="true">Retry security check</button></small>`;
+    const safeText = String(message || "");
+    if (typeof document !== "undefined" && typeof document.createElement === "function") {
+      const small = document.createElement("small");
+      small.className = "field-hint";
+      small.append(document.createTextNode(`${safeText} `));
+      const retryBtn = document.createElement("button");
+      retryBtn.type = "button";
+      retryBtn.className = "text-button";
+      retryBtn.setAttribute("data-turnstile-retry", "true");
+      retryBtn.textContent = "Retry security check";
+      retryBtn.addEventListener("click", () => {
+        widgetId = null;
+        token = "";
+        configPromise = null;
+        mount();
+      }, { once: true });
+      small.append(retryBtn);
+      if (typeof container.replaceChildren === "function") {
+        container.replaceChildren(small);
+      } else {
+        container.innerHTML = "";
+        container.append?.(small);
+      }
+      return;
+    }
+    container.innerHTML = `<small class="field-hint">${escapeHtml(safeText)} <button type="button" class="text-button" data-turnstile-retry="true">Retry security check</button></small>`;
     if (typeof container.querySelector === "function") {
       const retryBtn = container.querySelector('[data-turnstile-retry="true"]');
       if (retryBtn) {

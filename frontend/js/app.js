@@ -39,6 +39,16 @@ import { initProposal, cancelProposal } from "./proposal.js";
 import { initFlowerGarden, cancelFlowerGarden } from "./flower-garden.js?v=2";
 import { initHeartRose, initOptionalSurprises } from "./extras.js";
 import { initJustUs } from "./just-us.js";
+import { renderHandwrittenLetterReader, normalizeLoveLetterMode } from "./handwritten-letter.js";
+import { initBonusCorner } from "./bonus-corner.js";
+import {
+  renderPublicPhotoShowcase,
+  createOverlayRevealElement,
+  renderCustomPhotoComposition,
+  normalizePhotoModeConfig,
+} from "./photo-mode.js";
+import { renderVoiceNotesPlayer } from "./voice-notes.js";
+import { initI18n, mountLanguageSelector, onLanguageChange } from "./i18n.js";
 import { initGlassBreakIntro } from "./glass-intro.js";
 import { initTouchHearts } from "./touch-hearts.js";
 import { trackEvent } from "./analytics.js";
@@ -69,7 +79,7 @@ const creatorSession = creatorAuth.getSession();
 const requestedDraftKey = params.get("draftKey");
 const creatorId = params.get("creator") || creatorSession?.id;
 const previewMode = params.get("mode") === "preview";
-const hasRomanticHash = /^#(our-story|memories|music|game-zone|memory-match|love-quiz|catch-hearts|unscramble-love|surprises|heart-rose|flower-garden|pose-camera|roblox-surprise|optional-surprises|just-us|surprise|love-letter)$/.test(window.location.hash);
+const hasRomanticHash = /^#(our-story|memories|music|voice-notes|game-zone|memory-match|love-quiz|catch-hearts|unscramble-love|surprises|heart-rose|flower-garden|pose-camera|roblox-surprise|optional-surprises|just-us|bonus-corner|surprise|love-letter)$/.test(window.location.hash);
 const hasPublicHash = /^#(feedback|contact|support)$/.test(window.location.hash);
 let inLandingMode = !isPublishedView && !editorMode && !previewMode && !requestedDraftKey && !params.get("creator") && viewParam !== "world" && (!hasRomanticHash || hasPublicHash);
 const draftKey = requestedDraftKey || (creatorId
@@ -552,8 +562,48 @@ function renderStoryTimeline() {
 function renderMemoriesGallery() {
   const gallery = document.querySelector("#memories-gallery");
   if (!gallery) return;
+  const pm = normalizePhotoModeConfig(config.memories?.photoMode);
   const layout = config.memories?.layout || "grid";
   gallery.dataset.layout = layout;
+  gallery.dataset.photoTemplate = pm.selectedTemplate || "";
+
+  const overlayMount = document.querySelector("#photo-mode-overlay-mount");
+  if (overlayMount) {
+    const hasOverlay = pm.selectedTemplate === "two-picture-overlay" || pm.selectedTemplate === "secret-reveal";
+    if (hasOverlay) {
+      overlayMount.hidden = false;
+      overlayMount.replaceChildren();
+      const loadAndMount = async () => {
+        const mainSrc = pm.overlay.mainUrl || (pm.overlay.mainMediaId ? await getMediaUrl(pm.overlay.mainMediaId).catch(() => "") : "");
+        const overlaySrc = pm.overlay.overlayUrl || (pm.overlay.overlayMediaId ? await getMediaUrl(pm.overlay.overlayMediaId).catch(() => "") : "");
+        overlayMount.replaceChildren(createOverlayRevealElement({
+          overlayConfig: pm.overlay,
+          mainSrc: mainSrc ? sanitizeSafeImageUrl(mainSrc) || mainSrc : "",
+          overlaySrc: overlaySrc ? sanitizeSafeImageUrl(overlaySrc) || overlaySrc : "",
+          isDemo: !mainSrc && !overlaySrc,
+        }));
+      };
+      void loadAndMount();
+    } else {
+      overlayMount.replaceChildren();
+      overlayMount.hidden = true;
+    }
+  }
+
+  const customMount = document.querySelector("#photo-mode-custom-mount");
+  if (customMount) {
+    if (pm.selectedTemplate === "custom-creation" && pm.customLayers.length) {
+      renderCustomPhotoComposition({
+        mount: customMount,
+        layers: pm.customLayers,
+        background: pm.customBackground,
+        getMediaUrl,
+      });
+    } else {
+      customMount.replaceChildren();
+      customMount.hidden = true;
+    }
+  }
 
   const items = config.memories?.items || [];
   if (!items.length) {
@@ -941,6 +991,10 @@ function isActivityEnabled(route) {
       return Boolean(config.features.optionalSurprises && config.optionalSurprises?.enabled !== false);
     case "just-us":
       return Boolean(config.features.justUs && config.justUs?.enabled === true);
+    case "bonus-corner":
+      return Boolean(config.features.bonusCorner && config.bonusCorner?.enabled === true);
+    case "voice-notes":
+      return Boolean(config.features.voiceNotes && config.voiceNotes?.enabled === true && config.voiceNotes?.items?.length);
     case "surprise":
       return Boolean(config.features.surprise && config.features.proposal && config.proposal?.enabled);
     default:
@@ -971,6 +1025,8 @@ function activeTabIds() {
     || isActivityEnabled("roblox-surprise")
     || isActivityEnabled("optional-surprises")
     || isActivityEnabled("just-us")
+    || isActivityEnabled("bonus-corner")
+    || isActivityEnabled("voice-notes")
   );
 
   return config.tabs
@@ -1059,6 +1115,8 @@ function renderWebsite() {
   const robloxCard = document.querySelector("#roblox-card");
   const optionalCard = document.querySelector("#optional-surprises-card");
   const justUsCard = document.querySelector("#just-us-card");
+  const bonusCornerCard = document.querySelector("#bonus-corner-card");
+  if (bonusCornerCard) bonusCornerCard.hidden = !isActivityEnabled("bonus-corner");
   if (memoryCard) memoryCard.hidden = !config.features.memoryGame;
   if (quizCard) quizCard.hidden = !config.features.loveQuiz;
   if (catchCard) catchCard.hidden = !config.features.catchHearts;
@@ -1158,6 +1216,34 @@ function renderWebsite() {
         note.textContent = config.loveLetter.handwrittenNote || "";
         note.hidden = !config.loveLetter.handwrittenNote;
       }
+      const mode = normalizeLoveLetterMode(config.loveLetter.displayMode);
+      const letterSheet = document.querySelector("#letter-sheet");
+      const letterStage = document.querySelector("#letter-envelope-stage");
+      const hwMount = document.querySelector("#handwritten-letter-mount");
+      const hasHwPages = Boolean(config.loveLetter.handwritten?.pages?.length);
+      const showTyped = mode === "typed" || mode === "both" || (mode === "handwritten" && !hasHwPages);
+      const showHw = (mode === "handwritten" || mode === "both") && hasHwPages;
+      if (!showTyped && showHw) {
+        if (letterSheet) letterSheet.hidden = true;
+        if (letterStage) letterStage.hidden = true;
+      } else if (editorMode) {
+        if (letterSheet) letterSheet.hidden = false;
+        if (letterStage) letterStage.hidden = true;
+      } else if (letterStage && letterSheet && letterSheet.hidden) {
+        letterStage.hidden = false;
+      }
+      if (hwMount) {
+        if (showHw) {
+          renderHandwrittenLetterReader({
+            mount: hwMount,
+            config: config.loveLetter.handwritten,
+            getMediaUrl,
+          });
+        } else {
+          hwMount.replaceChildren();
+          hwMount.hidden = true;
+        }
+      }
     } else {
       if (eyebrow) eyebrow.textContent = tab.eyebrow;
       if (heading) heading.textContent = tab.title;
@@ -1205,6 +1291,36 @@ function renderWebsite() {
       window.location.hash = "#surprises";
     },
   });
+
+  initBonusCorner({
+    mount: document.querySelector("#bonus-corner-mount"),
+    config: {
+      ...(config.bonusCorner || {}),
+      enabled: Boolean(config.features.bonusCorner && config.bonusCorner?.enabled === true),
+    },
+    websiteKey: draftKey,
+  });
+
+  renderVoiceNotesPlayer({
+    mount: document.querySelector("#voice-notes-mount"),
+    config: {
+      ...(config.voiceNotes || {}),
+      enabled: Boolean(config.features.voiceNotes && config.voiceNotes?.enabled === true),
+    },
+    getMediaUrl,
+  });
+
+  const publicPhotoShowcaseMount = document.querySelector("#lp-photo-templates-mount");
+  if (publicPhotoShowcaseMount && !publicPhotoShowcaseMount.dataset.mounted) {
+    publicPhotoShowcaseMount.dataset.mounted = "1";
+    renderPublicPhotoShowcase({
+      mount: publicPhotoShowcaseMount,
+      onUseTemplate: () => {
+        const signupBtn = document.querySelector('[data-action="create-world"]');
+        if (signupBtn) signupBtn.click();
+      },
+    });
+  }
 
   // Proposal
   const proposalMount = document.querySelector("#proposal-mount");
@@ -1395,7 +1511,14 @@ function refreshEntryState({ showPlatformClose = false } = {}) {
 }
 
 initMusic(config.tracks, config.playlist);
+const i18nScope = isPublishedView && (config.id || draftKey) ? (config.id || draftKey) : "global";
+initI18n({ scope: i18nScope, defaultLanguage: config.defaultLanguage || "en" });
+mountLanguageSelector(document.querySelector("#olw-lang-switcher"), { scope: i18nScope });
 const tabIds = renderWebsite();
+onLanguageChange(() => {
+  // Re-render system UI labels without touching saved config, drafts, or user text
+  if (!inLandingMode) renderWebsite();
+});
 cinematicEngine.applyPage(tabIds[0] || "home", { transition: false });
 
 initLanding({

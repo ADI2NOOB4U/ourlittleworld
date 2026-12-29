@@ -7,21 +7,24 @@
   <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/public-pages.css">
+  <link rel="stylesheet" href="/css/i18n.css?v=1">
 </head>
 <body class="public-legal-page">
   <main style="max-width: 780px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; line-height: 1.65;">
     <p><a href="/">← Back to Our Little World</a></p>
-    <h1>Terms &amp; Conditions</h1>
-    <p><strong>Last reviewed:</strong> December 28, 2026 · <em>Draft prepared for professional legal review.</em></p>
+    <div id="legal-lang-switcher" style="display:flex;justify-content:flex-end;margin-bottom:0.5rem;"></div>
+    <h1 data-i18n="legal.terms">Terms &amp; Conditions</h1>
+    <p><strong>Last reviewed:</strong> December 29, 2026 · <em>Draft prepared for qualified Indian legal review.</em></p>
 
     <h2>1. User Responsibilities &amp; Account Security</h2>
     <p>You are responsible for safeguarding your login credentials, email access, and any website passcode you share privately. Resetting your password revokes all active sessions across devices.</p>
 
-    <h2>2. Ownership &amp; Uploaded Content</h2>
-    <p>You retain full ownership of all original photos, audio, artwork, and writing you upload. Uploading content does <strong>not</strong> transfer ownership to Our Little World. You grant us only the limited rights necessary to store, process, secure, and display your content according to your privacy and publishing settings. You must own or have permission to upload any third-party media or music.</p>
+    <h2>2. Ownership, Uploaded Content &amp; Voice Notes</h2>
+    <p>You retain full ownership of all original photos, handwritten letters, PDFs, voice notes, audio, artwork, and writing you upload. Uploading content does <strong>not</strong> transfer ownership to Our Little World. You grant us only the limited rights necessary to store, process, secure, and display your content according to your privacy and publishing settings. You must own or have permission from every identifiable person whose voice, image, or work appears in your uploads (including copyright and performer rights).</p>
+    <p><strong>No unauthorized recording or voice manipulation:</strong> You may not upload non-consensual recordings of private conversations, secret recordings, voice impersonations, or deceptive voice clones. Our Little World does not provide call recording, voice cloning, speaker identification, or automatic transcription.</p>
 
     <h2>3. Publishing, Sharing &amp; Platform Limitations</h2>
-    <p>You are responsible for the content you publish and who receives your links or passcodes. All uploaded images are subject to our 10-day automatic deletion policy described in our <a href="/privacy.html">Privacy Policy</a>. The service is provided on an as-available basis using third-party cloud infrastructure.</p>
+    <p>You are responsible for the content you publish and who receives your links or passcodes. Ordinary uploaded images are subject to our 10-day automatic deletion policy; handwritten letter keepsakes and voice notes are retained until deleted by the creator, as detailed in our <a href="/privacy.html">Privacy Policy</a>. Nothing in these Terms waives statutory rights or makes unlawful conduct permissible. The service is provided on an as-available basis using third-party cloud infrastructure.</p>
 
     <h2>4. Suspension, Termination &amp; Content Removal</h2>
     <p>All content must follow our <a href="/community-guidelines.html">Community Guidelines</a>. We may remove violating content, unpublish websites, suspend accounts, or terminate accounts for violations or security risks. See our <a href="/content-rules.html">Content Removal &amp; Reporting Policy</a> for reporting and appeals.</p>
@@ -32,8 +35,18 @@
     <h2>6. Limitation of Liability &amp; Contact</h2>
     <p>To the extent permitted by applicable law, Our Little World is not liable for indirect or consequential damages, temporary outages, or loss of images past the 10-day retention period. <strong>Owner input required:</strong> A verified legal/support contact address and governing-law clause must be supplied by AMIGO before broader public launch.</p>
 
+    <section lang="hi" style="margin-top:2rem;padding-top:1.5rem;border-top:1px solid rgba(255,255,255,0.16);">
+      <h2>नियम और शर्तें (हिन्दी अनुवाद)</h2>
+      <p data-i18n="legal.translationNotice">यह हिन्दी संस्करण संबंधित अंग्रेज़ी नीति का अनुवाद है। दोनों संस्करण समन्वित रखे जाते हैं; किसी भी अंतर की स्थिति में, योग्य कानूनी समीक्षा तक अंग्रेज़ी पाठ मान्य होगा।</p>
+      <p>आप अपनी अपलोड की गई सामग्री के स्वामी बने रहते हैं। बिना अनुमति किसी व्यक्ति की आवाज़, कॉल या निजी बातचीत रिकॉर्ड/अपलोड करना, वॉइस क्लोनिंग, प्रतिरूपण और कॉपीराइट उल्लंघन सख़्त वर्जित हैं। ये शर्तें किसी वैधानिक अधिकार को समाप्त नहीं करतीं। सत्यापित कानूनी संपर्क और लागू कानून क्लॉज़ AMIGO द्वारा जोड़े जाने शेष हैं।</p>
+    </section>
     <hr>
     <p><a href="/privacy.html">Privacy Policy</a> · <a href="/cookies.html">Cookie Policy</a> · <a href="/community-guidelines.html">Community Guidelines</a> · <a href="/content-rules.html">Content Removal &amp; Reporting</a> · © 2026 AMIGO</p>
   </main>
+  <script type="module">
+    import { initI18n, mountLanguageSelector } from '/js/i18n.js';
+    initI18n({ scope: 'global' });
+    mountLanguageSelector(document.querySelector('#legal-lang-switcher'), { scope: 'global' });
+  </script>
 </body>
 </html>

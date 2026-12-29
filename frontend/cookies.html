@@ -7,11 +7,13 @@
   <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/public-pages.css">
+  <link rel="stylesheet" href="/css/i18n.css?v=1">
 </head>
 <body class="public-legal-page">
   <main style="max-width: 780px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; line-height: 1.65;">
     <p><a href="/">← Back to Our Little World</a></p>
-    <h1>Cookie Policy</h1>
+    <div id="legal-lang-switcher" style="display:flex;justify-content:flex-end;margin-bottom:0.5rem;"></div>
+    <h1 data-i18n="legal.cookies">Cookie Policy</h1>
     <p><strong>Policy version:</strong> <code>2026-12-28</code> · <em>Draft prepared for professional legal review.</em></p>
 
     <h2>1. Essential First-Party Cookies</h2>
@@ -62,8 +64,18 @@
     <h2>4. Managing Preferences</h2>
     <p>You can review or reset your consent notice at any time using the <strong>Cookie Preferences</strong> link in the website footer, or clear cookies through your browser settings. Disabling essential cookies will prevent login and protected media from functioning.</p>
 
+    <section lang="hi" style="margin-top:2rem;padding-top:1.5rem;border-top:1px solid rgba(255,255,255,0.16);">
+      <h2>कुकी नीति (हिन्दी अनुवाद)</h2>
+      <p data-i18n="legal.translationNotice">यह हिन्दी संस्करण संबंधित अंग्रेज़ी नीति का अनुवाद है। दोनों संस्करण समन्वित रखे जाते हैं; किसी भी अंतर की स्थिति में, योग्य कानूनी समीक्षा तक अंग्रेज़ी पाठ मान्य होगा।</p>
+      <p>हम केवल आवश्यक फ़र्स्ट-पार्टी कुकीज़ (<code>olw_session</code>, <code>olw_csrf</code>, <code>olw_wu_&lt;id&gt;</code>, <code>olw_consent</code>) का उपयोग करते हैं। माइक्रोफ़ोन की अनुमति कुकी नहीं है और रिकॉर्डिंग सहमति से अलग है। नीचे फ़ूटर में <strong>Cookie Preferences</strong> से आप कभी भी अपनी सहमति देख सकते हैं।</p>
+    </section>
     <hr>
     <p><a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms &amp; Conditions</a> · <a href="/community-guidelines.html">Community Guidelines</a> · <a href="/content-rules.html">Content Removal &amp; Reporting</a> · © 2026 AMIGO</p>
   </main>
+  <script type="module">
+    import { initI18n, mountLanguageSelector } from '/js/i18n.js';
+    initI18n({ scope: 'global' });
+    mountLanguageSelector(document.querySelector('#legal-lang-switcher'), { scope: 'global' });
+  </script>
 </body>
 </html>

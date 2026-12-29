@@ -632,13 +632,11 @@
    SIGNATURE INTERACTIVE DEMONSTRATION SANDBOX
    ========================================================= */
 .demo-sandbox {
-  border: 1px solid rgba(232, 196, 162, 0.24);
-  border-radius: var(--radius-xl);
-  background: rgba(18, 10, 15, 0.64);
-  backdrop-filter: blur(18px) saturate(125%);
-  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  border: 1px solid var(--border-strong, rgba(232, 196, 162, 0.24));
+  border-radius: var(--radius-lg, 1.25rem);
+  background: var(--surface-paper, #191017);
   overflow: hidden;
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-md);
 }
 
 .demo-sandbox-top {
@@ -861,17 +859,15 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: clamp(1.1rem, 3vw, 1.85rem);
-  border: 1px solid rgba(232, 196, 162, 0.18);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
   border-radius: var(--radius-md);
-  background: rgba(18, 10, 15, 0.58);
-  backdrop-filter: blur(14px) saturate(120%);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  background: var(--surface-paper, #191017);
   transition: border-color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .cap-block:hover {
   border-color: var(--border-strong);
-  background: rgba(28, 16, 24, 0.68);
+  background: var(--bg-elevated, #1d131b);
 }
 
 .cap-block.is-feature {
@@ -954,11 +950,9 @@
 .steps-progression {
   display: grid;
   grid-template-columns: 1fr;
-  border: 1px solid rgba(232, 196, 162, 0.2);
+  border: 1px solid var(--border-subtle, rgba(232, 196, 162, 0.2));
   border-radius: var(--radius-lg);
-  background: rgba(12, 7, 10, 0.56);
-  backdrop-filter: blur(12px) saturate(120%);
-  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  background: var(--surface-paper, #191017);
   overflow: hidden;
 }
 
@@ -1012,12 +1006,8 @@
    EMOTIONAL BRAND STORY
    ========================================================= */
 .brand-story-band {
-  border-block: 1px solid rgba(232, 196, 162, 0.16);
-  background:
-    radial-gradient(ellipse 60% 70% at 50% 50%, rgba(214, 69, 96, 0.14), transparent 72%),
-    rgba(16, 9, 13, 0.54);
-  backdrop-filter: blur(14px) saturate(120%);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  border-block: 1px solid var(--border-subtle, rgba(232, 196, 162, 0.16));
+  background: var(--bg-secondary, #160e14);
 }
 
 .brand-story-inner {

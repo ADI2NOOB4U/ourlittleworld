@@ -15,6 +15,8 @@ export function publicMediaMetadata(row) {
     height: row.height ? Number(row.height) : null,
     processingStatus: row.processing_status || 'ready',
     visibility: row.visibility || 'private',
+    mediaPurpose: row.media_purpose || 'general',
+    retentionExempt: row.media_purpose === 'handwritten_letter',
     isVariant: Boolean(row.is_variant),
     parentMediaId: row.parent_media_id || null,
     createdAt: row.created_at,
@@ -34,11 +36,14 @@ export async function createWebsiteMedia({
   height = null,
   processingStatus = 'ready',
   visibility = 'private',
+  mediaPurpose = 'general',
   isVariant = false,
   parentMediaId = null,
 }) {
   const id = crypto.randomUUID();
-  const isImage = category === 'image';
+  const safePurpose = ['handwritten_letter', 'voice_note'].includes(mediaPurpose) ? mediaPurpose : 'general';
+  const isRetentionExempt = safePurpose === 'handwritten_letter' || safePurpose === 'voice_note' || category === 'voice-notes';
+  const isImage = category === 'images' && !isRetentionExempt;
   const retentionExpiresAt = isImage
     ? new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 23).replace('T', ' ')
     : null;
@@ -52,14 +57,21 @@ export async function createWebsiteMedia({
       checksumSha256, width, height, processingStatus, visibility, isVariant ? 1 : 0, parentMediaId,
     ],
   );
-  if (retentionExpiresAt) {
+  if (isRetentionExempt) {
+    // Best-effort until migration 015 adds media_purpose in production
+    await dbPool.execute(
+      'UPDATE website_media SET media_purpose = ?, retention_expires_at = NULL WHERE id = ?',
+      [safePurpose, id],
+    ).catch(() => {});
+  } else if (retentionExpiresAt) {
     // Best-effort until migration 013 adds retention_expires_at in production
     await dbPool.execute(
       'UPDATE website_media SET retention_expires_at = ? WHERE id = ?',
       [retentionExpiresAt, id],
     ).catch(() => {});
   }
-  return findPrivateMedia(id, ownerId);
+  const created = await findPrivateMedia(id, ownerId);
+  return created ? { ...created, media_purpose: safePurpose } : null;
 }
 
 export async function findPrivateMedia(id, ownerId) {

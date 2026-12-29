@@ -1,0 +1,73 @@
+/* Bilingual English / Hindi typography and compact language switcher */
+html[lang="hi"] body {
+  font-family: "Noto Sans Devanagari", "DM Sans", system-ui, -apple-system, sans-serif;
+  line-height: 1.68;
+}
+
+html[lang="hi"] h1,
+html[lang="hi"] h2,
+html[lang="hi"] h3 {
+  font-family: "Noto Sans Devanagari", "Cormorant Garamond", Georgia, serif;
+  line-height: 1.32;
+}
+
+.olw-lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--border-strong, rgba(232, 196, 162, 0.28));
+  background: var(--bg-header, rgba(20, 11, 18, 0.82));
+}
+
+.olw-lang-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-primary, rgba(253, 246, 240, 0.9));
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.32rem 0.68rem;
+  border-radius: var(--radius-pill, 999px);
+  cursor: pointer;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.olw-lang-btn.is-active {
+  background: var(--accent-primary, #c93a56);
+  color: var(--accent-primary-text, #fffaf5);
+}
+
+.olw-lang-btn:focus-visible {
+  outline: 2px solid #e8c4a2;
+  outline-offset: 2px;
+}
+
+.olw-lang-mount {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+/* Floating compact corner switcher for pages without a custom header slot */
+.olw-lang-corner {
+  position: fixed;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 900;
+}
+
+@media (max-width: 480px) {
+  .olw-lang-btn {
+    min-height: 36px;
+    padding: 0.32rem 0.56rem;
+    font-size: 0.75rem;
+  }
+  html[lang="hi"] .entry-button,
+  html[lang="hi"] .btn-ghost {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
+  }
+}
