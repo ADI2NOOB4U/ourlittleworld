@@ -42,7 +42,25 @@ function listHtmlFiles(dir) {
   });
 }
 
-test('built HTML local src and href targets exist in dist', () => {
+function listFilesByExtension(dir, extension) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) return listFilesByExtension(fullPath, extension);
+    return entry.isFile() && entry.name.toLowerCase().endsWith(extension) ? [fullPath] : [];
+  });
+}
+
+function resolveLocalTarget(sourcePath, value) {
+  if (!value || value.startsWith('#')) return null;
+  const target = new URL(value, `https://dist.invalid/${path.relative(DIST_DIR, sourcePath).replace(/\\/g, '/')}`);
+  if (target.origin !== 'https://dist.invalid') return null;
+  const targetPath = decodeURIComponent(target.pathname).replace(/^\/+/, '');
+  if (targetPath.startsWith('#')) return null;
+  const resolved = path.resolve(DIST_DIR, targetPath);
+  return resolved.startsWith(`${DIST_DIR}${path.sep}`) || resolved === DIST_DIR ? resolved : null;
+}
+
+test('built HTML and CSS local asset targets exist in dist', () => {
   execFileSync(process.execPath, [path.join(REPO_ROOT, 'scripts', 'build-dist.mjs')], {
     cwd: REPO_ROOT,
     stdio: 'pipe',
@@ -51,19 +69,29 @@ test('built HTML local src and href targets exist in dist', () => {
   const missing = [];
   for (const htmlFile of listHtmlFiles(DIST_DIR)) {
     const html = fs.readFileSync(htmlFile, 'utf8');
-    const relativeHtml = path.relative(DIST_DIR, htmlFile).replace(/\\/g, '/');
-    const attributes = html.matchAll(/\b(?:src|href)\s*=\s*(["'])(.*?)\1/gi);
+    const attributes = html.matchAll(/\b(src|href|srcset|poster)\s*=\s*(["'])(.*?)\2/gi);
 
-    for (const [, , value] of attributes) {
-      if (!value || value.startsWith('#')) continue;
-      const target = new URL(value, `https://dist.invalid/${relativeHtml}`);
-      if (target.origin !== 'https://dist.invalid') continue;
-      const targetPath = decodeURIComponent(target.pathname);
-      const relativeTarget = targetPath.replace(/^\/+/, '');
-      const resolved = path.resolve(DIST_DIR, relativeTarget);
-      if (!resolved.startsWith(`${DIST_DIR}${path.sep}`) && resolved !== DIST_DIR) continue;
-      if (!fs.existsSync(resolved)) {
-        missing.push(`${relativeHtml} -> ${value}`);
+    for (const [, name, , rawValue] of attributes) {
+      const values = name.toLowerCase() === 'srcset'
+        ? rawValue.split(',').map((candidate) => candidate.trim().split(/\s+/)[0])
+        : [rawValue];
+      for (const value of values) {
+        const resolved = resolveLocalTarget(htmlFile, value);
+        if (resolved && !fs.existsSync(resolved)) {
+          missing.push(`${path.relative(DIST_DIR, htmlFile).replace(/\\/g, '/')} -> ${value}`);
+        }
+      }
+    }
+  }
+
+  for (const cssFile of listFilesByExtension(DIST_DIR, '.css')) {
+    const css = fs.readFileSync(cssFile, 'utf8');
+    for (const [, value] of css.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/gi)) {
+      const cssValue = value.trim();
+      if (decodeURIComponent(cssValue).startsWith('#')) continue;
+      const resolved = resolveLocalTarget(cssFile, cssValue);
+      if (resolved && !fs.existsSync(resolved)) {
+        missing.push(`${path.relative(DIST_DIR, cssFile).replace(/\\/g, '/')} -> ${cssValue}`);
       }
     }
   }
