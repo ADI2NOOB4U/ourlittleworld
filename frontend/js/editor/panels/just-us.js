@@ -1,4 +1,5 @@
 import { normalizeJustUsConfig } from "../../just-us.js";
+import { t } from "../../i18n.js";
 
 export function createJustUsPanel({
   config,
@@ -18,7 +19,7 @@ export function createJustUsPanel({
     const ju = config.justUs;
 
     const enableCheck = makeCheckbox(
-      "Enable Just Us optional section (off by default)",
+      t("editor.justUs.enable"),
       Boolean(config.features?.justUs && ju.enabled),
       (checked) => {
         config.features = config.features || {};
@@ -35,7 +36,7 @@ export function createJustUsPanel({
 
     const intro = el("p", {
       className: "editor-section-note",
-      textContent: "Tasteful, non-explicit couples corner. Private Open When notes are stripped from public website payloads. No intimate photo uploads are supported.",
+      textContent: t("editor.justUs.intro"),
     });
 
     if (!config.features?.justUs || !ju.enabled) {
@@ -46,17 +47,17 @@ export function createJustUsPanel({
     }
 
     const levelSection = el("div", { className: "studio-card" }, [
-      el("h3", { textContent: "Content Levels" }),
-      makeCheckbox("Level 1: Sweet (affectionate romantic messages)", ju.levels.sweet, (checked) => {
+      el("h3", { textContent: t("editor.justUs.levels") }),
+      makeCheckbox(t("editor.justUs.sweet"), ju.levels.sweet, (checked) => {
         ju.levels.sweet = checked;
         scheduleUpdate({ immediateSave: false });
       }),
-      makeCheckbox("Level 2: Flirty (playful teasing & flirtation)", ju.levels.flirty, (checked) => {
+      makeCheckbox(t("editor.justUs.flirty"), ju.levels.flirty, (checked) => {
         ju.levels.flirty = checked;
         scheduleUpdate({ immediateSave: false });
       }),
       makeCheckbox(
-        "Self-declared 18+ confirmation (required for Level 3 — NOT verified age)",
+        t("editor.justUs.ageConfirmation"),
         ju.creatorAgeConfirmed,
         (checked) => {
           ju.creatorAgeConfirmed = checked;
@@ -66,7 +67,7 @@ export function createJustUsPanel({
         },
       ),
       makeCheckbox(
-        "Level 3: Spicy but tasteful (non-graphic; recipient must separately opt in)",
+        t("editor.justUs.spicy"),
         ju.levels.spicy && ju.creatorAgeConfirmed,
         (checked) => {
           if (checked && !ju.creatorAgeConfirmed) {
@@ -81,12 +82,12 @@ export function createJustUsPanel({
     ]);
 
     const identityCard = el("div", { className: "studio-card" }, [
-      el("h3", { textContent: "Section Heading" }),
-      makeField("Title", makeTextInput("st-ju-title", ju.title, "Just Us", (v) => {
+      el("h3", { textContent: t("editor.justUs.heading") }),
+      makeField(t("editor.justUs.title"), makeTextInput("st-ju-title", ju.title, t("editor.form.justUsTitlePlaceholder"), (v) => {
         ju.title = v;
         scheduleUpdate({ immediateSave: false });
       })),
-      makeField("Subtitle", makeTextarea("st-ju-sub", ju.subtitle, 2, "A quiet corner for the two of us.", (v) => {
+      makeField(t("editor.justUs.subtitle"), makeTextarea("st-ju-sub", ju.subtitle, 2, t("editor.form.justUsSubtitlePlaceholder"), (v) => {
         ju.subtitle = v;
         scheduleUpdate({ immediateSave: false });
       })),
@@ -94,22 +95,22 @@ export function createJustUsPanel({
 
     const openWhenList = el("div", { className: "studio-list" }, ju.openWhenNotes.map((note, idx) => (
       el("div", { className: "studio-card" }, [
-        makeField("Title", makeTextInput(`st-ju-ow-t-${idx}`, note.title, "Open when...", (v) => {
+        makeField(t("editor.justUs.title"), makeTextInput(`st-ju-ow-t-${idx}`, note.title, t("editor.form.openWhenPlaceholder"), (v) => {
           note.title = v;
           scheduleUpdate({ immediateSave: false });
         })),
-        makeField("Message", makeTextarea(`st-ju-ow-m-${idx}`, note.message, 2, "Write a romantic note...", (v) => {
+        makeField(t("editor.justUs.message"), makeTextarea(`st-ju-ow-m-${idx}`, note.message, 2, t("editor.form.romanticNotePlaceholder"), (v) => {
           note.message = v;
           scheduleUpdate({ immediateSave: false });
         })),
-        makeCheckbox("Keep private (never expose on public site)", note.isPrivate, (checked) => {
+        makeCheckbox(t("editor.justUs.keepPrivate"), note.isPrivate, (checked) => {
           note.isPrivate = checked;
           scheduleUpdate({ immediateSave: false });
         }),
         el("button", {
           type: "button",
           className: "entry-button studio-danger-btn",
-          textContent: "Remove note",
+          textContent: t("editor.justUs.removeNote"),
           onClick: () => {
             ju.openWhenNotes.splice(idx, 1);
             scheduleUpdate({ immediateSave: false });
@@ -120,12 +121,12 @@ export function createJustUsPanel({
     )));
 
     const openWhenCard = el("div", { className: "studio-card" }, [
-      el("h3", { textContent: "Open When Notes" }),
+      el("h3", { textContent: t("editor.justUs.openWhenTitle") }),
       openWhenList,
       el("button", {
         type: "button",
         className: "entry-button",
-        textContent: "+ Add Open When Note",
+        textContent: t("editor.justUs.addNote"),
         onClick: () => {
           ju.openWhenNotes.push({
             id: `ow-${Date.now().toString(36)}`,
@@ -141,17 +142,17 @@ export function createJustUsPanel({
     ]);
 
     const listsCard = el("div", { className: "studio-card" }, [
-      el("h3", { textContent: "Messages & Date Night Ideas" }),
+      el("h3", { textContent: t("editor.justUs.messagesDates") }),
       makeField(
-        "Custom couple messages (one per line)",
-        makeTextarea("st-ju-msgs", ju.customMessages.join("\n"), 3, "Write one message per line...", (v) => {
+        t("editor.justUs.customMessages"),
+        makeTextarea("st-ju-msgs", ju.customMessages.join("\n"), 3, t("editor.form.messageLinesPlaceholder"), (v) => {
           ju.customMessages = v.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
           scheduleUpdate({ immediateSave: false });
         }),
       ),
       makeField(
-        "Date Night Spinner ideas (one per line)",
-        makeTextarea("st-ju-dates", ju.dateNightIdeas.join("\n"), 4, "Write one date idea per line...", (v) => {
+        t("editor.justUs.dateIdeas"),
+        makeTextarea("st-ju-dates", ju.dateNightIdeas.join("\n"), 4, t("editor.form.dateIdeaLinesPlaceholder"), (v) => {
           ju.dateNightIdeas = v.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
           scheduleUpdate({ immediateSave: false });
         }),

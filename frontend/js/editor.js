@@ -1,5 +1,6 @@
 import {
   themePresets,
+  demoWebsite,
   MUSIC_SECTIONS,
   normalizeWebsiteConfig,
   validateImportedConfig,
@@ -19,7 +20,7 @@ import {
   saveDraftToStorage,
 } from "./storage.js";
 import { getApiBase } from "./api-base.js";
-import { previewTrack, stopPreview, setPlaylistConfig } from "./music.js";
+import { pauseMusicForEmbed, previewTrack, stopPreview, setPlaylistConfig } from "./music.js";
 import { renderQrToCanvas, downloadQrPng } from "./qr-code.js";
 import { createAnimationsPanel } from "./editor/panels/animations.js";
 import { createJustUsPanel } from "./editor/panels/just-us.js";
@@ -33,7 +34,7 @@ import {
 import { createPhotoModeEditorSection, normalizePhotoModeConfig } from "./photo-mode.js";
 import { createVoiceNotesEditorSection, normalizeVoiceNotesConfig } from "./voice-notes.js";
 import { normalizeLanguage, t } from "./i18n.js";
-import { parseMediaEmbed, renderMediaEmbed } from "./embeds.js";
+import { renderMediaEmbed } from "./embeds.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -81,6 +82,32 @@ const EDITOR_GROUPS = [
     ],
   },
 ];
+
+const EDITOR_GROUP_KEYS = {
+  General: "general",
+  Personalization: "personalization",
+  Interactive: "interactive",
+  Settings: "settings",
+};
+
+const EDITOR_TAB_KEYS = {
+  identity: "identity",
+  home: "home",
+  story: "story",
+  memories: "memories",
+  music: "music",
+  "voice-notes": "voiceNotes",
+  letter: "letter",
+  dates: "dates",
+  appearance: "appearance",
+  animations: "animations",
+  games: "games",
+  surprises: "surprises",
+  "just-us": "justUs",
+  "bonus-corner": "bonusCorner",
+  privacy: "privacy",
+  settings: "settings",
+};
 
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
@@ -226,12 +253,12 @@ export function initEditor({
     if (!backButton) return;
     if (sectionHistory.length > 1) {
       const prevId = sectionHistory[sectionHistory.length - 2];
-      const prevTitle = RENDERERS[prevId]?.title || "Previous";
-      backButton.textContent = `← ${prevTitle}`;
-      backButton.setAttribute("aria-label", `Back to ${prevTitle}`);
+      const prevTitle = t(`editor.tabs.${EDITOR_TAB_KEYS[prevId]}`) || RENDERERS[prevId]?.title || "Previous";
+      backButton.textContent = t("editor.backToSection", { section: prevTitle });
+      backButton.setAttribute("aria-label", t("editor.backToSectionAria", { section: prevTitle }));
     } else {
-      backButton.textContent = "← Back";
-      backButton.setAttribute("aria-label", "Exit Creator Studio");
+      backButton.textContent = t("editor.back");
+      backButton.setAttribute("aria-label", t("editor.exit"));
     }
   }
 
@@ -262,7 +289,7 @@ export function initEditor({
   function showUnsavedGuard() {
     return new Promise((resolve) => {
       const backdrop = el("div", { className: "unsaved-guard-backdrop", role: "dialog", "aria-modal": "true" });
-      const title = el("h3", { textContent: activeUploads > 0 ? "Upload still in progress" : "Unsaved changes" });
+      const title = el("h3", { textContent: t(activeUploads > 0 ? "editor.ui.uploadDialog" : "editor.ui.unsavedDialog") });
       const desc = el("p", {
         textContent: activeUploads > 0
           ? "A media upload is still finishing. Leaving now may interrupt it."
@@ -273,9 +300,9 @@ export function initEditor({
         resolve(choice);
       };
       const actions = el("div", { className: "unsaved-guard-actions" }, [
-        el("button", { type: "button", className: "btn-ghost", textContent: "Leave without saving", onClick: () => finish("leave") }),
-        el("button", { type: "button", className: "editor-reset", textContent: "Continue editing", onClick: () => finish("stay") }),
-        el("button", { type: "button", className: "entry-button", textContent: "Save and leave", onClick: () => finish("save") }),
+        el("button", { type: "button", className: "btn-ghost", textContent: t("editor.ui.leaveWithoutSaving"), onClick: () => finish("leave") }),
+        el("button", { type: "button", className: "editor-reset", textContent: t("editor.ui.continueEditing"), onClick: () => finish("stay") }),
+        el("button", { type: "button", className: "entry-button", textContent: t("editor.ui.saveAndLeave"), onClick: () => finish("save") }),
       ]);
       const dialog = el("div", { className: "unsaved-guard-dialog" }, [title, desc, actions]);
       backdrop.append(dialog);
@@ -391,7 +418,7 @@ export function initEditor({
   function syncPublishHeaderBtn() {
     if (!publishBtn) return;
     const isPub = config.publishing?.status === "published";
-    publishBtn.textContent = isPub ? "Published" : "Publish";
+    publishBtn.textContent = t(isPub ? "dashboard.published" : "editor.publish");
     publishBtn.setAttribute("aria-pressed", String(isPub));
   }
 
@@ -422,7 +449,7 @@ export function initEditor({
         shareInfo.portableUrl = published.publicUrl;
         config.publishing.publishedUrl = published.publicUrl;
       }
-      setStatus("Published online!", "saved");
+      setStatus(t("editor.settingsUi.publishedOnline"), "saved");
     } catch (error) {
       config.publishing = previousPublishing;
       saveDraftToStorage(draftKey, config);
@@ -564,16 +591,20 @@ export function initEditor({
   });
 
   function renderNav() {
-    const nav = el("nav", { className: "studio-nav", "aria-label": "Editor sections" });
+    const nav = el("nav", { className: "studio-nav", "aria-label": t("editor.editorSections") });
     EDITOR_GROUPS.forEach((group) => {
       const groupWrap = el("div", { className: "studio-nav-group" });
-      groupWrap.append(el("span", { className: "studio-nav-label", textContent: group.label }));
+      groupWrap.append(el("span", {
+        className: "studio-nav-label",
+        textContent: t(`editor.groups.${EDITOR_GROUP_KEYS[group.label]}`),
+      }));
       group.items.forEach((item) => {
+        const key = EDITOR_TAB_KEYS[item.id];
         const btn = el("button", {
           type: "button",
           className: `studio-nav-btn${item.id === activeSection ? " is-active" : ""}`,
           "aria-current": item.id === activeSection ? "page" : undefined,
-          textContent: item.label,
+          textContent: t(`editor.tabs.${key}`),
           onClick: () => {
             goToSection(item.id);
           },
@@ -596,7 +627,7 @@ export function initEditor({
       c.relationship.customLabel = v;
       scheduleUpdate();
     });
-    const customRelWrap = makeField("Custom relationship label", customRelInput);
+    const customRelWrap = makeField(t("editor.customRelationship"), customRelInput);
     customRelWrap.hidden = c.relationship.type !== "custom";
     relSel.addEventListener("change", () => {
       c.relationship = normalizeRelationshipConfig({ type: relSel.value, customLabel: customRelInput.value });
@@ -606,7 +637,7 @@ export function initEditor({
     const applyRelSuggestionsBtn = el("button", {
       type: "button",
       className: "btn-ghost",
-      textContent: "Apply suggested wording for this relationship",
+      textContent: t("editor.applySuggestions"),
       onClick: () => {
         if (!window.confirm(t("editor.confirmApplyRelationship"))) return;
         const s = buildRelationshipSuggestions(c.relationship.type, c.relationship.customLabel);
@@ -632,58 +663,58 @@ export function initEditor({
       scheduleUpdate();
     });
     return el("div", { className: "studio-section" }, [
-      el("p", { className: "editor-section-note", textContent: "Set the core identity for this website. Empty fields fall back to clean defaults." }),
+      el("p", { className: "editor-section-note", textContent: t("editor.form.identityNote") }),
       makeField(t("editor.defaultLanguageLabel"), langSel, t("editor.defaultLanguageHint")),
-      makeField("Who is this website for?", relSel, "Works for partners, best friends, parents, family, or any custom relationship."),
+      makeField(t("editor.form.forWhom"), relSel, t("editor.form.relationshipHelp")),
       customRelWrap,
       applyRelSuggestionsBtn,
-      makeField("Website title", makeTextInput("st-title", c.title, "Our Little World", (v) => {
+      makeField(t("editor.form.websiteTitle"), makeTextInput("st-title", c.title, "Our Little World", (v) => {
         c.title = v;
         if (!c.identity.browserTitle || c.identity.browserTitle === freshTemplate.title) c.identity.browserTitle = v;
         scheduleUpdate();
       })),
       el("details", { className: "studio-advanced" }, [
-        el("summary", { textContent: "Advanced settings" }),
-        makeField("Browser page title", makeTextInput("st-browser-title", c.identity.browserTitle, "Our Little World", (v) => {
+        el("summary", { textContent: t("editor.form.browserSettings") }),
+        makeField(t("editor.form.browserTitle"), makeTextInput("st-browser-title", c.identity.browserTitle, "Our Little World", (v) => {
           c.identity.browserTitle = v;
           scheduleUpdate();
-        }), "Optional title shown in the browser tab and bookmarks."),
+        }), t("editor.form.browserTitleHint")),
       ]),
       el("div", { className: "editor-grid" }, [
-        makeField("Your name", makeTextInput("st-first", c.names.first, "e.g. Alex", (v) => {
+        makeField(t("editor.form.yourName"), makeTextInput("st-first", c.names.first, t("editor.form.exampleAlex"), (v) => {
           c.names.first = v;
           scheduleUpdate();
         })),
-        makeField("Partner's name", makeTextInput("st-second", c.names.second, "e.g. Maya", (v) => {
+        makeField(t("editor.form.partnerName"), makeTextInput("st-second", c.names.second, t("editor.form.exampleMaya"), (v) => {
           c.names.second = v;
           scheduleUpdate();
         })),
       ]),
       el("div", { className: "editor-grid" }, [
-        makeField("Couple display name", makeTextInput("st-couple", c.identity.coupleName, "Alex & Maya", (v) => {
+        makeField(t("editor.form.coupleName"), makeTextInput("st-couple", c.identity.coupleName, t("editor.form.exampleCouple"), (v) => {
           c.identity.coupleName = v;
           scheduleUpdate();
         })),
-        makeField("Optional nickname", makeTextInput("st-nick", c.identity.nickname, "e.g. My person", (v) => {
+        makeField(t("editor.form.nickname"), makeTextInput("st-nick", c.identity.nickname, t("editor.form.exampleNickname"), (v) => {
           c.identity.nickname = v;
           scheduleUpdate();
         })),
       ]),
       el("div", { className: "editor-grid" }, [
-        makeField("Relationship start date", makeDateInput("st-start", c.dates.started, (v) => {
+        makeField(t("editor.form.relationshipStart"), makeDateInput("st-start", c.dates.started, (v) => {
           c.dates.started = v;
           scheduleUpdate();
         })),
-        makeField("Anniversary date", makeDateInput("st-anniv", c.dates.anniversary, (v) => {
+        makeField(t("editor.form.anniversary"), makeDateInput("st-anniv", c.dates.anniversary, (v) => {
           c.dates.anniversary = v;
           scheduleUpdate();
         })),
       ]),
-      makeField("Welcome subtitle", makeTextInput("st-welcome-sub", c.identity.welcomeSubtitle, "Optional short line", (v) => {
+      makeField(t("editor.form.welcomeSubtitle"), makeTextInput("st-welcome-sub", c.identity.welcomeSubtitle, t("editor.form.optionalShortLine"), (v) => {
         c.identity.welcomeSubtitle = v;
         scheduleUpdate();
       })),
-      makeField("Website description", makeTextarea("st-desc", c.identity.description, 2, "A private corner crafted for two.", (v) => {
+      makeField(t("editor.form.websiteDescription"), makeTextarea("st-desc", c.identity.description, 2, t("editor.form.privateCorner"), (v) => {
         c.identity.description = v;
         scheduleUpdate();
       })),
@@ -693,11 +724,11 @@ export function initEditor({
   function renderHome() {
     const h = config.home;
     const ctaSelect = el("select", { id: "st-home-cta-target" }, [
-      el("option", { value: "our-story", textContent: "Our Story" }),
-      el("option", { value: "memories", textContent: "Memories" }),
-      el("option", { value: "game-zone", textContent: "Game Zone" }),
-      el("option", { value: "surprises", textContent: "Surprises" }),
-      el("option", { value: "love-letter", textContent: "Love Letter" }),
+      el("option", { value: "our-story", textContent: t("nav.story") }),
+      el("option", { value: "memories", textContent: t("nav.memories") }),
+      el("option", { value: "game-zone", textContent: t("editor.tabs.games") }),
+      el("option", { value: "surprises", textContent: t("nav.surprises") }),
+      el("option", { value: "love-letter", textContent: t("nav.letter") }),
     ]);
     ctaSelect.value = h.ctaTarget || "our-story";
     ctaSelect.addEventListener("change", () => {
@@ -706,45 +737,45 @@ export function initEditor({
     });
 
     return el("div", { className: "studio-section" }, [
-      makeField("Eyebrow label", makeTextInput("st-home-eye", h.eyebrow, "Welcome home", (v) => {
+      makeField(t("editor.form.eyebrow"), makeTextInput("st-home-eye", h.eyebrow, t("nav.home"), (v) => {
         h.eyebrow = v;
         scheduleUpdate();
       })),
-      makeField("Main hero heading", makeTextInput("st-home-head", h.heading, "Our Little World", (v) => {
+      makeField(t("editor.form.heroHeading"), makeTextInput("st-home-head", h.heading, "Our Little World", (v) => {
         h.heading = v;
         scheduleUpdate();
       })),
-      makeField("Hero subtitle", makeTextInput("st-home-sub", h.subtitle, "Optional subtitle", (v) => {
+      makeField(t("editor.form.heroSubtitle"), makeTextInput("st-home-sub", h.subtitle, t("editor.form.optionalSubtitle"), (v) => {
         h.subtitle = v;
         scheduleUpdate();
       })),
-      makeField("Introductory paragraph", makeTextarea("st-home-intro", h.intro, 3, "Write a warm intro…", (v) => {
+      makeField(t("editor.form.introduction"), makeTextarea("st-home-intro", h.intro, 3, t("editor.form.warmIntro"), (v) => {
         h.intro = v;
         scheduleUpdate();
       })),
-      makeField("Handwritten note", makeTextInput("st-home-note", h.handwrittenNote, "a quiet world, just for two", (v) => {
+      makeField(t("editor.form.handwrittenNote"), makeTextInput("st-home-note", h.handwrittenNote, t("editor.form.handwrittenDefault"), (v) => {
         h.handwrittenNote = v;
         scheduleUpdate();
       })),
       el("div", { className: "editor-grid" }, [
-        makeField("Main button text", makeTextInput("st-home-cta", h.ctaLabel, "Explore our story", (v) => {
+        makeField(t("editor.form.buttonText"), makeTextInput("st-home-cta", h.ctaLabel, t("editor.form.exploreStory"), (v) => {
           h.ctaLabel = v;
           scheduleUpdate();
         })),
-        makeField("Button destination", ctaSelect),
+        makeField(t("editor.form.buttonDestination"), ctaSelect),
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "Relationship counter" }),
-        el("small", { className: "field-hint", textContent: "Calculated from the Relationship Start Date in Identity. Hidden automatically if no date is set." }),
-        makeCheckbox("Show relationship counter", h.showCounter, (v) => {
+        el("legend", { textContent: t("editor.form.relationshipCounter") }),
+        el("small", { className: "field-hint", textContent: t("editor.form.counterHint") }),
+        makeCheckbox(t("editor.form.showCounter"), h.showCounter, (v) => {
           h.showCounter = v;
           scheduleUpdate();
         }),
         el("div", { className: "editor-grid" }, [
-          makeCheckbox("Years", h.counterUnits.years, (v) => { h.counterUnits.years = v; scheduleUpdate(); }),
-          makeCheckbox("Months", h.counterUnits.months, (v) => { h.counterUnits.months = v; scheduleUpdate(); }),
-          makeCheckbox("Days", h.counterUnits.days, (v) => { h.counterUnits.days = v; scheduleUpdate(); }),
-          makeCheckbox("Total days", h.counterUnits.totalDays, (v) => { h.counterUnits.totalDays = v; scheduleUpdate(); }),
+          makeCheckbox(t("editor.form.years"), h.counterUnits.years, (v) => { h.counterUnits.years = v; scheduleUpdate(); }),
+          makeCheckbox(t("editor.form.months"), h.counterUnits.months, (v) => { h.counterUnits.months = v; scheduleUpdate(); }),
+          makeCheckbox(t("editor.form.days"), h.counterUnits.days, (v) => { h.counterUnits.days = v; scheduleUpdate(); }),
+          makeCheckbox(t("editor.form.totalDays"), h.counterUnits.totalDays, (v) => { h.counterUnits.totalDays = v; scheduleUpdate(); }),
         ]),
       ]),
     ]);
@@ -756,14 +787,14 @@ export function initEditor({
 
     if (!story.entries.length) {
       listWrap.append(el("div", { className: "studio-empty" }, [
-        el("p", { textContent: "No timeline chapters yet. Add your first milestone below." }),
+        el("p", { textContent: t("editor.form.noChapters") }),
       ]));
     } else {
       story.entries.forEach((entry, index) => {
-        const styleSel = el("select", { "aria-label": "Visual style" }, [
-          el("option", { value: "classic", textContent: "Classic" }),
-          el("option", { value: "accent", textContent: "Highlighted" }),
-          el("option", { value: "minimal", textContent: "Minimal" }),
+        const styleSel = el("select", { "aria-label": t("editor.form.style") }, [
+          el("option", { value: "classic", textContent: t("editor.form.classic") }),
+          el("option", { value: "accent", textContent: t("editor.form.highlighted") }),
+          el("option", { value: "minimal", textContent: t("editor.form.minimal") }),
         ]);
         styleSel.value = entry.style || "classic";
         styleSel.addEventListener("change", () => {
@@ -772,7 +803,7 @@ export function initEditor({
         });
 
         const photoInput = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp", className: "sr-only", id: `story-photo-${entry.id}` });
-        const photoStatus = el("small", { className: "field-hint", textContent: entry.photoId ? "Photo attached" : (entry.photoUrl ? "Photo URL attached" : "Optional photo") });
+        const photoStatus = el("small", { className: "field-hint", textContent: entry.photoId ? t("editor.form.photoAttached") : (entry.photoUrl ? t("editor.form.photoUrlAttached") : t("editor.form.optionalPhoto")) });
         photoInput.addEventListener("change", async () => {
           const file = photoInput.files?.[0];
           if (!file) return;
@@ -796,23 +827,23 @@ export function initEditor({
 
         const card = el("div", { className: "studio-item-card" }, [
           el("div", { className: "studio-item-head" }, [
-            el("strong", { textContent: entry.title || `Chapter ${index + 1}` }),
+            el("strong", { textContent: entry.title || `${t("editor.form.chapter")} ${index + 1}` }),
             el("div", { className: "studio-item-actions" }, [
-              el("button", { type: "button", className: "mini-btn", textContent: "↑", title: "Move up", disabled: index === 0 ? "disabled" : undefined, onClick: () => { if (moveItem(story.entries, index, -1)) { story.chronological = false; scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
-              el("button", { type: "button", className: "mini-btn", textContent: "↓", title: "Move down", disabled: index === story.entries.length - 1 ? "disabled" : undefined, onClick: () => { if (moveItem(story.entries, index, 1)) { story.chronological = false; scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
-              el("button", { type: "button", className: "mini-btn is-danger", textContent: "Delete", onClick: async () => { if (entry.photoId) await deleteMedia(entry.photoId); story.entries.splice(index, 1); scheduleUpdate({ immediateSave: true }); renderStudio(); } }),
+              el("button", { type: "button", className: "mini-btn", textContent: "↑", title: t("editor.form.moveUp"), disabled: index === 0 ? "disabled" : undefined, onClick: () => { if (moveItem(story.entries, index, -1)) { story.chronological = false; scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
+              el("button", { type: "button", className: "mini-btn", textContent: "↓", title: t("editor.form.moveDown"), disabled: index === story.entries.length - 1 ? "disabled" : undefined, onClick: () => { if (moveItem(story.entries, index, 1)) { story.chronological = false; scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
+              el("button", { type: "button", className: "mini-btn is-danger", textContent: t("editor.form.delete"), onClick: async () => { if (entry.photoId) await deleteMedia(entry.photoId); story.entries.splice(index, 1); scheduleUpdate({ immediateSave: true }); renderStudio(); } }),
             ]),
           ]),
-          makeField("Title", makeTextInput(`st-story-t-${entry.id}`, entry.title, "The day we met", (v) => { entry.title = v; scheduleUpdate(); })),
+          makeField(t("editor.form.title"), makeTextInput(`st-story-t-${entry.id}`, entry.title, t("editor.form.firstDay"), (v) => { entry.title = v; scheduleUpdate(); })),
           el("div", { className: "editor-grid" }, [
-            makeField("Date", makeDateInput(`st-story-d-${entry.id}`, entry.date, (v) => { entry.date = v; scheduleUpdate(); })),
-            makeField("Style", styleSel),
+            makeField(t("editor.form.date"), makeDateInput(`st-story-d-${entry.id}`, entry.date, (v) => { entry.date = v; scheduleUpdate(); })),
+            makeField(t("editor.form.style"), styleSel),
           ]),
-          makeField("Description", makeTextarea(`st-story-desc-${entry.id}`, entry.description, 2, "What made this moment special?", (v) => { entry.description = v; scheduleUpdate(); })),
+          makeField(t("editor.form.description"), makeTextarea(`st-story-desc-${entry.id}`, entry.description, 2, t("editor.form.specialMoment"), (v) => { entry.description = v; scheduleUpdate(); })),
           el("div", { className: "inline-upload-row" }, [
-            el("label", { className: "editor-reset mini-upload-btn", for: `story-photo-${entry.id}`, textContent: entry.photoId ? "Replace photo" : "Attach photo" }),
+            el("label", { className: "editor-reset mini-upload-btn", for: `story-photo-${entry.id}`, textContent: entry.photoId ? t("editor.form.replacePhoto") : t("editor.form.attachPhoto") }),
             photoInput,
-            entry.photoId ? el("button", { type: "button", className: "mini-btn is-danger", textContent: "Remove", onClick: async () => { await deleteMedia(entry.photoId); entry.photoId = ""; scheduleUpdate({ immediateSave: true }); renderStudio(); } }) : null,
+            entry.photoId ? el("button", { type: "button", className: "mini-btn is-danger", textContent: t("editor.form.remove"), onClick: async () => { await deleteMedia(entry.photoId); entry.photoId = ""; scheduleUpdate({ immediateSave: true }); renderStudio(); } }) : null,
             photoStatus,
           ]),
         ]);
@@ -822,13 +853,13 @@ export function initEditor({
 
     return el("div", { className: "studio-section" }, [
       el("div", { className: "editor-grid" }, [
-        makeCheckbox("Show timeline", story.enabled !== false, (v) => { story.enabled = v; scheduleUpdate(); }),
-        makeCheckbox("Chronological order", story.chronological !== false, (v) => { story.chronological = v; scheduleUpdate(); }),
+        makeCheckbox(t("editor.form.showTimeline"), story.enabled !== false, (v) => { story.enabled = v; scheduleUpdate(); }),
+        makeCheckbox(t("editor.form.chronologicalOrder"), story.chronological !== false, (v) => { story.chronological = v; scheduleUpdate(); }),
       ]),
       el("button", {
         type: "button",
         className: "entry-button full-width-btn",
-        textContent: "+ Add timeline chapter",
+        textContent: t("editor.form.addChapter"),
         onClick: () => {
           story.entries.push({
             id: makeId("story"),
@@ -850,9 +881,9 @@ export function initEditor({
   function renderMemories() {
     const memories = config.memories;
     const layoutSel = el("select", { id: "st-mem-layout" }, [
-      el("option", { value: "grid", textContent: "Balanced Grid" }),
-      el("option", { value: "editorial", textContent: "Editorial Feature" }),
-      el("option", { value: "masonry", textContent: "Compact Columns" }),
+      el("option", { value: "grid", textContent: t("editor.form.balancedGrid") }),
+      el("option", { value: "editorial", textContent: t("editor.form.editorialFeature") }),
+      el("option", { value: "masonry", textContent: t("editor.form.compactColumns") }),
     ]);
     layoutSel.value = memories.layout || "grid";
     layoutSel.addEventListener("change", () => {
@@ -921,11 +952,11 @@ export function initEditor({
     const listWrap = el("div", { className: "studio-item-list" });
     if (!memories.items.length) {
       listWrap.append(el("div", { className: "studio-empty" }, [
-        el("p", { textContent: "No photographs added yet. Upload your first favourite moment above." }),
+        el("p", { textContent: t("editor.form.noPhotos") }),
       ]));
     } else {
       memories.items.forEach((item, index) => {
-        const thumb = el("img", { className: "studio-thumb", alt: item.title || "Memory preview" });
+        const thumb = el("img", { className: "studio-thumb", alt: item.title || t("editor.form.memoryPreview") });
         const previewId = getPreferredVariantId(item, "thumb");
         if (item.url) thumb.src = item.url;
         else if (previewId) {
@@ -981,14 +1012,14 @@ export function initEditor({
           el("div", { className: "studio-item-head" }, [
             el("div", { className: "studio-thumb-head" }, [
               thumb,
-              el("strong", { textContent: item.title || `Memory ${index + 1}` }),
+              el("strong", { textContent: item.title || `${t("editor.form.memory")} ${index + 1}` }),
             ]),
             el("div", { className: "studio-item-actions" }, [
-              el("label", { className: "mini-btn", for: `st-mem-replace-${item.id}`, textContent: "Replace" }),
+              el("label", { className: "mini-btn", for: `st-mem-replace-${item.id}`, textContent: t("editor.form.replace") }),
               replaceInput,
               el("button", { type: "button", className: "mini-btn", textContent: "↑", disabled: index === 0 ? "disabled" : undefined, onClick: () => { if (moveItem(memories.items, index, -1)) { scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
               el("button", { type: "button", className: "mini-btn", textContent: "↓", disabled: index === memories.items.length - 1 ? "disabled" : undefined, onClick: () => { if (moveItem(memories.items, index, 1)) { scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
-              el("button", { type: "button", className: "mini-btn is-danger", textContent: "Delete", onClick: async () => {
+              el("button", { type: "button", className: "mini-btn is-danger", textContent: t("editor.form.delete"), onClick: async () => {
                 const toDelete = new Set([
                   item.mediaId,
                   item.originalMediaId,
@@ -1004,10 +1035,10 @@ export function initEditor({
             ]),
           ]),
           el("div", { className: "editor-grid" }, [
-            makeField("Title", makeTextInput(`st-mem-t-${item.id}`, item.title, "A favorite day", (v) => { item.title = v; scheduleUpdate(); })),
-            makeField("Date", makeDateInput(`st-mem-d-${item.id}`, item.date, (v) => { item.date = v; scheduleUpdate(); })),
+            makeField(t("editor.form.title"), makeTextInput(`st-mem-t-${item.id}`, item.title, t("editor.form.titlePlaceholder"), (v) => { item.title = v; scheduleUpdate(); })),
+            makeField(t("editor.form.date"), makeDateInput(`st-mem-d-${item.id}`, item.date, (v) => { item.date = v; scheduleUpdate(); })),
           ]),
-          makeField("Caption", makeTextInput(`st-mem-c-${item.id}`, item.caption, "Write a short caption…", (v) => { item.caption = v; scheduleUpdate(); })),
+          makeField(t("editor.form.caption"), makeTextInput(`st-mem-c-${item.id}`, item.caption, t("editor.form.captionPlaceholder"), (v) => { item.caption = v; scheduleUpdate(); })),
         ]);
         listWrap.append(card);
       });
@@ -1023,11 +1054,11 @@ export function initEditor({
     });
 
     return el("div", { className: "studio-section" }, [
-      makeCheckbox("Enable Memories gallery", config.features.memories, (v) => { config.features.memories = v; scheduleUpdate(); }),
+      makeCheckbox(t("editor.form.enableMemories"), config.features.memories, (v) => { config.features.memories = v; scheduleUpdate(); }),
       photoModeSection,
-      makeField("Gallery layout", layoutSel),
+      makeField(t("editor.form.galleryLayout"), layoutSel),
       el("div", { className: "upload-drop-area" }, [
-        el("label", { className: "entry-button full-width-btn", for: "st-mem-upload", textContent: "+ Upload photos" }),
+        el("label", { className: "entry-button full-width-btn", for: "st-mem-upload", textContent: t("editor.form.uploadPhotos") }),
         fileInput,
         uploadTip,
         uploadMsg,
@@ -1042,15 +1073,15 @@ export function initEditor({
 
     if (!pl.tracks.length) {
       listWrap.append(el("div", { className: "studio-empty" }, [
-        el("p", { textContent: "No tracks added yet. Add a track URL or upload your own audio file." }),
+        el("p", { textContent: t("editor.musicUi.noTracks") }),
       ]));
     } else {
       pl.tracks.forEach((track, index) => {
         const audioInput = el("input", { type: "file", accept: "audio/*,.mp3,.wav,.ogg,.m4a,.aac", className: "sr-only", id: `track-audio-${track.id}` });
-        const audioHint = el("small", { className: "field-hint", textContent: track.mediaId ? "Server-hosted audio file attached to this website" : "MP3, M4A, WAV, or OGG up to 25 MB, direct HTTPS audio URL, or a YouTube / Spotify link" });
+        const audioHint = el("small", { className: "field-hint", textContent: track.mediaId ? t("editor.musicUi.audioFileAttached") : t("editor.musicUi.audioFormats") });
         const embedPreview = el("div", { className: "studio-embed-preview" });
-        if (track.src && parseMediaEmbed(track.src)) {
-          renderMediaEmbed(embedPreview, track.src, { title: track.title || "Track embed preview" });
+        if (track.src) {
+          renderMediaEmbed(embedPreview, track.src, { title: track.title || "", onInteract: pauseMusicForEmbed });
         }
 
         audioInput.addEventListener("change", async () => {
@@ -1081,7 +1112,7 @@ export function initEditor({
           }
         });
 
-        const coverThumb = el("img", { className: "studio-thumb", alt: track.title ? `${track.title} cover artwork` : "Track cover artwork" });
+        const coverThumb = el("img", { className: "studio-thumb", alt: track.title ? `${track.title} ${t("recipient.coverArtwork")}` : t("recipient.trackCover") });
         if (track.coverUrl) coverThumb.src = track.coverUrl;
         else if (track.coverMediaId) {
           getMediaUrl(track.coverMediaId).then((url) => { if (url) coverThumb.src = url; });
@@ -1142,35 +1173,35 @@ export function initEditor({
         const isDefault = pl.defaultTrackId === track.id;
         listWrap.append(el("div", { className: "studio-item-card" }, [
           el("div", { className: "studio-item-head" }, [
-            el("strong", { textContent: track.title || `Track ${index + 1}` }),
+            el("strong", { textContent: track.title || `${t("editor.musicUi.track")} ${index + 1}` }),
             el("div", { className: "studio-item-actions" }, [
-              el("button", { type: "button", className: "mini-btn", textContent: "▶ Preview", onClick: () => previewTrack(track) }),
+              el("button", { type: "button", className: "mini-btn", textContent: t("editor.musicUi.preview"), onClick: () => previewTrack(track) }),
               el("button", { type: "button", className: "mini-btn", textContent: "↑", disabled: index === 0 ? "disabled" : undefined, onClick: () => { if (moveItem(pl.tracks, index, -1)) { scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
               el("button", { type: "button", className: "mini-btn", textContent: "↓", disabled: index === pl.tracks.length - 1 ? "disabled" : undefined, onClick: () => { if (moveItem(pl.tracks, index, 1)) { scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
-              el("button", { type: "button", className: "mini-btn is-danger", textContent: "Delete", onClick: async () => { stopPreview(); if (track.mediaId) await deleteMedia(track.mediaId); if (track.coverMediaId) await deleteMedia(track.coverMediaId); pl.tracks.splice(index, 1); if (pl.defaultTrackId === track.id) pl.defaultTrackId = pl.tracks[0]?.id || ""; scheduleUpdate({ immediateSave: true }); renderStudio(); } }),
+              el("button", { type: "button", className: "mini-btn is-danger", textContent: t("editor.form.delete"), onClick: async () => { stopPreview(); if (track.mediaId) await deleteMedia(track.mediaId); if (track.coverMediaId) await deleteMedia(track.coverMediaId); pl.tracks.splice(index, 1); if (pl.defaultTrackId === track.id) pl.defaultTrackId = pl.tracks[0]?.id || ""; scheduleUpdate({ immediateSave: true }); renderStudio(); } }),
             ]),
           ]),
           el("div", { className: "editor-grid" }, [
-            makeField("Track title", makeTextInput(`st-tr-t-${track.id}`, track.title, "Song title", (v) => { track.title = v; scheduleUpdate(); })),
-            makeField("Artist", makeTextInput(`st-tr-a-${track.id}`, track.artist, "Artist name", (v) => { track.artist = v; scheduleUpdate(); })),
+            makeField(t("editor.musicUi.trackTitle"), makeTextInput(`st-tr-t-${track.id}`, track.title, t("editor.musicUi.songTitle"), (v) => { track.title = v; scheduleUpdate(); })),
+            makeField(t("editor.musicUi.artist"), makeTextInput(`st-tr-a-${track.id}`, track.artist, t("editor.musicUi.artistName"), (v) => { track.artist = v; scheduleUpdate(); })),
           ]),
-          makeField("Audio, YouTube, or Spotify URL", makeTextInput(`st-tr-u-${track.id}`, track.src, "https://…/song.mp3, YouTube, or Spotify link", (v) => {
+          makeField(t("editor.musicUi.audioUrl"), makeTextInput(`st-tr-u-${track.id}`, track.src, t("editor.musicUi.audioUrlPlaceholder"), (v) => {
             track.src = v;
             if (v) track.mediaId = "";
-            if (v && parseMediaEmbed(v)) renderMediaEmbed(embedPreview, v, { title: track.title || "Track embed preview" });
+            if (v) renderMediaEmbed(embedPreview, v, { title: track.title || "", onInteract: pauseMusicForEmbed });
             else embedPreview.replaceChildren();
             scheduleUpdate();
           })),
           el("div", { className: "inline-upload-row" }, [
             coverThumb,
-            el("label", { className: "editor-reset mini-upload-btn", for: `track-cover-${track.id}`, textContent: (track.coverMediaId || track.coverUrl) ? "Replace cover" : "Add cover art" }),
+            el("label", { className: "editor-reset mini-upload-btn", for: `track-cover-${track.id}`, textContent: (track.coverMediaId || track.coverUrl) ? t("editor.musicUi.replaceCover") : t("editor.musicUi.addCover") }),
             coverInput,
-            (track.coverMediaId || track.coverUrl) ? el("button", { type: "button", className: "mini-btn is-danger", textContent: "Remove cover", onClick: async () => { if (track.coverMediaId) await deleteMedia(track.coverMediaId); track.coverMediaId = ""; track.coverUrl = ""; scheduleUpdate({ immediateSave: true }); renderStudio(); } }) : null,
+            (track.coverMediaId || track.coverUrl) ? el("button", { type: "button", className: "mini-btn is-danger", textContent: t("editor.musicUi.removeCover"), onClick: async () => { if (track.coverMediaId) await deleteMedia(track.coverMediaId); track.coverMediaId = ""; track.coverUrl = ""; scheduleUpdate({ immediateSave: true }); renderStudio(); } }) : null,
           ]),
           el("div", { className: "inline-upload-row" }, [
-            el("label", { className: "editor-reset mini-upload-btn", for: `track-audio-${track.id}`, textContent: track.mediaId ? "Replace audio" : "Upload audio file" }),
+            el("label", { className: "editor-reset mini-upload-btn", for: `track-audio-${track.id}`, textContent: track.mediaId ? t("editor.musicUi.replaceAudio") : t("editor.musicUi.uploadAudio") }),
             audioInput,
-            makeCheckbox("Default track", isDefault, (v) => {
+            makeCheckbox(t("editor.musicUi.defaultTrack"), isDefault, (v) => {
               pl.defaultTrackId = v ? track.id : "";
               scheduleUpdate({ immediateSave: true });
               renderStudio();
@@ -1179,7 +1210,7 @@ export function initEditor({
           audioHint,
           embedPreview,
           el("div", { className: "form-field" }, [
-            el("label", { textContent: "Assign to sections" }),
+            el("label", { textContent: t("editor.musicUi.assignSections") }),
             sectionChecks,
           ]),
         ]));
@@ -1209,23 +1240,23 @@ export function initEditor({
       (t) => !Array.isArray(t.sectionAssignments) || !t.sectionAssignments.includes(selectedPageId)
     );
     const reuseSel = el("select", { id: "st-music-reuse-select", disabled: (pageAtLimit || !reusableTracks.length) ? "disabled" : undefined }, [
-      el("option", { value: "", textContent: reusableTracks.length ? "Select an uploaded song to reuse…" : "No other songs available" }),
-      ...reusableTracks.map((t) => el("option", { value: t.id, textContent: `${t.title || "Untitled track"}${t.artist ? ` — ${t.artist}` : ""}` })),
+      el("option", { value: "", textContent: reusableTracks.length ? t("editor.musicUi.reuseSong") : t("editor.musicUi.noReusableSongs") }),
+      ...reusableTracks.map((track) => el("option", { value: track.id, textContent: `${track.title || t("editor.musicUi.untitled")}${track.artist ? ` — ${track.artist}` : ""}` })),
     ]);
 
     const pageAssignmentsList = el("div", { className: "studio-item-list" });
     if (!assignedToPage.length) {
       pageAssignmentsList.append(el("div", { className: "studio-empty" }, [
-        el("p", { textContent: "No songs assigned to this page yet. Add a new track or reuse an uploaded song below." }),
+        el("p", { textContent: t("editor.musicUi.noAssignments") }),
       ]));
     } else {
       assignedToPage.forEach((track) => {
         pageAssignmentsList.append(el("div", { className: "inline-upload-row" }, [
-          el("strong", { textContent: `${track.title || "Untitled track"}${track.artist ? ` · ${track.artist}` : ""}` }),
+          el("strong", { textContent: `${track.title || t("editor.musicUi.untitled")}${track.artist ? ` · ${track.artist}` : ""}` }),
           el("button", {
             type: "button",
             className: "mini-btn is-danger",
-            textContent: "Remove from page",
+            textContent: t("editor.musicUi.removeFromPage"),
             onClick: () => {
               track.sectionAssignments = (track.sectionAssignments || []).filter((s) => s !== selectedPageId);
               scheduleUpdate({ immediateSave: true });
@@ -1237,24 +1268,24 @@ export function initEditor({
     }
 
     return el("div", { className: "studio-section" }, [
-      el("p", { className: "editor-section-note", textContent: "Assign up to 5 songs independently to each page. Uploaded songs can be reused across multiple pages without re-uploading." }),
+      el("p", { className: "editor-section-note", textContent: t("editor.musicUi.assignmentNote") }),
       el("div", { className: "editor-grid" }, [
-        makeCheckbox("Enable music", config.features.music && pl.enabled !== false, (v) => {
+        makeCheckbox(t("editor.musicUi.enableMusic"), config.features.music && pl.enabled !== false, (v) => {
           config.features.music = v;
           pl.enabled = v;
           if (!v) stopPreview();
           scheduleUpdate();
         }),
-        makeCheckbox("Autoplay after interaction", pl.autoplay, (v) => {
+        makeCheckbox(t("editor.musicUi.autoplay"), pl.autoplay, (v) => {
           pl.autoplay = v;
           scheduleUpdate();
         }),
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: `Music on this page: ${pageCount} / ${MAX_PER_PAGE}` }),
-        makeField("Select a page to manage its music", pageSel),
+        el("legend", { textContent: t("editor.musicUi.musicOnPage", { count: `${pageCount}` }) }),
+        makeField(t("editor.musicUi.selectPage"), pageSel),
         pageAtLimit
-          ? el("p", { className: "field-hint", textContent: "You've reached the 5-song limit for this page. Remove a song to add another." })
+          ? el("p", { className: "field-hint", textContent: t("editor.musicUi.limitReachedHint") })
           : null,
         pageAssignmentsList,
         el("div", { className: "inline-upload-row" }, [
@@ -1263,7 +1294,7 @@ export function initEditor({
             type: "button",
             className: "mini-btn",
             disabled: (pageAtLimit || !reusableTracks.length) ? "disabled" : undefined,
-            textContent: "+ Assign existing song",
+            textContent: t("editor.musicUi.assignSong"),
             onClick: () => {
               if (pageAtLimit || !reuseSel.value) return;
               const target = pl.tracks.find((t) => t.id === reuseSel.value);
@@ -1282,7 +1313,7 @@ export function initEditor({
         type: "button",
         className: "entry-button full-width-btn",
         disabled: pageAtLimit ? "disabled" : undefined,
-        textContent: pageAtLimit ? "Page limit reached (5 / 5)" : "+ Add & assign track to this page",
+        textContent: pageAtLimit ? t("editor.musicUi.pageLimit") : t("editor.musicUi.addTrack"),
         onClick: () => {
           if (pageAtLimit) return;
           const newTrack = {
@@ -1309,17 +1340,17 @@ export function initEditor({
     const l = config.loveLetter;
     l.displayMode = normalizeLoveLetterMode(l.displayMode);
     if (!l.handwritten) l.handwritten = normalizeHandwrittenConfig({});
-    const countLabel = el("small", { className: "field-hint char-count", textContent: `${(l.copy || "").length} characters` });
-    const bodyTa = makeTextarea("st-letter-body", l.copy, 8, "Write from the heart… Line breaks are preserved.", (v) => {
+    const countLabel = el("small", { className: "field-hint char-count", textContent: t("editor.letterUi.characters", { count: (l.copy || "").length }) });
+    const bodyTa = makeTextarea("st-letter-body", l.copy, 8, t("editor.letterUi.writeLetter"), (v) => {
       l.copy = v;
-      countLabel.textContent = `${v.length} characters`;
+      countLabel.textContent = t("editor.letterUi.characters", { count: v.length });
       scheduleUpdate();
     });
 
     const modeSelect = el("select", { id: "st-letter-mode" }, [
-      el("option", { value: "typed", textContent: "Typed Love Letter only" }),
-      el("option", { value: "handwritten", textContent: "Handwritten Letter only" }),
-      el("option", { value: "both", textContent: "Both Typed & Handwritten together" }),
+      el("option", { value: "typed", textContent: t("editor.letterUi.typedOnly") }),
+      el("option", { value: "handwritten", textContent: t("editor.letterUi.handwrittenOnly") }),
+      el("option", { value: "both", textContent: t("editor.letterUi.both") }),
     ]);
     modeSelect.value = l.displayMode;
     modeSelect.addEventListener("change", () => {
@@ -1340,20 +1371,20 @@ export function initEditor({
     });
 
     return el("div", { className: "studio-section" }, [
-      makeCheckbox("Show Love Letter tab", config.features.loveLetter, (v) => { config.features.loveLetter = v; scheduleUpdate(); }),
-      makeField("Letter presentation", modeSelect, "Choose whether recipients see a typed letter, your handwritten pages, or both together."),
-      makeField("Letter title", makeTextInput("st-letter-title", l.title, "Love Letter", (v) => { l.title = v; scheduleUpdate(); })),
-      makeField("Greeting", makeTextInput("st-letter-greet", l.greeting, "My dearest,", (v) => { l.greeting = v; scheduleUpdate(); })),
+      makeCheckbox(t("editor.letterUi.showTab"), config.features.loveLetter, (v) => { config.features.loveLetter = v; scheduleUpdate(); }),
+      makeField(t("editor.letterUi.presentation"), modeSelect, t("editor.letterUi.presentationHint")),
+      makeField(t("editor.letterUi.letterTitle"), makeTextInput("st-letter-title", l.title, t("nav.letter"), (v) => { l.title = v; scheduleUpdate(); })),
+      makeField(t("editor.letterUi.greeting"), makeTextInput("st-letter-greet", l.greeting, t("editor.letterUi.greetingPlaceholder"), (v) => { l.greeting = v; scheduleUpdate(); })),
       el("div", { className: "form-field" }, [
-        el("label", { for: "st-letter-body", textContent: "Letter body" }),
+        el("label", { for: "st-letter-body", textContent: t("editor.letterUi.body") }),
         bodyTa,
         countLabel,
       ]),
       el("div", { className: "editor-grid" }, [
-        makeField("Closing", makeTextInput("st-letter-close", l.closing, "Always yours,", (v) => { l.closing = v; scheduleUpdate(); })),
-        makeField("Signature", makeTextInput("st-letter-sig", l.signature, "Your name", (v) => { l.signature = v; scheduleUpdate(); })),
+        makeField(t("editor.letterUi.closing"), makeTextInput("st-letter-close", l.closing, t("editor.letterUi.closingPlaceholder"), (v) => { l.closing = v; scheduleUpdate(); })),
+        makeField(t("editor.letterUi.signature"), makeTextInput("st-letter-sig", l.signature, t("editor.form.yourName"), (v) => { l.signature = v; scheduleUpdate(); })),
       ]),
-      makeField("Handwritten postscript", makeTextInput("st-letter-note", l.handwrittenNote, "P.S. Thank you for being you.", (v) => { l.handwrittenNote = v; scheduleUpdate(); })),
+      makeField(t("editor.letterUi.postscript"), makeTextInput("st-letter-note", l.handwrittenNote, t("editor.letterUi.postscriptPlaceholder"), (v) => { l.handwrittenNote = v; scheduleUpdate(); })),
       handwrittenSection,
     ]);
   }
@@ -1364,37 +1395,37 @@ export function initEditor({
 
     if (!list.length) {
       listWrap.append(el("div", { className: "studio-empty" }, [
-        el("p", { textContent: "No special dates added yet. Add anniversaries, birthdays, or milestones." }),
+        el("p", { textContent: t("editor.form.noDates") }),
       ]));
     } else {
       list.forEach((ev, index) => {
         const catSel = el("select", {}, [
-          el("option", { value: "anniversary", textContent: "Anniversary" }),
-          el("option", { value: "meeting", textContent: "First meeting" }),
-          el("option", { value: "first-date", textContent: "First date" }),
-          el("option", { value: "birthday", textContent: "Birthday" }),
-          el("option", { value: "trip", textContent: "Special trip" }),
-          el("option", { value: "custom", textContent: "Custom" }),
+          el("option", { value: "anniversary", textContent: t("editor.dateUi.anniversary") }),
+          el("option", { value: "meeting", textContent: t("editor.dateUi.firstMeeting") }),
+          el("option", { value: "first-date", textContent: t("editor.dateUi.firstDate") }),
+          el("option", { value: "birthday", textContent: t("editor.dateUi.birthday") }),
+          el("option", { value: "trip", textContent: t("editor.dateUi.specialTrip") }),
+          el("option", { value: "custom", textContent: t("editor.dateUi.custom") }),
         ]);
         catSel.value = ev.category || "custom";
         catSel.addEventListener("change", () => { ev.category = catSel.value; scheduleUpdate(); });
 
         listWrap.append(el("div", { className: "studio-item-card" }, [
           el("div", { className: "studio-item-head" }, [
-            el("strong", { textContent: ev.name || `Event ${index + 1}` }),
+            el("strong", { textContent: ev.name || `${t("editor.form.event")} ${index + 1}` }),
             el("div", { className: "studio-item-actions" }, [
               el("button", { type: "button", className: "mini-btn", textContent: "↑", disabled: index === 0 ? "disabled" : undefined, onClick: () => { if (moveItem(list, index, -1)) { scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
               el("button", { type: "button", className: "mini-btn", textContent: "↓", disabled: index === list.length - 1 ? "disabled" : undefined, onClick: () => { if (moveItem(list, index, 1)) { scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
-              el("button", { type: "button", className: "mini-btn is-danger", textContent: "Delete", onClick: () => { list.splice(index, 1); scheduleUpdate({ immediateSave: true }); renderStudio(); } }),
+              el("button", { type: "button", className: "mini-btn is-danger", textContent: t("editor.form.delete"), onClick: () => { list.splice(index, 1); scheduleUpdate({ immediateSave: true }); renderStudio(); } }),
             ]),
           ]),
           el("div", { className: "editor-grid" }, [
-            makeField("Event name", makeTextInput(`st-ev-n-${ev.id}`, ev.name, "Our Anniversary", (v) => { ev.name = v; scheduleUpdate(); })),
-            makeField("Category", catSel),
+            makeField(t("editor.dateUi.eventName"), makeTextInput(`st-ev-n-${ev.id}`, ev.name, t("editor.dateUi.anniversary"), (v) => { ev.name = v; scheduleUpdate(); })),
+            makeField(t("editor.dateUi.category"), catSel),
           ]),
-          makeField("Date", makeDateInput(`st-ev-d-${ev.id}`, ev.date, (v) => { ev.date = v; scheduleUpdate(); })),
-          makeField("Description", makeTextInput(`st-ev-desc-${ev.id}`, ev.description, "Optional note", (v) => { ev.description = v; scheduleUpdate(); })),
-          makeCheckbox("Display on website", ev.display !== false, (v) => { ev.display = v; scheduleUpdate(); }),
+          makeField(t("editor.form.date"), makeDateInput(`st-ev-d-${ev.id}`, ev.date, (v) => { ev.date = v; scheduleUpdate(); })),
+          makeField(t("editor.form.description"), makeTextInput(`st-ev-desc-${ev.id}`, ev.description, t("editor.form.optionalNote"), (v) => { ev.description = v; scheduleUpdate(); })),
+          makeCheckbox(t("editor.form.displayOnWebsite"), ev.display !== false, (v) => { ev.display = v; scheduleUpdate(); }),
         ]));
       });
     }
@@ -1403,7 +1434,7 @@ export function initEditor({
       el("button", {
         type: "button",
         className: "entry-button full-width-btn",
-        textContent: "+ Add special date",
+        textContent: t("editor.dateUi.addDate"),
         onClick: () => {
           list.push({
             id: makeId("date"),
@@ -1422,9 +1453,14 @@ export function initEditor({
   }
 
   function renderAppearance() {
-    const picker = el("div", { className: "theme-picker", role: "radiogroup", "aria-label": "Color theme" });
+    const picker = el("div", { className: "theme-picker", role: "radiogroup", "aria-label": t("editor.form.colorTheme") });
     const activeId = themePresets[config.appearance?.preset] ? config.appearance.preset : "deep-wine";
     Object.values(themePresets).forEach((preset) => {
+      const presetLabel = preset.id === "deep-wine"
+        ? ["editor.form.deepWine", "editor.form.deepWineDescription"]
+        : preset.id === "warm-cream"
+          ? ["editor.form.warmCream", "editor.form.warmCreamDescription"]
+          : ["editor.form.midnightNavy", "editor.form.midnightNavyDescription"];
       const btn = el("button", {
         type: "button",
         className: `theme-card-option${preset.id === activeId ? " is-active" : ""}`,
@@ -1443,8 +1479,8 @@ export function initEditor({
         },
       }, [
         el("div", { className: "theme-option-info" }, [
-          el("strong", { textContent: preset.name }),
-          el("small", { textContent: preset.description }),
+          el("strong", { textContent: t(presetLabel[0]) }),
+          el("small", { textContent: t(presetLabel[1]) }),
         ]),
         el("div", { className: "theme-swatches", "aria-hidden": "true" }, preset.swatches.map((hex) => {
           const d = el("span", { className: "theme-swatch" });
@@ -1486,19 +1522,19 @@ export function initEditor({
     });
 
     return el("div", { className: "studio-section" }, [
-      el("p", { className: "editor-section-note", textContent: "Every theme updates navigation, cards, games, Flower Garden, Proposal, and editor together." }),
+      el("p", { className: "editor-section-note", textContent: t("editor.themeUi.note") }),
       picker,
-      makeField("Typography pairing", fontSel),
-      makeField("Background atmosphere", atmoSel),
-      makeCheckbox("Show ornamental dividers & accents", config.appearance.showDecorations !== false, (v) => {
+      makeField(t("editor.themeUi.typography"), fontSel),
+      makeField(t("editor.themeUi.background"), atmoSel),
+      makeCheckbox(t("editor.themeUi.showDecorations"), config.appearance.showDecorations !== false, (v) => {
         config.appearance.showDecorations = v;
         scheduleUpdate();
       }),
       el("fieldset", {}, [
-        el("legend", { textContent: "Fine-tune accents" }),
+        el("legend", { textContent: t("editor.themeUi.tune") }),
         el("div", { className: "editor-grid" }, [
-          makeField("Primary accent", accentInput),
-          makeField("Secondary accent", secAccentInput),
+          makeField(t("editor.themeUi.primary"), accentInput),
+          makeField(t("editor.themeUi.secondary"), secAccentInput),
         ]),
       ]),
     ]);
@@ -1527,7 +1563,7 @@ export function initEditor({
     });
     const mgUploadStatus = el("small", {
       className: "field-hint",
-      textContent: `${mg.photoMediaIds.length}/6 uploaded photos · JPG, PNG, or WEBP`,
+      textContent: t("editor.games.uploadedPhotos", { count: mg.photoMediaIds.length }),
     });
     mgUploadInput.addEventListener("change", async () => {
       const files = [...(mgUploadInput.files || [])].slice(0, Math.max(0, 6 - mg.photoMediaIds.length));
@@ -1553,17 +1589,20 @@ export function initEditor({
 
     const mgMediaStrip = el("div", { className: "studio-item-list" });
     mg.photoMediaIds.forEach((mediaId, mIdx) => {
-      const thumb = el("img", { className: "studio-thumb", alt: `Card photo ${mIdx + 1}` });
+      const thumb = el("img", {
+        className: "studio-thumb",
+        alt: t("editor.games.cardPhotoAlt", { num: mIdx + 1 }),
+      });
       getMediaUrl(mediaId).then((url) => { if (url) thumb.src = url; });
       mgMediaStrip.append(el("div", { className: "studio-item-head" }, [
         el("div", { className: "studio-thumb-head" }, [
           thumb,
-          el("strong", { textContent: `Card pair ${mIdx + 1}` }),
+          el("strong", { textContent: t("editor.games.cardPair", { num: mIdx + 1 }) }),
         ]),
         el("button", {
           type: "button",
           className: "mini-btn is-danger",
-          textContent: "Remove",
+          textContent: t("editor.games.remove"),
           onClick: async () => {
             await deleteMedia(mediaId);
             mg.photoMediaIds.splice(mIdx, 1);
@@ -1577,15 +1616,15 @@ export function initEditor({
     // Love Quiz questions editor
     const quizList = el("div", { className: "studio-item-list" });
     (lq.questions || []).forEach((q, qIdx) => {
-      const correctSel = el("select", { "aria-label": "Correct answer" }, [0, 1, 2, 3].map((i) => (
-        el("option", { value: String(i), textContent: `Option ${i + 1}` })
+      const correctSel = el("select", { "aria-label": t("editor.games.correctAnswer") }, [0, 1, 2, 3].map((i) => (
+        el("option", { value: String(i), textContent: t("editor.games.option", { num: i + 1 }) })
       )));
       correctSel.value = String(q.correctIndex ?? 0);
       correctSel.addEventListener("change", () => { q.correctIndex = Number(correctSel.value); scheduleUpdate(); });
 
       const optsWrap = el("div", { className: "editor-grid" });
       for (let oIdx = 0; oIdx < 4; oIdx += 1) {
-        optsWrap.append(makeField(`Option ${oIdx + 1}`, makeTextInput(`st-lq-${qIdx}-${oIdx}`, q.options?.[oIdx] || "", `Choice ${oIdx + 1}`, (v) => {
+        optsWrap.append(makeField(t("editor.games.option", { num: oIdx + 1 }), makeTextInput(`st-lq-${qIdx}-${oIdx}`, q.options?.[oIdx] || "", t("editor.games.choice", { num: oIdx + 1 }), (v) => {
           if (!Array.isArray(q.options)) q.options = ["", "", "", ""];
           q.options[oIdx] = v;
           scheduleUpdate();
@@ -1594,20 +1633,24 @@ export function initEditor({
 
       quizList.append(el("div", { className: "studio-item-card" }, [
         el("div", { className: "studio-item-head" }, [
-          el("strong", { textContent: q.prompt || `Question ${qIdx + 1}` }),
-          el("button", { type: "button", className: "mini-btn is-danger", textContent: "Delete", onClick: () => { lq.questions.splice(qIdx, 1); scheduleUpdate({ immediateSave: true }); renderStudio(); } }),
+          el("strong", {
+            textContent: q.prompt === demoWebsite.loveQuiz.questions[qIdx]?.prompt
+              ? t(`games.loveQuiz.q${qIdx + 1}Prompt`)
+              : q.prompt || `${t("editor.games.question")} ${qIdx + 1}`,
+          }),
+          el("button", { type: "button", className: "mini-btn is-danger", textContent: t("dashboard.delete"), onClick: () => { lq.questions.splice(qIdx, 1); scheduleUpdate({ immediateSave: true }); renderStudio(); } }),
         ]),
-        makeField("Question", makeTextInput(`st-lq-p-${qIdx}`, q.prompt, "Where did we first meet?", (v) => { q.prompt = v; scheduleUpdate(); })),
+        makeField(t("editor.games.question"), makeTextInput(`st-lq-p-${qIdx}`, q.prompt, t("editor.games.defaultQuestion"), (v) => { q.prompt = v; scheduleUpdate(); })),
         optsWrap,
-        makeField("Correct answer", correctSel),
+        makeField(t("editor.games.correctAnswer"), correctSel),
       ]));
     });
 
     // Catch My Heart difficulty
     const diffSel = el("select", { id: "st-ch-diff" }, [
-      el("option", { value: "gentle", textContent: "Gentle" }),
-      el("option", { value: "classic", textContent: "Classic" }),
-      el("option", { value: "lively", textContent: "Lively" }),
+      el("option", { value: "gentle", textContent: t("editor.games.gentle") }),
+      el("option", { value: "classic", textContent: t("editor.games.classic") }),
+      el("option", { value: "lively", textContent: t("editor.games.lively") }),
     ]);
     diffSel.value = ch.difficulty || "classic";
     diffSel.addEventListener("change", () => { ch.difficulty = diffSel.value; scheduleUpdate(); });
@@ -1619,41 +1662,47 @@ export function initEditor({
     // Unscramble words editor
     const wordList = el("div", { className: "studio-item-list" });
     (ug.words || []).forEach((w, wIdx) => {
+      const defaultWordIndex = demoWebsite.unscrambleGame.words.findIndex(
+        (defaultWord) => defaultWord.id === w.id && defaultWord.word === w.word,
+      );
+      const wordValue = defaultWordIndex >= 0
+        ? t(`editor.games.defaultWord${defaultWordIndex + 1}`)
+        : w.word;
       wordList.append(el("div", { className: "studio-item-card" }, [
         el("div", { className: "studio-item-head" }, [
-          el("strong", { textContent: w.word || `Word ${wIdx + 1}` }),
-          el("button", { type: "button", className: "mini-btn is-danger", textContent: "Delete", onClick: () => { ug.words.splice(wIdx, 1); scheduleUpdate({ immediateSave: true }); renderStudio(); } }),
+          el("strong", { textContent: wordValue || `${t("editor.games.word")} ${wIdx + 1}` }),
+          el("button", { type: "button", className: "mini-btn is-danger", textContent: t("dashboard.delete"), onClick: () => { ug.words.splice(wIdx, 1); scheduleUpdate({ immediateSave: true }); renderStudio(); } }),
         ]),
-        makeField("Word (supports Unicode & accents)", makeTextInput(`st-ug-w-${wIdx}`, w.word, "FOREVER", (v) => { w.word = v.normalize("NFC").toLocaleUpperCase(); scheduleUpdate(); })),
-        makeField("Clue / hint", makeTextInput(`st-ug-h-${wIdx}`, w.hint, "A nickname or special memory", (v) => { w.hint = v; scheduleUpdate(); })),
+        makeField(t("editor.games.word"), makeTextInput(`st-ug-w-${wIdx}`, wordValue, t("games.unscramble.defaultWord1"), (v) => { w.word = v.normalize("NFC").toLocaleUpperCase(); scheduleUpdate(); })),
+        makeField(t("editor.games.clue"), makeTextInput(`st-ug-h-${wIdx}`, w.hint, t("editor.games.nicknameHint"), (v) => { w.hint = v; scheduleUpdate(); })),
       ]));
     });
 
     return el("div", { className: "studio-section" }, [
       el("fieldset", {}, [
-        el("legend", { textContent: "Memory Match" }),
-        makeCheckbox("Enable Memory Match", config.features.memoryGame, (v) => { config.features.memoryGame = v; mg.enabled = v; scheduleUpdate(); }),
-        makeField("Artwork mode", modeSel),
+        el("legend", { textContent: t("editor.games.memoryMatch") }),
+        makeCheckbox(t("editor.games.enableMemoryMatch"), config.features.memoryGame, (v) => { config.features.memoryGame = v; mg.enabled = v; scheduleUpdate(); }),
+        makeField(t("editor.games.artworkMode"), modeSel),
         el("div", { className: "inline-upload-row" }, [
-          el("label", { className: "editor-reset mini-upload-btn", for: "st-mg-upload", textContent: "+ Upload card photos" }),
+          el("label", { className: "editor-reset mini-upload-btn", for: "st-mg-upload", textContent: t("editor.games.uploadCardPhotos") }),
           mgUploadInput,
           mgUploadStatus,
         ]),
         mgMediaStrip,
-        makeField("Or external photo URLs (one per line, up to 6)", makeTextarea("st-mg-urls", (mg.photoUrls || []).join("\n"), 2, "https://…", (v) => {
+        makeField(t("editor.games.externalPhotoUrls"), makeTextarea("st-mg-urls", (mg.photoUrls || []).join("\n"), 2, "https://…", (v) => {
           mg.photoUrls = v.split(/\n|,/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
           scheduleUpdate();
         })),
-        makeField("Completion reveal message", makeTextarea("st-mg-reveal", mg.revealMessage, 2, "Every little piece found its match.", (v) => { mg.revealMessage = v; scheduleUpdate(); })),
+        makeField(t("editor.games.completionReveal"), makeTextarea("st-mg-reveal", mg.revealMessage, 2, t("editor.games.defaultRevealPlaceholder"), (v) => { mg.revealMessage = v; scheduleUpdate(); })),
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "The Love Quiz" }),
-        makeCheckbox("Enable The Love Quiz", config.features.loveQuiz !== false, (v) => { config.features.loveQuiz = v; lq.enabled = v; scheduleUpdate(); }),
-        makeField("Final success message", makeTextInput("st-lq-succ", lq.successMessage, "You really do notice all the little things.", (v) => { lq.successMessage = v; scheduleUpdate(); })),
+        el("legend", { textContent: t("editor.games.loveQuiz") }),
+        makeCheckbox(t("editor.games.enableLoveQuiz"), config.features.loveQuiz !== false, (v) => { config.features.loveQuiz = v; lq.enabled = v; scheduleUpdate(); }),
+        makeField(t("editor.games.finalSuccessMessage"), makeTextInput("st-lq-succ", lq.successMessage, t("editor.games.defaultSuccessPlaceholder"), (v) => { lq.successMessage = v; scheduleUpdate(); })),
         el("button", {
           type: "button",
           className: "editor-reset full-width-btn",
-          textContent: "+ Add quiz question",
+          textContent: t("editor.games.addQuestion"),
           onClick: () => {
             lq.questions.push({ id: makeId("q"), prompt: "", options: ["", "", "", ""], correctIndex: 0 });
             scheduleUpdate({ immediateSave: true });
@@ -1663,22 +1712,22 @@ export function initEditor({
         quizList,
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "Catch My Heart" }),
-        makeCheckbox("Enable Catch My Heart", config.features.catchHearts !== false, (v) => { config.features.catchHearts = v; ch.enabled = v; scheduleUpdate(); }),
+        el("legend", { textContent: t("editor.games.catchHearts") }),
+        makeCheckbox(t("editor.games.enableCatchHearts"), config.features.catchHearts !== false, (v) => { config.features.catchHearts = v; ch.enabled = v; scheduleUpdate(); }),
         el("div", { className: "editor-grid" }, [
-          makeField("Difficulty", diffSel),
-          makeField("Duration (25–45s)", durInput),
+          makeField(t("editor.games.difficulty"), diffSel),
+          makeField(t("editor.games.duration"), durInput),
         ]),
-        makeField("End message", makeTextInput("st-ch-end", ch.endMessage, "You caught so many!", (v) => { ch.endMessage = v; scheduleUpdate(); })),
+        makeField(t("editor.games.endMessage"), makeTextInput("st-ch-end", ch.endMessage, t("editor.games.defaultEndPlaceholder"), (v) => { ch.endMessage = v; scheduleUpdate(); })),
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "Unscramble Our Love" }),
-        makeCheckbox("Enable Unscramble Our Love", config.features.unscrambleGame !== false, (v) => { config.features.unscrambleGame = v; ug.enabled = v; scheduleUpdate(); }),
-        makeField("Final message", makeTextInput("st-ug-fin", ug.finalMessage, "Every word leads back to us.", (v) => { ug.finalMessage = v; scheduleUpdate(); })),
+        el("legend", { textContent: t("editor.games.unscramble") }),
+        makeCheckbox(t("editor.games.enableUnscramble"), config.features.unscrambleGame !== false, (v) => { config.features.unscrambleGame = v; ug.enabled = v; scheduleUpdate(); }),
+        makeField(t("editor.games.finalMessage"), makeTextInput("st-ug-fin", ug.finalMessage, t("editor.games.defaultFinalPlaceholder"), (v) => { ug.finalMessage = v; scheduleUpdate(); })),
         el("button", {
           type: "button",
           className: "editor-reset full-width-btn",
-          textContent: "+ Add word",
+          textContent: t("editor.games.addWord"),
           onClick: () => {
             ug.words.push({ id: makeId("w"), word: "", hint: "" });
             scheduleUpdate({ immediateSave: true });
@@ -1697,7 +1746,11 @@ export function initEditor({
     const flowerChecks = el("div", { className: "editor-grid" });
     Object.entries(fg.flowers).forEach(([id, flower]) => {
       const checked = !Array.isArray(fg.enabledFlowers) || fg.enabledFlowers.includes(id);
-      flowerChecks.append(makeCheckbox(flower.label, checked, (isOn) => {
+      const defaultFlower = demoWebsite.flowerGarden.flowers[id];
+      const flowerLabel = defaultFlower && flower.label === defaultFlower.label
+        ? t(`editor.surprisesUi.${id}`)
+        : flower.label;
+      flowerChecks.append(makeCheckbox(flowerLabel, checked, (isOn) => {
         const current = new Set(Array.isArray(fg.enabledFlowers) ? fg.enabledFlowers : Object.keys(fg.flowers));
         if (isOn) current.add(id);
         else if (current.size > 1) current.delete(id);
@@ -1708,121 +1761,127 @@ export function initEditor({
     });
 
     const fgPaletteSel = el("select", { id: "st-fg-palette" }, [
-      el("option", { value: "theme", textContent: "Match active theme" }),
-      el("option", { value: "crimson", textContent: "Deep Crimson Rose" }),
-      el("option", { value: "blush", textContent: "Soft Blush & Pearl" }),
-      el("option", { value: "gold", textContent: "Sunlit Champagne Gold" }),
-      el("option", { value: "lavender", textContent: "Midnight Lavender" }),
+      el("option", { value: "theme", textContent: t("editor.surprisesUi.matchTheme") }),
+      el("option", { value: "crimson", textContent: t("editor.surprisesUi.crimsonRose") }),
+      el("option", { value: "blush", textContent: t("editor.surprisesUi.blushPearl") }),
+      el("option", { value: "gold", textContent: t("editor.surprisesUi.champagneGold") }),
+      el("option", { value: "lavender", textContent: t("editor.surprisesUi.lavender") }),
     ]);
     fgPaletteSel.value = fg.palette || "theme";
     fgPaletteSel.addEventListener("change", () => { fg.palette = fgPaletteSel.value; scheduleUpdate(); });
 
     const fgDefaultSel = el("select", { id: "st-fg-default" }, Object.entries(fg.flowers).map(([id, f]) => (
-      el("option", { value: id, textContent: f.label })
+      el("option", { value: id, textContent: demoWebsite.flowerGarden.flowers[id]?.label === f.label ? t(`editor.surprisesUi.${id}`) : f.label })
     )));
     fgDefaultSel.value = fg.defaultFlower || "rose";
     fgDefaultSel.addEventListener("change", () => { fg.defaultFlower = fgDefaultSel.value; scheduleUpdate(); });
 
     return el("div", { className: "studio-section" }, [
       el("fieldset", {}, [
-        el("legend", { textContent: "Flower Garden (50 Languages)" }),
-        makeCheckbox("Enable Flower Garden", config.features.flowerGarden, (v) => {
+        el("legend", { textContent: t("editor.surprisesUi.flowerGarden") }),
+        makeCheckbox(t("editor.surprisesUi.enableFlowerGarden"), config.features.flowerGarden, (v) => {
           config.features.flowerGarden = v;
           fg.enabled = v;
           scheduleUpdate();
         }),
-        makeCheckbox("Display 50 multilingual phrases on petals", fg.showLanguages !== false, (v) => {
+        makeCheckbox(t("editor.surprisesUi.multilingualPetals"), fg.showLanguages !== false, (v) => {
           fg.showLanguages = v;
           scheduleUpdate();
         }),
-        makeCheckbox("Bloom automatically on open", fg.autoBloom !== false, (v) => {
+        makeCheckbox(t("editor.surprisesUi.autoBloom"), fg.autoBloom !== false, (v) => {
           fg.autoBloom = v;
           scheduleUpdate();
         }),
         el("div", { className: "editor-grid" }, [
-          makeField("Color palette", fgPaletteSel),
-          makeField("Default flower", fgDefaultSel),
+          makeField(t("editor.surprisesUi.palette"), fgPaletteSel),
+          makeField(t("editor.surprisesUi.defaultFlower"), fgDefaultSel),
         ]),
-        makeField("Caption message", makeTextInput("st-fg-sub", fg.subtitle, "50 languages. One feeling.", (v) => { fg.subtitle = v; scheduleUpdate(); })),
+        makeField(t("editor.surprisesUi.captionMessage"), makeTextInput("st-fg-sub", fg.subtitle, t("editor.surprisesUi.subtitlePlaceholder"), (v) => { fg.subtitle = v; scheduleUpdate(); })),
         el("div", { className: "form-field" }, [
-          el("label", { textContent: "Available flower types" }),
+          el("label", { textContent: t("editor.surprisesUi.availableFlowers") }),
           flowerChecks,
         ]),
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "Rose Proposal" }),
-        makeCheckbox("Enable Rose Proposal", config.features.proposal, (v) => {
+        el("legend", { textContent: t("editor.surprisesUi.proposal") }),
+        makeCheckbox(t("editor.surprisesUi.enableProposal"), config.features.proposal, (v) => {
           config.features.proposal = v;
           config.features.surprise = v;
           p.enabled = v;
           scheduleUpdate();
         }),
-        makeField("Proposal question", makeTextInput("st-p-q", p.title, "Will you be mine?", (v) => { p.title = v; scheduleUpdate(); })),
-        makeField("Supporting note", makeTextInput("st-p-copy", p.copy, "There is no rush.", (v) => { p.copy = v; scheduleUpdate(); })),
+        makeField(t("editor.surprisesUi.proposalQuestion"), makeTextInput("st-p-q", p.title, t("editor.surprisesUi.proposalPlaceholder"), (v) => { p.title = v; scheduleUpdate(); })),
+        makeField(t("editor.surprisesUi.supportNote"), makeTextInput("st-p-copy", p.copy, t("editor.surprisesUi.supportPlaceholder"), (v) => { p.copy = v; scheduleUpdate(); })),
         el("div", { className: "editor-grid" }, [
-          makeField("Yes label", makeTextInput("st-p-yes", p.yesLabel, "Yes", (v) => { p.yesLabel = v; scheduleUpdate(); })),
-          makeField("No label", makeTextInput("st-p-no", p.noLabel, "No", (v) => { p.noLabel = v; scheduleUpdate(); })),
+          makeField(t("editor.surprisesUi.yes"), makeTextInput("st-p-yes", p.yesLabel, t("editor.surprisesUi.yesPlaceholder"), (v) => { p.yesLabel = v; scheduleUpdate(); })),
+          makeField(t("editor.surprisesUi.no"), makeTextInput("st-p-no", p.noLabel, t("editor.surprisesUi.noPlaceholder"), (v) => { p.noLabel = v; scheduleUpdate(); })),
         ]),
-        makeCheckbox("Playful runaway No button", p.runawayEnabled !== false, (v) => { p.runawayEnabled = v; scheduleUpdate(); }),
-        makeCheckbox("Punch-impact animation", p.characterEnabled !== false, (v) => { p.characterEnabled = v; scheduleUpdate(); }),
-        makeCheckbox("Impact particle burst", p.burstEnabled !== false, (v) => { p.burstEnabled = v; scheduleUpdate(); }),
-        makeField("Dodge messages (one per line)", makeTextarea("st-p-msgs", (p.dodgeMessages || []).join("\n"), 2, "Oops!\nMissed me!", (v) => {
+        makeCheckbox(t("editor.surprisesUi.runaway"), p.runawayEnabled !== false, (v) => { p.runawayEnabled = v; scheduleUpdate(); }),
+        makeCheckbox(t("editor.surprisesUi.punchAnimation"), p.characterEnabled !== false, (v) => { p.characterEnabled = v; scheduleUpdate(); }),
+        makeCheckbox(t("editor.surprisesUi.particleBurst"), p.burstEnabled !== false, (v) => { p.burstEnabled = v; scheduleUpdate(); }),
+        makeField(t("editor.surprisesUi.dodgeMessages"), makeTextarea("st-p-msgs", (p.dodgeMessages || []).join("\n"), 2, t("editor.surprisesUi.dodgePlaceholder"), (v) => {
           p.dodgeMessages = v.split(/\n|,/).map((s) => s.trim()).filter(Boolean);
           scheduleUpdate();
         })),
-        makeField("Yes acceptance message", makeTextarea("st-p-acc", p.acceptanceMessage, 2, "You made this little world brighter.", (v) => { p.acceptanceMessage = v; scheduleUpdate(); })),
-        makeField("Certificate title", makeTextInput("st-p-cert", p.certificateTitle, "Certificate of Bond — 2027", (v) => { p.certificateTitle = v; scheduleUpdate(); })),
-        makeField("Special message", makeTextInput("st-p-spec", p.certificateSpecialMessage, "You were the bestest part of my 2026.", (v) => { p.certificateSpecialMessage = v; scheduleUpdate(); })),
-        makeField("Final message", makeTextInput("st-p-fin", p.certificateFinalMessage, "Congratulations!", (v) => { p.certificateFinalMessage = v; scheduleUpdate(); })),
-        makeField("Thumbprint funny message", makeTextInput("st-p-thumb", p.thumbprintFunnyMessage, "Gawar saale, thumb lagate hain 😂", (v) => { p.thumbprintFunnyMessage = v; scheduleUpdate(); })),
-        makeField("Disclaimer", makeTextInput("st-p-disc", p.certificateDisclaimer, "Legally invalid, emotionally binding 😂", (v) => { p.certificateDisclaimer = v; scheduleUpdate(); })),
+        makeField(t("editor.surprisesUi.acceptanceMessage"), makeTextarea("st-p-acc", p.acceptanceMessage, 2, t("editor.surprisesUi.acceptancePlaceholder"), (v) => { p.acceptanceMessage = v; scheduleUpdate(); })),
+        makeField(t("editor.surprisesUi.certificateTitle"), makeTextInput("st-p-cert", p.certificateTitle, t("editor.surprisesUi.certificatePlaceholder"), (v) => { p.certificateTitle = v; scheduleUpdate(); })),
+        makeField(t("editor.surprisesUi.specialMessage"), makeTextInput("st-p-spec", p.certificateSpecialMessage, t("editor.surprisesUi.specialPlaceholder"), (v) => { p.certificateSpecialMessage = v; scheduleUpdate(); })),
+        makeField(t("editor.surprisesUi.finalMessage"), makeTextInput("st-p-fin", p.certificateFinalMessage, t("editor.surprisesUi.congratulationsPlaceholder"), (v) => { p.certificateFinalMessage = v; scheduleUpdate(); })),
+        makeField(t("editor.surprisesUi.thumbprint"), makeTextInput("st-p-thumb", p.thumbprintFunnyMessage, t("editor.surprisesUi.thumbprintPlaceholder"), (v) => { p.thumbprintFunnyMessage = v; scheduleUpdate(); })),
+        makeField(t("editor.surprisesUi.disclaimer"), makeTextInput("st-p-disc", p.certificateDisclaimer, t("editor.surprisesUi.disclaimerPlaceholder"), (v) => { p.certificateDisclaimer = v; scheduleUpdate(); })),
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "Heart Burst & Animated Rose" }),
-        makeCheckbox("Enable Heart Burst & Rose", config.features.heartRose !== false, (v) => { config.features.heartRose = v; scheduleUpdate(); }),
-        makeField("Rose message", makeTextInput("st-hr-msg", config.heartRose?.message, "You were the bestest part of my 2026.", (v) => { config.heartRose.message = v; scheduleUpdate(); })),
+        el("legend", { textContent: t("editor.surprisesUi.heartRose") }),
+        makeCheckbox(t("editor.surprisesUi.enableHeartRose"), config.features.heartRose !== false, (v) => { config.features.heartRose = v; scheduleUpdate(); }),
+        makeField(t("editor.surprisesUi.roseMessage"), makeTextInput("st-hr-msg", config.heartRose?.message, t("editor.surprisesUi.roseMessagePlaceholder"), (v) => { config.heartRose.message = v; scheduleUpdate(); })),
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "Pose Recreation Camera" }),
-        makeCheckbox("Enable Pose Camera", config.features.poseCamera !== false, (v) => { config.features.poseCamera = v; scheduleUpdate(); }),
-        makeField("Reference photo URL", makeTextInput("st-pose-url", config.poseCamera?.referencePhotoUrl, "https://…/pose.jpg", (v) => { config.poseCamera.referencePhotoUrl = v; scheduleUpdate(); })),
+        el("legend", { textContent: t("editor.surprisesUi.poseCamera") }),
+        makeCheckbox(t("editor.surprisesUi.enablePoseCamera"), config.features.poseCamera !== false, (v) => { config.features.poseCamera = v; scheduleUpdate(); }),
+        makeField(t("editor.surprisesUi.referencePhoto"), makeTextInput("st-pose-url", config.poseCamera?.referencePhotoUrl, "https://…/pose.jpg", (v) => { config.poseCamera.referencePhotoUrl = v; scheduleUpdate(); })),
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "Roblox Surprise Video (9:16 MP4)" }),
-        makeCheckbox("Enable Roblox Surprise", config.features.robloxSurprise !== false, (v) => { config.features.robloxSurprise = v; scheduleUpdate(); }),
-        makeField("Video URL (compressed MP4)", makeTextInput("st-rbx-url", config.robloxVideo?.src, "https://…/video.mp4", (v) => { config.robloxVideo.src = v; scheduleUpdate(); })),
-        makeField("Caption", makeTextInput("st-rbx-cap", config.robloxVideo?.caption, "A funny 30-second clip", (v) => { config.robloxVideo.caption = v; scheduleUpdate(); })),
+        el("legend", { textContent: t("editor.surprisesUi.robloxVideo") }),
+        makeCheckbox(t("editor.surprisesUi.enableRoblox"), config.features.robloxSurprise !== false, (v) => { config.features.robloxSurprise = v; scheduleUpdate(); }),
+        makeField(t("editor.surprisesUi.videoUrl"), makeTextInput("st-rbx-url", config.robloxVideo?.src, "https://…/video.mp4", (v) => { config.robloxVideo.src = v; scheduleUpdate(); })),
+        makeField(t("editor.surprisesUi.videoCaption"), makeTextInput("st-rbx-cap", config.robloxVideo?.caption, t("editor.surprisesUi.funnyClipPlaceholder"), (v) => { config.robloxVideo.caption = v; scheduleUpdate(); })),
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "Little Extras" }),
-        makeCheckbox("Enable Little Extras section", config.features.optionalSurprises !== false, (v) => { config.features.optionalSurprises = v; scheduleUpdate(); }),
-        makeCheckbox("Virtual Hug", config.optionalSurprises?.virtualHugEnabled !== false, (v) => { config.optionalSurprises.virtualHugEnabled = v; scheduleUpdate(); }),
-        makeCheckbox("Secret Scratch Card", config.optionalSurprises?.scratchCardEnabled !== false, (v) => { config.optionalSurprises.scratchCardEnabled = v; scheduleUpdate(); }),
-        makeField("Scratch card message", makeTextInput("st-sc-msg", config.optionalSurprises?.scratchCardMessage, "You are my favorite home.", (v) => { config.optionalSurprises.scratchCardMessage = v; scheduleUpdate(); })),
-        makeCheckbox("Random Compliments", config.optionalSurprises?.complimentsEnabled !== false, (v) => { config.optionalSurprises.complimentsEnabled = v; scheduleUpdate(); }),
+        el("legend", { textContent: t("editor.surprisesUi.littleExtras") }),
+        makeCheckbox(t("editor.surprisesUi.enableExtras"), config.features.optionalSurprises !== false, (v) => { config.features.optionalSurprises = v; scheduleUpdate(); }),
+        makeCheckbox(t("editor.surprisesUi.virtualHug"), config.optionalSurprises?.virtualHugEnabled !== false, (v) => { config.optionalSurprises.virtualHugEnabled = v; scheduleUpdate(); }),
+        makeCheckbox(t("editor.surprisesUi.scratchCard"), config.optionalSurprises?.scratchCardEnabled !== false, (v) => { config.optionalSurprises.scratchCardEnabled = v; scheduleUpdate(); }),
+        makeField(t("editor.surprisesUi.scratchMessage"), makeTextInput("st-sc-msg", config.optionalSurprises?.scratchCardMessage, t("editor.surprisesUi.scratchPlaceholder"), (v) => { config.optionalSurprises.scratchCardMessage = v; scheduleUpdate(); })),
+        makeCheckbox(t("editor.surprisesUi.randomCompliments"), config.optionalSurprises?.complimentsEnabled !== false, (v) => { config.optionalSurprises.complimentsEnabled = v; scheduleUpdate(); }),
         makeField(
-          "Your custom reminders (one per line)",
+          t("editor.surprisesUi.customReminders"),
           makeTextarea(
             "st-custom-reminders",
             Array.isArray(config.optionalSurprises?.compliments) ? config.optionalSurprises.compliments.join("\n") : "",
             4,
-            "Write personal reminders saved to your website…",
+            t("editor.surprisesUi.reminderPlaceholder"),
             (v) => {
               config.optionalSurprises = config.optionalSurprises || {};
               config.optionalSurprises.compliments = v.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
               scheduleUpdate();
             },
           ),
-          "Saved to your backend draft and available across devices. Visitors can also add private notes on their own device.",
+          t("editor.surprisesUi.reminderHint"),
         ),
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "Relationship Museum Rooms" }),
-        makeCheckbox("Enable Relationship Museum", config.museum?.enabled !== false, (v) => { config.museum.enabled = v; scheduleUpdate(); }),
-        ...(config.museum?.rooms || []).map((room) => makeField(
-          room.title,
-          makeTextarea(`st-mus-${room.id}`, room.content, 2, `Write what belongs in "${room.title}"…`, (v) => { room.content = v; scheduleUpdate(); }),
-        )),
+        el("legend", { textContent: t("editor.surprisesUi.museumRooms") }),
+        makeCheckbox(t("editor.surprisesUi.enableMuseum"), config.museum?.enabled !== false, (v) => { config.museum.enabled = v; scheduleUpdate(); }),
+        ...(config.museum?.rooms || []).map((room) => {
+          const defaultRoom = demoWebsite.museum.rooms.find(
+            (item) => item.id === room.id && item.title === room.title,
+          );
+          const roomTitle = defaultRoom ? t(`editor.surprisesUi.roomTitles.${room.id}`) : room.title;
+          return makeField(
+            roomTitle,
+            makeTextarea(`st-mus-${room.id}`, room.content, 2, t("editor.surprisesUi.roomContent", { title: roomTitle }), (v) => { room.content = v; scheduleUpdate(); }),
+          );
+        }),
       ]),
     ]);
   }
@@ -1841,40 +1900,40 @@ export function initEditor({
     const pwStatusEl = el("small", {
       className: "field-hint",
       textContent: config.password.enabled
-        ? "Password protection is active (stored securely hashed on the server). Set a new secret word below to share or update it."
-        : "Password protection is currently off. Anyone with your published link can open this website.",
+        ? t("editor.shareUi.passwordActive")
+        : t("editor.shareUi.passwordOff"),
     });
 
     const pwInput = el("input", {
       id: "st-en-pw",
       type: "password",
       value: "",
-      placeholder: config.password.enabled ? "Enter a new secret word to replace" : "Enter a secret word",
+      placeholder: t(config.password.enabled ? "editor.shareUi.replaceSecret" : "editor.shareUi.enterSecret"),
       autocomplete: "new-password",
     });
 
     const togglePwBtn = el("button", {
       type: "button",
       className: "mini-btn",
-      textContent: "Show",
+      textContent: t("editor.shareUi.show"),
       onClick: () => {
         const nextType = pwInput.type === "password" ? "text" : "password";
         pwInput.type = nextType;
-        togglePwBtn.textContent = nextType === "password" ? "Show" : "Hide";
+        togglePwBtn.textContent = nextType === "password" ? t("editor.shareUi.show") : t("editor.hide");
       },
     });
 
     function buildInvitation(link, secret) {
       return [
-        "I made something special for you ❤️",
+        t("editor.shareUi.invitationIntro"),
         "",
-        "Open our little world here:",
-        link || "[PREVIEW LINK]",
+        t("editor.shareUi.openWorld"),
+        link || t("editor.shareUi.previewLinkPlaceholder"),
         "",
-        "Our secret word:",
-        secret || "[SECRET PASSWORD]",
+        t("editor.shareUi.invitationSecret"),
+        secret || t("editor.shareUi.passwordPlaceholder"),
         "",
-        "Don't forget our little secret.",
+        t("editor.shareUi.invitationReminder"),
       ].join("\n");
     }
 
@@ -1910,7 +1969,7 @@ export function initEditor({
     const generateBtn = el("button", {
       type: "button",
       className: "mini-btn",
-      textContent: "Generate",
+      textContent: t("editor.shareUi.generate"),
       onClick: () => {
         const words = ["velvet", "moonlight", "keepsake", "lantern", "starlight", "meadow", "petals", "autumn"];
         const w1 = words[Math.floor(Math.random() * words.length)];
@@ -1926,7 +1985,7 @@ export function initEditor({
     const savePwBtn = el("button", {
       type: "button",
       className: "entry-button",
-      textContent: "Save password",
+      textContent: t("editor.shareUi.savePassword"),
       onClick: async () => {
         const nextPw = pwInput.value.trim();
         if (!nextPw) {
@@ -1951,7 +2010,7 @@ export function initEditor({
     const disablePwBtn = el("button", {
       type: "button",
       className: "editor-reset",
-      textContent: "Disable protection",
+      textContent: t("editor.shareUi.disableProtection"),
       onClick: async () => {
         try {
           pwStatusEl.textContent = t("editor.disablingPassword");
@@ -1971,7 +2030,7 @@ export function initEditor({
     const copyLinkBtn = el("button", {
       type: "button",
       className: "mini-btn",
-      textContent: "Copy preview link",
+      textContent: t("editor.shareUi.copyPreviewLink"),
       onClick: async () => {
         if (!(await confirmBeforeShare())) return;
         try {
@@ -1985,7 +2044,7 @@ export function initEditor({
     const copyPwBtn = el("button", {
       type: "button",
       className: "mini-btn",
-      textContent: "Copy password",
+      textContent: t("editor.shareUi.copyPassword"),
       onClick: async () => {
         const val = pwInput.value.trim() || sessionPassword;
         if (!val) {
@@ -2003,7 +2062,7 @@ export function initEditor({
     const copyInviteBtn = el("button", {
       type: "button",
       className: "entry-button",
-      textContent: "Copy invitation",
+      textContent: t("editor.shareUi.copyInvitation"),
       onClick: async () => {
         if (!(await confirmBeforeShare())) return;
         try {
@@ -2017,7 +2076,7 @@ export function initEditor({
     const shareInviteBtn = el("button", {
       type: "button",
       className: "editor-reset",
-      textContent: "Share invitation",
+      textContent: t("editor.shareUi.shareInvitation"),
       onClick: async () => {
         if (!(await confirmBeforeShare())) return;
         if (navigator.share) {
@@ -2037,13 +2096,13 @@ export function initEditor({
     // Build the 3-tab "Share with Her" panel: Email | Link | QR Code
     let activeShareTab = "link";
     const sharePanelWrap = el("div", { className: "share-panel-wrap" });
-    const shareTabBar = el("div", { className: "share-tab-bar", role: "tablist", "aria-label": "Sharing methods" });
+    const shareTabBar = el("div", { className: "share-tab-bar", role: "tablist", "aria-label": t("editor.shareUi.sharingMethods") });
     const shareTabBody = el("div", { className: "share-tab-body" });
 
     const isPublished = config.publishing?.status === "published" && Boolean(previewUrl);
     const pubBadge = el("span", {
       className: `share-status-pill ${isPublished ? "is-published" : "is-draft"}`,
-      textContent: isPublished ? "Published" : "Unpublished draft",
+      textContent: isPublished ? t("editor.shareUi.published") : t("editor.shareUi.unpublished"),
     });
 
     const recipientEmailInput = el("input", {
@@ -2055,12 +2114,12 @@ export function initEditor({
     const includePwCheck = el("input", { type: "checkbox" });
     const includePwWrap = el("label", { className: "editor-check" }, [
       includePwCheck,
-      document.createTextNode(" Include secret word in email body (less private than sending separately)"),
+      document.createTextNode(` ${t("editor.shareUi.includePasscode")}`),
     ]);
     const emailStatusEl = el("small", { className: "field-hint", textContent: "" });
     const mailtoLink = el("a", {
       className: "editor-reset",
-      textContent: "Open in Mail App (Fallback)",
+      textContent: t("editor.shareUi.mailFallback"),
       href: "#",
       hidden: "hidden",
     });
@@ -2075,7 +2134,7 @@ export function initEditor({
     const sendEmailBtn = el("button", {
       type: "button",
       className: "entry-button",
-      textContent: "Send email invitation",
+      textContent: t("editor.shareUi.sendInvitation"),
       onClick: async () => {
         const to = recipientEmailInput.value.trim();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
@@ -2138,7 +2197,7 @@ export function initEditor({
       href: `https://wa.me/?text=${encodeURIComponent(`${config.title || "Our Little World"} — I made something special for you ❤️\n${previewUrl}`)}`,
       target: "_blank",
       rel: "noopener noreferrer",
-      textContent: "Share on WhatsApp",
+      textContent: t("editor.shareUi.whatsapp"),
     });
     whatsappBtn.addEventListener("click", async (event) => {
       event.preventDefault();
@@ -2148,9 +2207,9 @@ export function initEditor({
     function renderShareTab() {
       shareTabBar.replaceChildren();
       [
-        { id: "link", label: "Link" },
-        { id: "email", label: "Email" },
-        { id: "qr", label: "QR Code" },
+        { id: "link", label: t("editor.shareUi.link") },
+        { id: "email", label: t("editor.shareUi.email") },
+        { id: "qr", label: t("editor.shareUi.qrCode") },
       ].forEach((tab) => {
         const btn = el("button", {
           type: "button",
@@ -2169,15 +2228,15 @@ export function initEditor({
       shareTabBody.replaceChildren();
       if (activeShareTab === "link") {
         shareTabBody.append(
-          makeField("Published recipient URL (no login needed)", el("input", { type: "text", readonly: "readonly", value: previewUrl })),
+          makeField(t("editor.shareUi.recipientUrl"), el("input", { type: "text", readonly: "readonly", value: previewUrl })),
           el("div", { className: "inline-upload-row" }, [copyLinkBtn, whatsappBtn, shareInviteBtn]),
-          el("small", { className: "field-hint", textContent: "The link never includes your passcode. Recipients enter it on the romantic entry gate." }),
+          el("small", { className: "field-hint", textContent: t("editor.shareUi.linkHint") }),
         );
       } else if (activeShareTab === "email") {
         updateMailto();
         shareTabBody.append(
-          makeField("Recipient email address", recipientEmailInput),
-          makeField("Personal invitation message", inviteBox),
+          makeField(t("editor.shareUi.recipientEmail"), recipientEmailInput),
+          makeField(t("editor.shareUi.invitationMessage"), inviteBox),
           includePwWrap,
           el("div", { className: "inline-upload-row" }, [sendEmailBtn, copyInviteBtn, mailtoLink]),
           emailStatusEl,
@@ -2187,7 +2246,7 @@ export function initEditor({
         const dlBtn = el("button", {
           type: "button",
           className: "entry-button",
-          textContent: "Download Gift Card PNG",
+          textContent: t("editor.shareUi.giftCard"),
           onClick: async () => {
             if (await confirmBeforeShare()) {
               downloadQrPng(previewUrl, `${config.publishing?.slug || "our-little-world"}-card.png`, config.title || "For Someone Special");
@@ -2197,7 +2256,7 @@ export function initEditor({
         const dlPlainBtn = el("button", {
           type: "button",
           className: "editor-reset",
-          textContent: "Download QR PNG",
+          textContent: t("editor.shareUi.downloadQr"),
           onClick: async () => {
             if (!(await confirmBeforeShare())) return;
             const a = document.createElement("a");
@@ -2210,7 +2269,7 @@ export function initEditor({
         shareTabBody.append(
           qrWrap,
           el("div", { className: "inline-upload-row" }, [dlBtn, dlPlainBtn, copyLinkBtn]),
-          el("small", { className: "field-hint", textContent: "Encodes only the published website URL — never your passcode. Works as long as your site stays published." }),
+          el("small", { className: "field-hint", textContent: t("editor.shareUi.qrHint") }),
         );
         requestAnimationFrame(() => {
           renderQrToCanvas(qrCanvas, previewUrl, { size: 220, showHeart: true });
@@ -2223,7 +2282,7 @@ export function initEditor({
 
     return el("div", { className: "studio-section" }, [
       el("fieldset", {}, [
-        el("legend", { textContent: "Share with Her" }),
+        el("legend", { textContent: t("editor.shareUi.shareWith") }),
         el("div", { className: "inline-upload-row" }, [
           pubBadge,
           el("a", {
@@ -2231,37 +2290,37 @@ export function initEditor({
             href: previewUrl,
             target: "_blank",
             rel: "noopener noreferrer",
-            textContent: "Preview website",
+            textContent: t("editor.shareUi.previewWebsite"),
           }),
         ]),
         sharePanelWrap,
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "Secret Word / Passcode Protection" }),
+        el("legend", { textContent: t("editor.shareUi.secretProtection") }),
         pwStatusEl,
         el("div", { className: "form-field" }, [
-          el("label", { for: "st-en-pw", textContent: "Secret word" }),
+          el("label", { for: "st-en-pw", textContent: t("editor.shareUi.secretWord") }),
           el("div", { className: "inline-upload-row" }, [pwInput, togglePwBtn, generateBtn, copyPwBtn]),
         ]),
         el("div", { className: "inline-upload-row" }, [savePwBtn, disablePwBtn]),
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "Guest Access Passcode" }),
+        el("legend", { textContent: t("editor.shareUi.guestProtection") }),
         (() => {
           const ga = config.guestAccess || { enabled: false, code: "" };
           const guestStatus = el("small", {
             className: "field-hint",
             textContent: ga.enabled && ga.code
-              ? `Guest access is ON. Current guest code: ${ga.code}. Anyone who can open the entry page can see this guest passcode — keep your personal passcode private above.`
-              : "Guest access is OFF. Only someone with your personal passcode can unlock this website.",
+              ? t("editor.shareUi.guestEnabled", { code: ga.code })
+              : t("editor.shareUi.guestDisabled"),
           });
           const guestToggle = el("input", { type: "checkbox" });
           guestToggle.checked = Boolean(ga.enabled);
           const guestCodeReadout = el("input", {
             type: "text",
             readonly: "readonly",
-            value: ga.enabled && ga.code ? ga.code : "(disabled; previous code invalid)",
-            "aria-label": "Current guest passcode",
+            value: ga.enabled && ga.code ? ga.code : t("editor.shareUi.invalidatedGuestPasscode"),
+            "aria-label": t("editor.shareUi.currentGuestPasscode"),
           });
 
           async function updateGuestAccess(enabled, regenerate = false, showToVisitors = undefined) {
@@ -2281,11 +2340,11 @@ export function initEditor({
               config.guestAccess = data.guestAccess;
               guestToggle.checked = Boolean(data.guestAccess.enabled);
               guestCodeReadout.value = data.guestAccess.enabled
-                ? data.guestAccess.code || "(enable to generate)"
-                : "(disabled; previous code invalid)";
+                ? data.guestAccess.code || t("editor.shareUi.generateGuestPasscode")
+                : t("editor.shareUi.invalidatedGuestPasscode");
               guestStatus.textContent = data.guestAccess.enabled
-                ? `Guest access is ON. Current guest code: ${data.guestAccess.code}. Anyone who opens the entry page can see this code.`
-                : "Guest access is OFF. Previous guest codes no longer work.";
+                ? t("editor.shareUi.guestVisible", { code: data.guestAccess.code })
+                : t("editor.shareUi.guestOff");
               onChange();
             } catch (err) {
               guestToggle.checked = Boolean(config.guestAccess?.enabled);
@@ -2296,7 +2355,7 @@ export function initEditor({
           guestToggle.addEventListener("change", () => {
             if (guestToggle.checked) {
               const confirmed = window.confirm(
-                "Anyone visiting this website can see the displayed passcode. This makes the passcode non-secret. Do not use this option for confidential or private content.",
+                t("editor.shareUi.confirmGuestVisibility"),
               );
               if (!confirmed) {
                 guestToggle.checked = false;
@@ -2309,33 +2368,33 @@ export function initEditor({
           const regenBtn = el("button", {
             type: "button",
             className: "editor-reset",
-            textContent: "Regenerate guest code",
+            textContent: t("editor.shareUi.regenerateGuest"),
             onClick: () => void updateGuestAccess(true, true),
           });
 
           return el("div", { className: "studio-guest-access-wrap" }, [
             el("label", { className: "editor-check" }, [
               guestToggle,
-              document.createTextNode(" Show guest passcode to visitors"),
+              document.createTextNode(` ${t("editor.shareUi.showGuestPasscode")}`),
             ]),
-            makeField("Guest passcode (displayed on entry page)", guestCodeReadout),
+            makeField(t("editor.shareUi.guestPasscodeLabel"), guestCodeReadout),
             el("div", { className: "inline-upload-row" }, [regenBtn]),
             guestStatus,
           ]);
         })(),
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "Recipient entry gate" }),
-        makeCheckbox("Enable welcome entry screen", config.features.entryLock, (v) => { config.features.entryLock = v; scheduleUpdate(); }),
-        makeCheckbox("Show discreet 'Made with Our Little World' attribution", config.privacy?.showAttribution !== false, (v) => {
+        el("legend", { textContent: t("editor.shareUi.recipientGate") }),
+        makeCheckbox(t("editor.shareUi.enableEntry"), config.features.entryLock, (v) => { config.features.entryLock = v; scheduleUpdate(); }),
+        makeCheckbox(t("editor.shareUi.attribution"), config.privacy?.showAttribution !== false, (v) => {
           config.privacy.showAttribution = v;
           scheduleUpdate();
         }),
       ]),
-      makeField("Welcome heading", makeTextInput("st-en-title", config.entry.title, "Our Little World", (v) => { config.entry.title = v; scheduleUpdate(); })),
-      makeField("Welcome text", makeTextInput("st-en-copy", config.entry.copy, "Somewhere only the two of us know.", (v) => { config.entry.copy = v; scheduleUpdate(); })),
-      makeField("Optional password hint", makeTextInput("st-en-hint", config.entry.hint, "Where we met…", (v) => { config.entry.hint = v; scheduleUpdate(); })),
-      makeField("Incorrect-entry message", makeTextInput("st-en-err", config.password.wrongMessage, "Try again…", (v) => { config.password.wrongMessage = v; scheduleUpdate(); })),
+      makeField(t("editor.shareUi.welcomeHeading"), makeTextInput("st-en-title", config.entry.title, "Our Little World", (v) => { config.entry.title = v; scheduleUpdate(); })),
+      makeField(t("editor.shareUi.welcomeText"), makeTextInput("st-en-copy", config.entry.copy, t("editor.shareUi.welcomePlaceholder"), (v) => { config.entry.copy = v; scheduleUpdate(); })),
+      makeField(t("editor.shareUi.passwordHint"), makeTextInput("st-en-hint", config.entry.hint, t("editor.shareUi.hintPlaceholder"), (v) => { config.entry.hint = v; scheduleUpdate(); })),
+      makeField(t("editor.shareUi.incorrectMessage"), makeTextInput("st-en-err", config.password.wrongMessage, t("editor.shareUi.incorrectPlaceholder"), (v) => { config.password.wrongMessage = v; scheduleUpdate(); })),
     ]);
   }
 
@@ -2402,7 +2461,7 @@ export function initEditor({
 
   function renderSettings() {
     const importInput = el("input", { type: "file", id: "st-import-json", accept: "application/json,.json", className: "sr-only" });
-    const importMsg = el("small", { className: "field-hint", textContent: "Note: JSON exports include website configuration only. Uploaded photos and audio files are stored server-side with the private website." });
+    const importMsg = el("small", { className: "field-hint", textContent: t("editor.settingsUi.importNote") });
 
     importInput.addEventListener("change", async () => {
       const file = importInput.files?.[0];
@@ -2460,30 +2519,30 @@ export function initEditor({
       className: "field-hint",
       textContent: isPublished
         ? (shareInfo.isLocalHost
-          ? "Published state active! Running on local server—deploy this folder to Netlify, Vercel, or GitHub Pages to share online."
-          : "Published online! Share the portable link below with your partner.")
-        : "Currently a private draft. Click Publish online to activate your live shareable link.",
+          ? t("editor.settingsUi.publishedLocal")
+          : t("editor.settingsUi.publishedOnline"))
+        : t("editor.settingsUi.draftPrivate"),
     });
 
     const mediaNotice = shareInfo.hasLocalOnlyMedia
       ? el("small", {
         className: "field-hint",
-        textContent: "Uploaded photos and audio are stored server-side and remain private until their website is published.",
+        textContent: t("editor.settingsUi.mediaPrivate"),
       })
       : null;
 
     return el("div", { className: "studio-section" }, [
       el("fieldset", {}, [
-        el("legend", { textContent: "Publish Online & Share Link" }),
+        el("legend", { textContent: t("editor.settingsUi.publish") }),
         el("div", { className: "studio-item-head" }, [
           el("span", {
             className: `dashboard-badge${isPublished ? " is-published" : ""}`,
-            textContent: isPublished ? "Status: Published online" : "Status: Private draft",
+            textContent: isPublished ? t("editor.settingsUi.statusPublished") : t("editor.settingsUi.statusDraft"),
           }),
           el("button", {
             type: "button",
             className: isPublished ? "editor-reset" : "entry-button",
-            textContent: isPublished ? "Revert to draft" : "Publish online",
+            textContent: isPublished ? t("editor.settingsUi.revert") : t("editor.settingsUi.publishOnline"),
             onClick: () => {
               if (isPublished) {
                 config.publishing.status = "draft";
@@ -2498,12 +2557,12 @@ export function initEditor({
             },
           }),
         ]),
-        makeField("Shareable published URL", urlOutput),
+        makeField(t("editor.settingsUi.shareUrl"), urlOutput),
         el("div", { className: "editor-grid" }, [
           el("button", {
             type: "button",
             className: "editor-reset",
-            textContent: "Copy shareable link",
+            textContent: t("editor.settingsUi.copyLink"),
             onClick: async () => {
               const latest = buildPublishedShareUrl(config, {
                 draftKey,
@@ -2524,7 +2583,7 @@ export function initEditor({
           el("button", {
             type: "button",
             className: "entry-button",
-            textContent: "Open live site",
+            textContent: t("editor.settingsUi.openLive"),
             onClick: () => {
               const latest = publishOnline({ copyToClipboard: false });
               const liveUrl = config.publishing?.publishedUrl || latest.localLiveUrl;
@@ -2533,7 +2592,7 @@ export function initEditor({
           }),
         ]),
         makeField(
-          "Custom hosted domain (optional)",
+          t("editor.settingsUi.customDomain"),
           makeTextInput("st-pub-url", config.publishing?.customBaseUrl || "", "https://your-site.netlify.app", (v) => {
             config.publishing.customBaseUrl = v.trim();
             const updated = buildPublishedShareUrl(config, {
@@ -2544,22 +2603,22 @@ export function initEditor({
             config.publishing.publishedUrl = updated.portableUrl;
             scheduleUpdate();
           }),
-          "Used as the link prefix when sharing a locally built site onto a public host.",
+          t("editor.settingsUi.domainHint"),
         ),
         pubUrlMsg,
         mediaNotice,
       ]),
       el("div", { className: "editor-grid" }, [
-        el("button", { type: "button", className: "entry-button", textContent: "Save now", onClick: () => persistNow("Saved") }),
-        el("button", { type: "button", className: "editor-reset", textContent: "Reset section", onClick: resetCurrentSection }),
+        el("button", { type: "button", className: "entry-button", textContent: t("editor.settingsUi.saveNow"), onClick: () => persistNow("Saved") }),
+        el("button", { type: "button", className: "editor-reset", textContent: t("editor.settingsUi.resetSection"), onClick: resetCurrentSection }),
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "Export & Import JSON" }),
+        el("legend", { textContent: t("editor.settingsUi.exportImport") }),
         el("div", { className: "editor-grid" }, [
           el("button", {
             type: "button",
             className: "editor-reset",
-            textContent: "Export JSON",
+            textContent: t("editor.settingsUi.export"),
             onClick: () => {
               const payload = JSON.stringify(config, null, 2);
               const blob = new Blob([payload], { type: "application/json" });
@@ -2573,17 +2632,17 @@ export function initEditor({
               setStatus("Exported JSON", "saved");
             },
           }),
-          el("label", { className: "editor-reset mini-upload-btn", for: "st-import-json", textContent: "Import JSON" }),
+          el("label", { className: "editor-reset mini-upload-btn", for: "st-import-json", textContent: t("editor.settingsUi.import") }),
         ]),
         importInput,
         importMsg,
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: "Danger zone" }),
+        el("legend", { textContent: t("editor.settingsUi.dangerZone") }),
         el("button", {
           type: "button",
           className: "editor-reset dashboard-delete full-width-btn",
-          textContent: "Reset entire website to template",
+          textContent: t("editor.settingsUi.resetWebsite"),
           onClick: () => {
             if (!window.confirm(t("editor.confirmResetAll"))) return;
             const keepId = config.id;
@@ -2628,7 +2687,7 @@ export function initEditor({
     activeVoiceNotesEl = section;
     return el("div", { className: "studio-section" }, [
       makeCheckbox(
-        "Show Voice Notes section",
+        t("editor.voiceUi.show"),
         Boolean(config.features.voiceNotes && vn.enabled),
         (v) => {
           config.features.voiceNotes = v;
@@ -2636,8 +2695,8 @@ export function initEditor({
           scheduleUpdate();
         },
       ),
-      makeField("Section title", makeTextInput("st-vn-title", vn.title, "Voice Notes", (v) => { vn.title = v; scheduleUpdate(); })),
-      makeField("Subtitle", makeTextInput("st-vn-subtitle", vn.subtitle, "Some memories deserve to be heard, not just remembered.", (v) => { vn.subtitle = v; scheduleUpdate(); })),
+      makeField(t("editor.voiceUi.title"), makeTextInput("st-vn-title", vn.title, t("editor.voiceUi.defaultTitle"), (v) => { vn.title = v; scheduleUpdate(); })),
+      makeField(t("editor.voiceUi.subtitle"), makeTextInput("st-vn-subtitle", vn.subtitle, t("editor.voiceUi.defaultSubtitle"), (v) => { vn.subtitle = v; scheduleUpdate(); })),
       section,
     ]);
   }
@@ -2647,7 +2706,7 @@ export function initEditor({
     const bc = config.bonusCorner;
     return el("div", { className: "studio-section" }, [
       makeCheckbox(
-        "Enable Long-Distance Bonus Corner (Still Together, Miles Apart)",
+        t("editor.bonusUi.enable"),
         Boolean(config.features.bonusCorner && bc.enabled),
         (v) => {
           config.features.bonusCorner = v;
@@ -2657,10 +2716,10 @@ export function initEditor({
       ),
       el("p", {
         className: "field-hint",
-        textContent: "Adds an optional section under Surprises featuring online games, 50 questions, 30 virtual dates, movie night picks, and a couple activity generator.",
+        textContent: t("editor.bonusUi.description"),
       }),
-      makeField("Section title", makeTextInput("st-bc-title", bc.title, "Still Together, Miles Apart", (v) => { bc.title = v; scheduleUpdate(); })),
-      makeField("Subtitle", makeTextInput("st-bc-subtitle", bc.subtitle, "Little activities, shared adventures and movie nights for two.", (v) => { bc.subtitle = v; scheduleUpdate(); })),
+      makeField(t("editor.bonusUi.title"), makeTextInput("st-bc-title", bc.title, t("editor.bonusUi.defaultTitle"), (v) => { bc.title = v; scheduleUpdate(); })),
+      makeField(t("editor.bonusUi.subtitle"), makeTextInput("st-bc-subtitle", bc.subtitle, t("editor.bonusUi.defaultSubtitle"), (v) => { bc.subtitle = v; scheduleUpdate(); })),
     ]);
   }
 
@@ -2766,7 +2825,7 @@ export function initEditor({
     const prevNavScrollLeft = prevNav ? prevNav.scrollLeft : 0;
 
     const active = RENDERERS[activeSection] || RENDERERS.identity;
-    if (titleEl) titleEl.textContent = active.title;
+    if (titleEl) titleEl.textContent = t(`editor.tabs.${EDITOR_TAB_KEYS[activeSection]}`);
     const nav = renderNav();
     const content = el("div", { className: "studio-content" }, [...renderStatusBanners(), active.render()]);
     bodyEl.replaceChildren(nav, content);

@@ -1,5 +1,6 @@
 import { playCatchTick, playSoftChime } from "./sfx.js";
 import { t } from "./i18n.js";
+import { demoWebsite } from "../data/content.js";
 
 const states = new Map();
 
@@ -121,7 +122,9 @@ export function initCatchHearts({ websiteKey, config, mount }) {
     const h = document.createElement("h2");
     h.textContent = t("games.catchHearts.finalScore", { score: state.score });
     const p = document.createElement("p");
-    p.textContent = config?.endMessage || t("games.catchHearts.defaultEnd");
+    p.textContent = config?.endMessage === demoWebsite.catchHearts.endMessage
+      ? t("games.catchHearts.defaultEnd")
+      : config?.endMessage || t("games.catchHearts.defaultEnd");
     const again = document.createElement("button");
     again.type = "button";
     again.className = "entry-button";

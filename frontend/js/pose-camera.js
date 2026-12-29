@@ -28,8 +28,8 @@ export function initPoseCamera({ mount, config }) {
   const status = document.createElement("p");
   status.className = "pose-status";
   status.textContent = refUrl
-    ? "Match the pose in the reference photo using your front camera. Everything stays on your device."
-    : "Add a reference photo URL in the Creator Studio (Surprises tab) to enable pose matching. You can still test the front camera below.";
+    ? t("camera.matchReference")
+    : t("camera.addReference");
 
   const stage = document.createElement("div");
   stage.className = "pose-stage";
@@ -43,14 +43,14 @@ export function initPoseCamera({ mount, config }) {
 
   const overlay = document.createElement("img");
   overlay.className = "pose-overlay";
-  overlay.alt = "Reference pose overlay";
+  overlay.alt = t("camera.referenceAlt");
   overlay.crossOrigin = "anonymous";
   overlay.hidden = !refUrl;
   if (refUrl) overlay.src = refUrl;
 
   const placeholder = document.createElement("div");
   placeholder.className = "pose-placeholder";
-  placeholder.textContent = refUrl ? "Camera preview will appear here" : "Camera preview (no reference photo set)";
+  placeholder.textContent = refUrl ? t("camera.previewReady") : t("camera.previewNoReference");
 
   stage.append(placeholder, video, overlay);
 
@@ -129,8 +129,8 @@ export function initPoseCamera({ mount, config }) {
   const captionInput = document.createElement("input");
   captionInput.type = "text";
   captionInput.className = "pose-caption-input";
-  captionInput.placeholder = "Add an optional caption…";
-  captionInput.setAttribute("aria-label", "Add an optional caption for your pose composition");
+  captionInput.placeholder = t("camera.captionPlaceholder");
+  captionInput.setAttribute("aria-label", t("camera.captionAria"));
 
   resultWrap.append(compCanvas, captionInput);
 
@@ -174,14 +174,14 @@ export function initPoseCamera({ mount, config }) {
   async function startCameraStream(facing = "user") {
     if (!navigator.mediaDevices?.getUserMedia) {
       status.textContent = window.isSecureContext
-        ? "Camera access is not supported in this browser."
-        : "Camera access requires HTTPS or localhost. Open this site over HTTPS to use the camera on your phone.";
+        ? t("camera.unsupported")
+        : t("camera.requiresHttps");
       return;
     }
     try {
       stopPoseCamera();
       stage.classList.add("is-loading");
-      status.textContent = `Requesting ${facing === "user" ? "front" : "rear"} camera permission…`;
+      status.textContent = t(facing === "user" ? "camera.requestFront" : "camera.requestRear");
       activeStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: facing } },
         audio: false,

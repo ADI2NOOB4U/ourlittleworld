@@ -1,3 +1,5 @@
+import { t } from "./i18n.js";
+
 /**
  * Just Us — Optional tasteful romantic couples experience.
  *
@@ -360,7 +362,7 @@ export function initJustUs({ mount, config, websiteKey = "default", onSkip = nul
           onSkip ? el("button", {
             type: "button",
             className: "ju-btn ju-btn-ghost",
-            textContent: "Back to Surprises",
+            textContent: t("recipient.backToSurprises"),
             onClick: () => onSkip(),
           }) : null,
         ]),

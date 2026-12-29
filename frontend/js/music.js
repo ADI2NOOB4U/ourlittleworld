@@ -1,5 +1,6 @@
 import { tracks as defaultTracks } from "../data/tracks.js";
 import { getMediaUrl } from "./storage.js";
+import { t } from "./i18n.js";
 
 const CROSSFADE_MS = 180;
 let audio;
@@ -41,12 +42,12 @@ function updateControls() {
   if (!playButton || !audio) return;
 
   const isPlaying = !audio.paused && !audio.ended;
-  playButton.textContent = isPlaying ? "Pause" : "Play";
-  playButton.setAttribute("aria-label", isPlaying ? "Pause music" : "Play music");
+  playButton.textContent = isPlaying ? t("recipient.pause") : t("recipient.play");
+  playButton.setAttribute("aria-label", isPlaying ? t("recipient.pause") : t("recipient.play"));
 
   if (muteButton) {
-    muteButton.textContent = audio.muted ? "Unmute" : "Mute";
-    muteButton.setAttribute("aria-label", audio.muted ? "Unmute music" : "Mute music");
+    muteButton.textContent = audio.muted ? t("recipient.unmute") : t("recipient.mute");
+    muteButton.setAttribute("aria-label", audio.muted ? t("recipient.unmute") : t("recipient.mute"));
     muteButton.setAttribute("aria-pressed", String(audio.muted));
   }
   emitState();
@@ -118,22 +119,22 @@ async function startPlayback(trackTitle = "") {
 
   ++transitionId;
   shouldPlay = true;
-  if (trackTitle && trackTitle !== "Paused" && trackTitle !== "Ended" && trackTitle !== "Loading…") {
+  if (trackTitle && trackTitle !== t("recipient.music")) {
     currentTrackTitle = trackTitle;
   }
   audio.volume = userVolume;
   try {
-    setStatus("Loading…", "loading");
+    setStatus(t("recipient.loading"), "loading");
     await audio.play();
-    setStatus(currentTrackTitle || "Music", "playing");
+    setStatus(currentTrackTitle || t("recipient.music"), "playing");
   } catch {
     shouldPlay = false;
-    setStatus("Select play to start music", "paused");
+    setStatus(t("recipient.selectPlay"), "paused");
   }
   updateControls();
 }
 
-function stopForMissingTrack(message = "Soundtrack") {
+function stopForMissingTrack(message = t("recipient.soundtrack")) {
   ++transitionId;
   shouldPlay = false;
   currentSrc = "";
@@ -159,7 +160,7 @@ async function loadAndCrossfade(track, { forcePlay = false } = {}) {
   if (currentSrc === destinationSrc) {
     activeTrackId = track.id || activeTrackId;
     if (track.title) currentTrackTitle = track.title;
-    if (forcePlay || shouldPlay) await startPlayback(currentTrackTitle || "Music");
+    if (forcePlay || shouldPlay) await startPlayback(currentTrackTitle || t("recipient.music"));
     else updateControls();
     return;
   }
@@ -180,23 +181,23 @@ async function loadAndCrossfade(track, { forcePlay = false } = {}) {
         shouldPlay = true;
         audio.play().then(() => {
           fadeVolume(0, userVolume, CROSSFADE_MS);
-          setStatus(currentTrackTitle || "Music", "playing");
+          setStatus(currentTrackTitle || t("recipient.music"), "playing");
           updateControls();
         }).catch(() => {
           shouldPlay = false;
           audio.volume = userVolume;
-          setStatus("Select play to start music", "paused");
+          setStatus(t("recipient.selectPlay"), "paused");
           updateControls();
         });
       } else {
         audio.volume = userVolume;
-        setStatus(currentTrackTitle || "Music", "paused");
+        setStatus(currentTrackTitle || t("recipient.music"), "paused");
         updateControls();
       }
     };
 
     if (wasPlaying) {
-      setStatus("Loading…", "loading");
+      setStatus(t("recipient.loading"), "loading");
       audio.addEventListener("canplay", beginDestination, { once: true });
       audio.load();
     } else {
@@ -207,7 +208,7 @@ async function loadAndCrossfade(track, { forcePlay = false } = {}) {
 
 export function setMusicTab(tabId, fallbackTabId = null) {
   if (playlistConfig?.enabled === false) {
-    stopForMissingTrack("Music paused");
+    stopForMissingTrack(t("recipient.musicPaused"));
     return;
   }
   const list = Array.isArray(playlistConfig?.tracks) ? playlistConfig.tracks : [];
@@ -230,7 +231,7 @@ export function setPlaylistConfig(nextPlaylist, nextTracks = tracks) {
   playlistConfig = nextPlaylist || playlistConfig;
   tracks = nextTracks || tracks;
   if (playlistConfig?.enabled === false) {
-    stopForMissingTrack("Music disabled");
+    stopForMissingTrack(t("recipient.musicDisabled"));
   }
 }
 
@@ -238,7 +239,7 @@ export async function previewTrack(track) {
   if (!audio || !track) return;
   const resolved = await resolveTrackSource(track);
   if (!resolved) {
-    setStatus("No audio source", "error");
+    setStatus(t("recipient.noAudioSource"), "error");
     return;
   }
   if (currentSrc === resolved && !audio.paused) {
@@ -246,7 +247,7 @@ export async function previewTrack(track) {
     shouldPlay = false;
     audio.pause();
     audio.volume = userVolume;
-    setStatus("Paused", "paused");
+    setStatus(t("recipient.paused"), "paused");
     updateControls();
     return;
   }
@@ -258,7 +259,17 @@ export function stopPreview() {
   shouldPlay = false;
   audio.pause();
   audio.volume = 1;
-  setStatus("Paused", "paused");
+  setStatus(t("recipient.paused"), "paused");
+  updateControls();
+}
+
+export function pauseMusicForEmbed() {
+  if (!audio) return;
+  ++transitionId;
+  shouldPlay = false;
+  audio.pause();
+  audio.volume = userVolume;
+  setStatus(t("recipient.paused"), "paused");
   updateControls();
 }
 
@@ -343,7 +354,7 @@ export async function playPrev() {
 export async function startMusic() {
   const track = findTrackForRoute(activeTab);
   if (!track) {
-    setStatus("No songs yet", "idle");
+    setStatus(t("recipient.noSongsYet"), "idle");
     return;
   }
   shouldPlay = true;
@@ -370,14 +381,14 @@ export function initMusic(trackConfig = defaultTracks, initialPlaylist = null) {
 
   audio.addEventListener("error", () => {
     if (currentSrc) {
-      stopForMissingTrack("Track unavailable");
+      stopForMissingTrack(t("recipient.trackUnavailable"));
       playbackState = "error";
-      emitState({ message: "Track unavailable" });
+      emitState({ message: t("recipient.trackUnavailable") });
     }
   });
   audio.addEventListener("ended", () => {
     shouldPlay = false;
-    setStatus("Ended", "paused");
+    setStatus(t("recipient.ended"), "paused");
     updateControls();
   });
   audio.addEventListener("play", () => {
@@ -398,18 +409,18 @@ export function initMusic(trackConfig = defaultTracks, initialPlaylist = null) {
   playButton?.addEventListener("click", () => {
     if (audio.paused || audio.ended) {
       if (currentSrc) {
-        startPlayback(currentTrackTitle || "Music");
+        startPlayback(currentTrackTitle || t("recipient.music"));
       } else {
         const track = findTrackForRoute(activeTab);
         if (track) loadAndCrossfade(track, { forcePlay: true });
-        else setStatus("No track configured", "idle");
+        else setStatus(t("recipient.noTrackConfigured"), "idle");
       }
     } else {
       ++transitionId;
       shouldPlay = false;
       audio.pause();
       audio.volume = userVolume;
-      setStatus("Paused", "paused");
+      setStatus(t("recipient.paused"), "paused");
       updateControls();
     }
   });
@@ -419,9 +430,13 @@ export function initMusic(trackConfig = defaultTracks, initialPlaylist = null) {
     updateControls();
   });
 
-  const handleFirstInteraction = () => {
+  const handleFirstInteraction = (event) => {
     if (firstInteractionHandled) return;
     firstInteractionHandled = true;
+    if (event.target?.closest?.(".olw-embed")) {
+      pauseMusicForEmbed();
+      return;
+    }
     if (!playlistConfig?.autoplay) return;
     const track = findTrackForRoute(activeTab);
     if (track) {
@@ -441,6 +456,6 @@ export function initMusic(trackConfig = defaultTracks, initialPlaylist = null) {
 
   const initialHash = window.location.hash.slice(1);
   activeTab = initialHash || "home";
-  setStatus("Music", "idle");
+  setStatus(t("recipient.music"), "idle");
   updateControls();
 }

@@ -15,8 +15,21 @@ import {
 } from "./sfx.js";
 import { t } from "./i18n.js";
 import { ROMANTIC_CATEGORIES, pickRandomLine } from "../data/romantic-library.js";
+import { demoWebsite } from "../data/content.js";
 
 const CUSTOM_REMINDERS_KEY = "our-little-world:custom-reminders";
+const localizedDefaultMessages = new Map([
+  [demoWebsite.optionalSurprises.virtualHugMessage, "extras.defaultVirtualHug"],
+  [demoWebsite.optionalSurprises.scratchCardMessage, "extras.defaultScratchMessage"],
+  ...demoWebsite.optionalSurprises.compliments.map((message, index) => [message, `extras.defaultCompliment${["One", "Two", "Three", "Four"][index]}`]),
+  ["Surprise! Dessert is officially my treat next time.", "extras.defaultDessertSurprise"],
+  ["You found a hidden reminder: you are genuinely adored.", "extras.defaultHiddenReminder"],
+]);
+
+function localizeDefaultMessage(message) {
+  const key = localizedDefaultMessages.get(message);
+  return key ? t(key) : message;
+}
 
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -44,7 +57,9 @@ function saveCustomReminders(list) {
    ========================================================= */
 export function initHeartRose({ mount, config }) {
   if (!mount) return;
-  const baseMessage = config?.message || "";
+  const baseMessage = config?.message === demoWebsite.heartRose.message
+    ? t("extras.demoHeartMessage")
+    : config?.message || "";
   let taps = 0;
   let bloomed = false;
 
@@ -99,7 +114,7 @@ export function initHeartRose({ mount, config }) {
   const replayBtn = roseWrap.querySelector(".heart-rose-replay");
   if (replayBtn) replayBtn.textContent = t("extras.replayBloom");
   const msgEl = roseWrap.querySelector(".rose-message");
-  if (msgEl) msgEl.textContent = baseMessage || t("extras.heartDefaultMessage");
+  if (msgEl)   msgEl.textContent = baseMessage || t("extras.heartDefaultMessage");
 
   function spawnHearts(intensity = 1) {
     if (prefersReducedMotion()) return;
@@ -141,7 +156,7 @@ export function initHeartRose({ mount, config }) {
     if (msgEl) {
       msgEl.textContent = taps === 3 && baseMessage
         ? baseMessage
-        : pickRandomLine("compliments", "heart-rose-line");
+        : localizeDefaultMessage(pickRandomLine("compliments", "heart-rose-line"));
     }
     roseWrap.hidden = false;
     roseWrap.classList.remove("is-blooming");
@@ -355,8 +370,8 @@ export function initOptionalSurprises({ mount, config }) {
           completed = true;
           playHugWarmth();
           hugStatus.textContent = config?.virtualHugMessage && Math.random() < 0.2
-            ? config.virtualHugMessage
-            : pickRandomLine("hugMessages", "hug-meter");
+            ? localizeDefaultMessage(config.virtualHugMessage)
+            : localizeDefaultMessage(pickRandomLine("hugMessages", "hug-meter"));
           hugBtn.textContent = t("extras.hugSentBtn");
         }
       }, 65);
@@ -421,7 +436,7 @@ export function initOptionalSurprises({ mount, config }) {
       ...(config?.scratchCardMessage ? [config.scratchCardMessage] : []),
       ...ROMANTIC_CATEGORIES.surpriseMessages,
     ];
-    secret.textContent = pickRandomLine("surpriseMessages", "scratch-card", pool);
+    secret.textContent = localizeDefaultMessage(pickRandomLine("surpriseMessages", "scratch-card", pool));
     const canvas = document.createElement("canvas");
     canvas.width = 280;
     canvas.height = 100;
@@ -450,7 +465,7 @@ export function initOptionalSurprises({ mount, config }) {
     resetBtn.className = "btn-ghost";
     resetBtn.textContent = t("extras.scratchNewCard");
     resetBtn.addEventListener("click", () => {
-      secret.textContent = pickRandomLine("surpriseMessages", "scratch-card", pool);
+      secret.textContent = localizeDefaultMessage(pickRandomLine("surpriseMessages", "scratch-card", pool));
       canvas.style.opacity = "1";
       canvas.style.pointerEvents = "auto";
       scratchCtrl.reset?.();
@@ -504,8 +519,9 @@ export function initOptionalSurprises({ mount, config }) {
         return;
       }
       const extra = cat === "compliments" && Array.isArray(config?.compliments) ? config.compliments : [];
-      const pool = extra.length ? [...extra, ...ROMANTIC_CATEGORIES[cat]] : ROMANTIC_CATEGORIES[cat];
-      compText.textContent = pickRandomLine(cat, `reminder:${cat}`, pool);
+      const localizedExtra = extra.map(localizeDefaultMessage);
+      const pool = localizedExtra.length ? [...localizedExtra, ...ROMANTIC_CATEGORIES[cat]] : ROMANTIC_CATEGORIES[cat];
+      compText.textContent = localizeDefaultMessage(pickRandomLine(cat, `reminder:${cat}`, pool));
     });
 
     const addForm = document.createElement("form");

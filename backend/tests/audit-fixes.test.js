@@ -18,7 +18,8 @@ test('audit fixes: embeds wired, 10-day warning visible, admin CSRF ensured, Hel
   // 1. YouTube/Spotify embeds wired into app.js and editor.js
   assert.match(appSrc, /import\s*\{\s*parseMediaEmbed,\s*renderMediaEmbed\s*\}\s*from\s*"\.\/embeds\.js"/);
   assert.match(appSrc, /renderMediaEmbed\(embedBox,\s*track\.src/);
-  assert.match(editorSrc, /import\s*\{\s*parseMediaEmbed,\s*renderMediaEmbed\s*\}\s*from\s*"\.\/embeds\.js"/);
+  assert.match(editorSrc, /import\s*\{[^}]*renderMediaEmbed[^}]*\}\s*from\s*"\.\/embeds\.js"/);
+  assert.match(editorSrc, /renderMediaEmbed\(embedPreview,\s*track\.src/);
 
   // 2. 10-day retention warning in editor + backfill in migration 013 + insert update in mediaModel
   assert.match(editorSrc, /data-i18n": "editor\.imageExpiryWarning"/);

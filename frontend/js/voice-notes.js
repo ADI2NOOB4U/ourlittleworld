@@ -283,7 +283,8 @@ export function createVoiceNotesEditorSection({
   const cfg = normalizeVoiceNotesConfig(voiceNotes);
   Object.assign(voiceNotes, cfg);
 
-  const suggestedTitle = VOICE_NOTE_TITLE_SUGGESTIONS[relationshipGroup] || VOICE_NOTE_TITLE_SUGGESTIONS.custom;
+  const suggestedTitleKey = Object.hasOwn(VOICE_NOTE_TITLE_SUGGESTIONS, relationshipGroup) ? relationshipGroup : "custom";
+  const suggestedTitle = t(`voiceNotes.suggestedTitles.${suggestedTitleKey}`);
   let recorder = null;
   let stream = null;
   let chunks = [];

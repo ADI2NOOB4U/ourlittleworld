@@ -1,4 +1,4 @@
-import { LOVE_LANGUAGES_50 } from "../data/content.js";
+import { LOVE_LANGUAGES_50, demoWebsite } from "../data/content.js";
 import { playSoftChime, setSfxMuted, isSfxMuted } from "./sfx.js";
 import { t } from "./i18n.js";
 
@@ -156,7 +156,7 @@ function buildWorldArcPath(geom, cx, cy, angleDeg) {
   return `M ${pStart.x.toFixed(1)} ${pStart.y.toFixed(1)} Q ${pCtrl.x.toFixed(1)} ${pCtrl.y.toFixed(1)} ${pEnd.x.toFixed(1)} ${pEnd.y.toFixed(1)}`;
 }
 
-function createBotanicalSvg(flowerId, palette, showLanguages, onPetalSelect) {
+function createBotanicalSvg(flowerId, flowerLabel, palette, showLanguages, onPetalSelect) {
   const cx = 230;
   const cy = 196;
   const uid = `fg-${Math.random().toString(36).slice(2, 7)}`;
@@ -165,7 +165,7 @@ function createBotanicalSvg(flowerId, palette, showLanguages, onPetalSelect) {
     class: `botanical-svg ${palette.lightTextOnPetal ? "is-rich-petal" : "is-soft-petal"}`,
     viewBox: "0 0 460 500",
     role: "group",
-    "aria-label": t("games.flowerGarden.aria", { flower: flowerId }),
+    "aria-label": t("games.flowerGarden.aria", { flower: flowerLabel }),
   });
 
   // Defs: gradients, soft petal shadow, ambient glow
@@ -299,6 +299,7 @@ function createBotanicalSvg(flowerId, palette, showLanguages, onPetalSelect) {
         tabindex: "0",
         role: "button",
         "aria-label": `${entry.lang}: ${entry.phrase}`,
+        "data-hindi-exempt": "multilingual",
       });
 
       const petalShape = svgEl("path", {
@@ -462,7 +463,9 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
   // Caption
   const subtitleEl = document.createElement("p");
   subtitleEl.className = "flower-subtitle";
-  subtitleEl.textContent = config?.subtitle || t("games.flowerGarden.defaultSubtitle");
+  subtitleEl.textContent = config?.subtitle === demoWebsite.flowerGarden.subtitle
+    ? t("games.flowerGarden.defaultSubtitle")
+    : config?.subtitle || t("games.flowerGarden.defaultSubtitle");
 
   // Flower Selector & Controls
   const selectorRow = document.createElement("div");
@@ -474,7 +477,10 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
     btn.type = "button";
     btn.className = "flower-option";
     btn.dataset.flower = id;
-    btn.textContent = flower.label;
+    const defaultFlower = demoWebsite.flowerGarden.flowers[id];
+    btn.textContent = defaultFlower && flower.label === defaultFlower.label
+      ? t(`games.flowerGarden.${id}`)
+      : flower.label;
     btn.setAttribute("aria-pressed", String(id === state.flower));
     btn.addEventListener("click", () => {
       state.flower = id;
@@ -572,7 +578,12 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
   function renderSvg() {
     const palette = resolvePalette(config?.palette, state.flower);
     const showLangs = config?.showLanguages !== false;
-    const svg = createBotanicalSvg(state.flower, palette, showLangs, showPetalDetail);
+    const selectedFlower = availableEntries.find(([id]) => id === state.flower)?.[1];
+    const defaultFlower = demoWebsite.flowerGarden.flowers[state.flower];
+    const flowerLabel = defaultFlower && selectedFlower?.label === defaultFlower.label
+      ? t(`games.flowerGarden.${state.flower}`)
+      : selectedFlower?.label || state.flower;
+    const svg = createBotanicalSvg(state.flower, flowerLabel, palette, showLangs, showPetalDetail);
     svgHost.replaceChildren(particleCanvas, svg);
     return svg;
   }

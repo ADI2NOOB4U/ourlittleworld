@@ -1,5 +1,6 @@
 import { playSoftChime } from "./sfx.js";
 import { t } from "./i18n.js";
+import { demoWebsite } from "../data/content.js";
 
 const states = new Map();
 
@@ -91,7 +92,9 @@ export function initUnscrambleGame({ websiteKey, config, mount }) {
     h.textContent = t("games.unscramble.scorePts", { score: state.score });
 
     const msg = document.createElement("p");
-    msg.textContent = config?.finalMessage || t("games.unscramble.defaultFinal");
+    msg.textContent = config?.finalMessage === demoWebsite.unscrambleGame.finalMessage
+      ? t("games.unscramble.defaultFinal")
+      : config?.finalMessage || t("games.unscramble.defaultFinal");
 
     const replay = document.createElement("button");
     replay.type = "button";

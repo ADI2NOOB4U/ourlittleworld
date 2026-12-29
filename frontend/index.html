@@ -40,7 +40,7 @@
   <link rel="stylesheet" href="css/layout.css?v=11">
   <link rel="stylesheet" href="css/animations.css?v=10">
   <link rel="stylesheet" href="css/cinematic-effects.css?v=1">
-  <link rel="stylesheet" href="css/platform.css?v=5">
+  <link rel="stylesheet" href="css/platform.css?v=8">
   <link rel="stylesheet" href="css/public-pages.css?v=4">
   <link rel="stylesheet" href="css/just-us.css?v=1">
   <link rel="stylesheet" href="css/handwritten-letter.css?v=1">
@@ -115,7 +115,6 @@
   <script src="/js/async-styles.js" defer></script>
 </head>
 <body>
-  <div id="olw-lang-switcher" class="olw-lang-corner" aria-label="Language selector" data-i18n-aria="landingPage.chrome.languageSelector"></div>
   <div class="scroll-film-background" id="scroll-film-background" aria-hidden="true" hidden>
     <picture>
       <source media="(max-width: 47.999rem)" srcset="assets/images/scroll-film/mobile/ezgif-frame-001.webp" type="image/webp">
@@ -156,6 +155,7 @@
     <!-- Entry Lock Flow -->
     <section class="entry-flow" id="entry-flow" role="dialog" aria-modal="true" aria-labelledby="entry-title" hidden>
       <div class="entry-card">
+        <div id="entry-lang-switcher" aria-label="Language selector" data-i18n-aria="landingPage.chrome.languageSelector"></div>
         <div class="entry-welcome" id="entry-welcome">
           <span class="heart-mark" aria-hidden="true"></span>
           <p class="eyebrow">For us</p>
@@ -167,8 +167,8 @@
 
         <form class="entry-password" id="entry-password" hidden>
           <span class="envelope-mark" aria-hidden="true"></span>
-          <p class="eyebrow">One little secret</p>
-          <h1>Are you the one?</h1>
+          <p class="eyebrow" data-i18n="recipient.entryPasswordEyebrow">One little secret</p>
+          <h1 data-i18n="recipient.entryPasswordTitle">Are you the one?</h1>
           <div class="entry-guest-card" id="entry-guest-card" hidden>
             <p class="entry-guest-heading">Guest Passcode</p>
             <p class="entry-guest-sub">Read it here or copy it, then enter it into the passcode field below. Guest access is view-only.</p>
@@ -179,22 +179,22 @@
             <p class="entry-guest-copy-status" id="entry-guest-copy-status" role="status" aria-live="polite"></p>
           </div>
           <div class="entry-field">
-            <label for="entry-answer">Our secret word</label>
+            <label for="entry-answer" data-i18n="recipient.secretWord">Our secret word</label>
             <div class="entry-password-wrap">
-              <input id="entry-answer" name="answer" type="password" autocomplete="off" placeholder="Enter our secret word">
-              <button class="entry-toggle-visibility" id="entry-answer-toggle" type="button" aria-label="Show secret word" aria-pressed="false">Show</button>
+              <input id="entry-answer" name="answer" type="password" autocomplete="off" placeholder="Enter our secret word" data-i18n-placeholder="recipient.entryPrompt">
+              <button class="entry-toggle-visibility" id="entry-answer-toggle" type="button" aria-label="Show secret word" aria-pressed="false" data-i18n-aria="recipient.revealSecret" data-i18n="recipient.revealSecret">Show</button>
             </div>
             <p class="entry-hint-text" id="entry-hint-text" hidden></p>
           </div>
           <div class="turnstile-slot" id="entry-turnstile" hidden></div>
           <p class="entry-error" id="entry-error" role="alert"></p>
-          <button class="entry-button" type="submit">Open our world</button>
+          <button class="entry-button" type="submit" data-i18n="recipient.unlock">Open our world</button>
         </form>
       </div>
     </section>
 
-    <button class="return-platform-pill" id="return-platform" type="button" hidden>← Our Little World</button>
-    <button class="return-platform-pill back-to-editor-pill" id="back-to-editor-btn" type="button" hidden>← Back to Editor</button>
+    <button class="return-platform-pill" id="return-platform" type="button" hidden data-i18n="recipient.backToWorld">← Our Little World</button>
+    <button class="return-platform-pill back-to-editor-pill" id="back-to-editor-btn" type="button" hidden data-i18n="recipient.backToEditor">← Back to Editor</button>
 
     <button class="make-copy-button" id="make-copy" type="button" hidden>
       <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -256,6 +256,7 @@
           <button id="music-play" type="button" aria-label="Play music" data-i18n-aria="landingPage.chrome.playMusic" data-i18n="voiceNotes.play">Play</button>
           <button id="music-mute" type="button" aria-label="Mute music" aria-pressed="false" data-i18n-aria="landingPage.chrome.muteMusic" data-i18n="landingPage.chrome.mute">Mute</button>
         </div>
+        <div id="olw-lang-switcher" aria-label="Language selector" data-i18n-aria="landingPage.chrome.languageSelector"></div>
       </div>
 
       <audio id="world-audio" preload="none"></audio>
@@ -346,10 +347,10 @@
                 </svg>
               </span>
               <div>
-                <strong>Memories</strong>
-                <small>Our collected moments, kept in frames</small>
+                <strong data-i18n="recipient.cardMemories">Memories</strong>
+                <small data-i18n="recipient.cardMemorySummary">Our collected moments, kept in frames</small>
               </div>
-              <span class="activity-cta">Explore</span>
+              <span class="activity-cta" data-i18n="recipient.cardExplore">Explore</span>
             </div>
           </a>
 
@@ -366,10 +367,10 @@
                 </svg>
               </span>
               <div>
-                <strong>Our Soundtrack</strong>
-                <small>The songs playing beneath every scene</small>
+                <strong data-i18n="recipient.cardSoundtrack">Our Soundtrack</strong>
+                <small data-i18n="recipient.cardSoundtrackSummary">The songs playing beneath every scene</small>
               </div>
-              <span class="activity-cta">Listen</span>
+              <span class="activity-cta" data-i18n="recipient.cardListen">Listen</span>
             </div>
           </a>
         </div>
@@ -381,18 +382,18 @@
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 12H5M11 6l-6 6 6 6"/>
           </svg>
-          <span>Back to Our Story</span>
+          <span data-i18n="recipient.backToStory">Back to Our Story</span>
         </a>
         <div class="section-header">
-          <p class="eyebrow">Things we keep</p>
-          <h1>Memories</h1>
-          <p class="placeholder-copy">A curated gallery for photographs, handwritten captions, and the days worth keeping forever.</p>
+          <p class="eyebrow" data-i18n="recipient.memoriesEyebrow">Things we keep</p>
+          <h1 data-i18n="recipient.cardMemories">Memories</h1>
+          <p class="placeholder-copy" data-i18n="recipient.memoriesCopy">A curated gallery for photographs, handwritten captions, and the days worth keeping forever.</p>
         </div>
         <div id="photo-mode-overlay-mount" hidden></div>
         <div id="photo-mode-custom-mount" hidden></div>
         <div class="memory-gallery-grid" id="memories-gallery">
           <div class="gallery-empty">
-            <p>No memories added yet. Open the editor to upload photos, captions, and dates.</p>
+            <p data-i18n="recipient.memoriesEmpty">No memories added yet. Open the editor to upload photos, captions, and dates.</p>
           </div>
         </div>
       </section>
@@ -403,50 +404,50 @@
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 12H5M11 6l-6 6 6 6"/>
           </svg>
-          <span>Back to Our Story</span>
+          <span data-i18n="recipient.backToStory">Back to Our Story</span>
         </a>
         <div class="section-header">
-          <p class="eyebrow">Our soundtrack</p>
-          <h1>Music</h1>
-          <p class="placeholder-copy">Use the player in the top bar or choose a song below. Playback continues seamlessly across chapters.</p>
+          <p class="eyebrow" data-i18n="recipient.musicEyebrow">Our soundtrack</p>
+          <h1 data-i18n="recipient.musicCorner">Our Little Music Corner</h1>
+          <p class="placeholder-copy" data-i18n="recipient.musicPlayerHint">Use the player in the top bar or choose a song below. Playback continues seamlessly across chapters.</p>
         </div>
         <div class="soundtrack-card jukebox-card">
           <div class="soundtrack-disc" aria-hidden="true">
             <img id="jukebox-cover" class="jukebox-cover" width="320" height="320" loading="lazy" alt="" hidden>
           </div>
           <div class="soundtrack-copy">
-            <p class="eyebrow">Our Little Music Corner</p>
-            <h3 id="jukebox-track-title">Select a song</h3>
+            <p class="eyebrow" data-i18n="recipient.musicCorner">Our Little Music Corner</p>
+            <h3 id="jukebox-track-title" data-i18n="recipient.selectSong">Select a song</h3>
             <p class="jukebox-artist" id="jukebox-track-artist" hidden></p>
-            <p id="music-page-status">Ready to play.</p>
+            <p id="music-page-status" data-i18n="recipient.readyToPlay">Ready to play.</p>
             <div class="jukebox-progress">
-              <input id="jukebox-seek" type="range" min="0" max="100" value="0" aria-label="Track progress">
+              <input id="jukebox-seek" type="range" min="0" max="100" value="0" aria-label="Track progress" data-i18n-aria="recipient.trackProgress">
               <div class="jukebox-times"><span id="jukebox-cur">0:00</span><span id="jukebox-dur">0:00</span></div>
             </div>
             <div class="jukebox-controls">
-              <button class="editor-reset" id="jukebox-prev" type="button" aria-label="Previous song">Prev</button>
-              <button class="entry-button" id="jukebox-play" type="button">Play</button>
-              <button class="editor-reset" id="jukebox-next" type="button" aria-label="Next song">Next</button>
+              <button class="editor-reset" id="jukebox-prev" type="button" aria-label="Previous song" data-i18n-aria="recipient.previousSong" data-i18n="recipient.previous">Prev</button>
+              <button class="entry-button" id="jukebox-play" type="button" data-i18n="recipient.cardPlay">Play</button>
+              <button class="editor-reset" id="jukebox-next" type="button" aria-label="Next song" data-i18n-aria="recipient.nextSong" data-i18n="recipient.next">Next</button>
               <label class="jukebox-vol">
-                <span class="sr-only">Volume</span>
-                <input id="jukebox-volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+                <span class="sr-only" data-i18n="recipient.volume">Volume</span>
+                <input id="jukebox-volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume" data-i18n-aria="recipient.volume">
               </label>
             </div>
           </div>
         </div>
         <div class="playlist-view" id="playlist-view"></div>
         <div class="spotify-explore-bar">
-          <small>Want to explore more songs on Spotify? Full in-browser playback requires listener OAuth &amp; eligible Spotify Premium.</small>
-          <a class="editor-reset" href="https://open.spotify.com/search" target="_blank" rel="noopener noreferrer">Open Spotify</a>
+          <small data-i18n="recipient.spotifyPrompt">Want to explore more songs on Spotify? Full in-browser playback requires listener OAuth &amp; eligible Spotify Premium.</small>
+          <a class="editor-reset" href="https://open.spotify.com/search" target="_blank" rel="noopener noreferrer" data-i18n="recipient.spotifyLink">Open Spotify</a>
         </div>
       </section>
 
       <!-- GAME ZONE -->
       <section class="tab-panel panel-games" id="game-zone" role="tabpanel" aria-labelledby="tab-game-zone" hidden>
         <div class="section-header">
-          <p class="eyebrow">Play together</p>
-          <h1>Game Zone</h1>
-          <p class="placeholder-copy">A quiet collection of playful moments designed just for the two of you.</p>
+          <p class="eyebrow" data-i18n="recipient.gameZoneEyebrow">Play together</p>
+          <h1 data-i18n="recipient.gameZoneTitle">Game Zone</h1>
+          <p class="placeholder-copy" data-i18n="recipient.gameZoneCopy">A quiet collection of playful moments designed just for the two of you.</p>
         </div>
         <div class="zone-card-grid games-grid">
           <a class="activity-card card-game" id="memory-match-card" href="#memory-match" data-activity="memory-match">
@@ -466,10 +467,10 @@
                 </svg>
               </span>
               <div>
-                <strong>Memory Match</strong>
-                <small>Find six matching pairs to unlock a secret note</small>
+                <strong data-i18n="recipient.cardMemoryMatchTitle">Memory Match</strong>
+                <small data-i18n="recipient.cardMemoryMatchCopy">Find six matching pairs to unlock a secret note</small>
               </div>
-              <span class="activity-cta">Play</span>
+              <span class="activity-cta" data-i18n="recipient.cardPlay">Play</span>
             </div>
           </a>
 
@@ -490,10 +491,10 @@
                 </svg>
               </span>
               <div>
-                <strong>The Love Quiz</strong>
-                <small>Playful questions written by you</small>
+                <strong data-i18n="recipient.cardLoveQuizTitle">The Love Quiz</strong>
+                <small data-i18n="recipient.cardLoveQuizCopy">Playful questions written by you</small>
               </div>
-              <span class="activity-cta">Play</span>
+              <span class="activity-cta" data-i18n="recipient.cardPlay">Play</span>
             </div>
           </a>
 
@@ -512,10 +513,10 @@
                 </svg>
               </span>
               <div>
-                <strong>Catch My Heart</strong>
-                <small>35-second heart catching arcade</small>
+                <strong data-i18n="recipient.cardCatchHeartsTitle">Catch My Heart</strong>
+                <small data-i18n="recipient.cardCatchHeartsCopy">35-second heart catching arcade</small>
               </div>
-              <span class="activity-cta">Play</span>
+              <span class="activity-cta" data-i18n="recipient.cardPlay">Play</span>
             </div>
           </a>
 
@@ -532,10 +533,10 @@
                 </svg>
               </span>
               <div>
-                <strong>Unscramble Our Love</strong>
-                <small>Solve custom words &amp; clues</small>
+                <strong data-i18n="recipient.cardUnscrambleTitle">Unscramble Our Love</strong>
+                <small data-i18n="recipient.cardUnscrambleCopy">Solve custom words &amp; clues</small>
               </div>
-              <span class="activity-cta">Play</span>
+              <span class="activity-cta" data-i18n="recipient.cardPlay">Play</span>
             </div>
           </a>
         </div>
@@ -571,10 +572,10 @@
                 </svg>
               </span>
               <div>
-                <strong>Flower Garden</strong>
-                <small>Watch five blossoms draw themselves in words</small>
+                <strong data-i18n="recipient.cardFlowerGardenTitle">Flower Garden</strong>
+                <small data-i18n="recipient.cardFlowerGardenCopy">Watch five blossoms draw themselves in words</small>
               </div>
-              <span class="activity-cta">Open</span>
+              <span class="activity-cta" data-i18n="recipient.cardOpen">Open</span>
             </div>
           </a>
 
@@ -592,10 +593,10 @@
                 </svg>
               </span>
               <div>
-                <strong>The Big Question</strong>
-                <small>Certificate of Bond &amp; golden envelope</small>
+                <strong data-i18n="recipient.cardQuestionTitle">The Big Question</strong>
+                <small data-i18n="recipient.cardQuestionCopy">Certificate of Bond &amp; golden envelope</small>
               </div>
-              <span class="activity-cta">Open</span>
+              <span class="activity-cta" data-i18n="recipient.cardOpen">Open</span>
             </div>
           </a>
 
@@ -606,10 +607,10 @@
             <div class="activity-meta">
               <span class="activity-icon" aria-hidden="true">♥</span>
               <div>
-                <strong>Heart Burst &amp; Rose</strong>
-                <small>Tap to burst hearts and bloom a rose</small>
+                <strong data-i18n="recipient.cardHeartRoseTitle">Heart Burst &amp; Rose</strong>
+                <small data-i18n="recipient.cardHeartRoseCopy">Tap to burst hearts and bloom a rose</small>
               </div>
-              <span class="activity-cta">Open</span>
+              <span class="activity-cta" data-i18n="recipient.cardOpen">Open</span>
             </div>
           </a>
 
@@ -622,10 +623,10 @@
                 <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               </span>
               <div>
-                <strong>Pose Recreation</strong>
-                <small>Front-camera overlay &amp; collage</small>
+                <strong data-i18n="recipient.cardPoseTitle">Pose Recreation</strong>
+                <small data-i18n="recipient.cardPoseCopy">Front-camera overlay &amp; collage</small>
               </div>
-              <span class="activity-cta">Open</span>
+              <span class="activity-cta" data-i18n="recipient.cardOpen">Open</span>
             </div>
           </a>
 
@@ -638,10 +639,10 @@
                 <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               </span>
               <div>
-                <strong>Roblox Surprise</strong>
-                <small>A funny 30-second video clip</small>
+                <strong data-i18n="recipient.cardRobloxTitle">Roblox Surprise</strong>
+                <small data-i18n="recipient.cardRobloxCopy">A funny 30-second video clip</small>
               </div>
-              <span class="activity-cta">Watch</span>
+              <span class="activity-cta" data-i18n="recipient.cardWatch">Watch</span>
             </div>
           </a>
 
@@ -652,10 +653,10 @@
             <div class="activity-meta">
               <span class="activity-icon" aria-hidden="true">✦</span>
               <div>
-                <strong>Little Extras</strong>
-                <small>Virtual hug, scratch card &amp; reminders</small>
+                <strong data-i18n="recipient.cardExtrasTitle">Little Extras</strong>
+                <small data-i18n="recipient.cardExtrasCopy">Virtual hug, scratch card &amp; reminders</small>
               </div>
-              <span class="activity-cta">Explore</span>
+              <span class="activity-cta" data-i18n="recipient.cardExplore">Explore</span>
             </div>
           </a>
 
@@ -666,10 +667,10 @@
             <div class="activity-meta">
               <span class="activity-icon" aria-hidden="true">♥</span>
               <div>
-                <strong>Just Us</strong>
-                <small>Open When notes, coupons &amp; date ideas</small>
+                <strong data-i18n="recipient.cardJustUsTitle">Just Us</strong>
+                <small data-i18n="recipient.cardJustUsCopy">Open When notes, coupons &amp; date ideas</small>
               </div>
-              <span class="activity-cta">Open</span>
+              <span class="activity-cta" data-i18n="recipient.cardOpen">Open</span>
             </div>
           </a>
 
@@ -680,10 +681,10 @@
             <div class="activity-meta">
               <span class="activity-icon" aria-hidden="true">✦</span>
               <div>
-                <strong>Still Together, Miles Apart</strong>
-                <small>Games, prompts, movies &amp; date ideas for two</small>
+                <strong data-i18n="recipient.cardBonusTitle">Still Together, Miles Apart</strong>
+                <small data-i18n="recipient.cardBonusCopy">Games, prompts, movies &amp; date ideas for two</small>
               </div>
-              <span class="activity-cta">Explore</span>
+              <span class="activity-cta" data-i18n="recipient.cardExplore">Explore</span>
             </div>
           </a>
 
@@ -707,11 +708,11 @@
       <section class="tab-panel panel-heart-rose" id="heart-rose" role="tabpanel" hidden>
         <a class="back-to-zone" href="#surprises" data-zone="surprises">
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-          <span>Back to Surprises</span>
+          <span data-i18n="recipient.backToSurprises">Back to Surprises</span>
         </a>
         <div class="section-header centered">
-          <p class="eyebrow">Tap &amp; bloom</p>
-          <h1>Heart Burst &amp; Rose</h1>
+          <p class="eyebrow" data-i18n="recipient.heartRoseEyebrow">Tap &amp; bloom</p>
+          <h1 data-i18n="recipient.cardHeartRoseTitle">Heart Burst &amp; Rose</h1>
         </div>
         <div id="heart-rose-mount"></div>
       </section>
@@ -720,12 +721,12 @@
       <section class="tab-panel panel-pose-camera" id="pose-camera" role="tabpanel" hidden>
         <a class="back-to-zone" href="#surprises" data-zone="surprises">
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-          <span>Back to Surprises</span>
+          <span data-i18n="recipient.backToSurprises">Back to Surprises</span>
         </a>
         <div class="section-header centered">
-          <p class="eyebrow">On-device camera</p>
-          <h1>Pose Recreation</h1>
-          <p class="placeholder-copy">Camera access is only requested when you tap Open camera. Photos stay on your device.</p>
+          <p class="eyebrow" data-i18n="recipient.poseEyebrow">On-device camera</p>
+          <h1 data-i18n="recipient.cardPoseTitle">Pose Recreation</h1>
+          <p class="placeholder-copy" data-i18n="recipient.poseCopy">Camera access is only requested when you tap Open camera. Photos stay on your device.</p>
         </div>
         <div id="pose-camera-mount"></div>
       </section>
@@ -734,12 +735,12 @@
       <section class="tab-panel panel-roblox" id="roblox-surprise" role="tabpanel" hidden>
         <a class="back-to-zone" href="#surprises" data-zone="surprises">
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-          <span>Back to Surprises</span>
+          <span data-i18n="recipient.backToSurprises">Back to Surprises</span>
         </a>
         <div class="section-header centered">
-          <p class="eyebrow">Just for laughs</p>
-          <h1>Roblox Surprise</h1>
-          <p class="placeholder-copy" id="roblox-caption">A little 30-second surprise just for you.</p>
+          <p class="eyebrow" data-i18n="recipient.robloxEyebrow">Just for laughs</p>
+          <h1 data-i18n="recipient.cardRobloxTitle">Roblox Surprise</h1>
+          <p class="placeholder-copy" id="roblox-caption" data-i18n="recipient.robloxCopy">A little 30-second surprise just for you.</p>
         </div>
         <div class="roblox-video-shell" id="roblox-video-shell"></div>
       </section>
@@ -748,11 +749,11 @@
       <section class="tab-panel panel-optional" id="optional-surprises" role="tabpanel" hidden>
         <a class="back-to-zone" href="#surprises" data-zone="surprises">
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-          <span>Back to Surprises</span>
+          <span data-i18n="recipient.backToSurprises">Back to Surprises</span>
         </a>
         <div class="section-header centered">
-          <p class="eyebrow">Extra magic</p>
-          <h1>Little Extras</h1>
+          <p class="eyebrow" data-i18n="recipient.extrasEyebrow">Extra magic</p>
+          <h1 data-i18n="recipient.cardExtrasTitle">Little Extras</h1>
         </div>
         <div id="optional-surprises-mount"></div>
       </section>
@@ -761,7 +762,7 @@
       <section class="tab-panel panel-just-us" id="just-us" role="tabpanel" hidden>
         <a class="back-to-zone" href="#surprises" data-zone="surprises">
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-          <span>Back to Surprises</span>
+          <span data-i18n="recipient.backToSurprises">Back to Surprises</span>
         </a>
         <div class="section-header centered">
           <p class="eyebrow">Optional corner</p>
@@ -774,7 +775,7 @@
       <section class="tab-panel panel-bonus-corner" id="bonus-corner" role="tabpanel" hidden>
         <a class="back-to-zone" href="#surprises" data-zone="surprises">
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-          <span>Back to Surprises</span>
+          <span data-i18n="recipient.backToSurprises">Back to Surprises</span>
         </a>
         <div id="bonus-corner-mount"></div>
       </section>
@@ -783,7 +784,7 @@
       <section class="tab-panel panel-voice-notes" id="voice-notes" role="tabpanel" hidden>
         <a class="back-to-zone" href="#surprises" data-zone="surprises">
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-          <span>Back to Surprises</span>
+          <span data-i18n="recipient.backToSurprises">Back to Surprises</span>
         </a>
         <div id="voice-notes-mount"></div>
       </section>
@@ -794,13 +795,13 @@
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 12H5M11 6l-6 6 6 6"/>
           </svg>
-          <span>Back to Surprises</span>
+          <span data-i18n="recipient.backToSurprises">Back to Surprises</span>
         </a>
         <div class="section-header centered">
           <span class="rose-mark" aria-hidden="true" hidden></span>
-          <p class="eyebrow">A keepsake moment</p>
-          <h1>The Big Question</h1>
-          <p class="placeholder-copy">Take your time—every choice here is met with honesty and care.</p>
+          <p class="eyebrow" data-i18n="recipient.questionEyebrow">A keepsake moment</p>
+          <h1 data-i18n="recipient.cardQuestionTitle">The Big Question</h1>
+          <p class="placeholder-copy" data-i18n="recipient.questionCopy">Take your time—every choice here is met with honesty and care.</p>
         </div>
         <div class="proposal-mount" id="proposal-mount"></div>
       </section>
@@ -811,14 +812,14 @@
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 12H5M11 6l-6 6 6 6"/>
           </svg>
-          <span>Back to Surprises</span>
+          <span data-i18n="recipient.backToSurprises">Back to Surprises</span>
         </a>
         <div class="section-header centered">
-          <p class="eyebrow">Growing in words</p>
-          <h1>Flower Garden</h1>
-          <p class="placeholder-copy">Watch a layered flower grow and bloom across 50 languages of love. Tap any petal to read its translation.</p>
+          <p class="eyebrow" data-i18n="recipient.flowerEyebrow">Growing in words</p>
+          <h1 data-i18n="recipient.cardFlowerGardenTitle">Flower Garden</h1>
+          <p class="placeholder-copy" data-i18n="recipient.flowerCopy">Watch a layered flower grow and bloom across 50 languages of love. Tap any petal to read its translation.</p>
         </div>
-        <div class="flower-garden" id="flower-garden-stage" aria-label="Interactive Flower Garden"></div>
+        <div class="flower-garden" id="flower-garden-stage" aria-label="Interactive Flower Garden" data-i18n-aria="recipient.flowerAria"></div>
       </section>
 
       <!-- MEMORY MATCH -->
@@ -827,11 +828,11 @@
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 12H5M11 6l-6 6 6 6"/>
           </svg>
-          <span>Back to Game Zone</span>
+          <span data-i18n="recipient.backToGameZone">Back to Game Zone</span>
         </a>
         <div class="section-header centered">
-          <p class="eyebrow">A small test</p>
-          <h1>Memory Match</h1>
+          <p class="eyebrow" data-i18n="recipient.memoryMatchEyebrow">A small test</p>
+          <h1 data-i18n="recipient.gameMemoryTitle">Memory Match</h1>
         </div>
         <div class="memory-game" id="memory-game" data-website-key="public-template"></div>
       </section>
@@ -840,11 +841,11 @@
       <section class="tab-panel panel-love-quiz" id="love-quiz" role="tabpanel" hidden>
         <a class="back-to-zone" href="#game-zone" data-zone="game-zone">
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-          <span>Back to Game Zone</span>
+          <span data-i18n="recipient.backToGameZone">Back to Game Zone</span>
         </a>
         <div class="section-header centered">
-          <p class="eyebrow">How well do you know us?</p>
-          <h1>The Love Quiz</h1>
+          <p class="eyebrow" data-i18n="recipient.loveQuizEyebrow">How well do you know us?</p>
+          <h1 data-i18n="recipient.cardLoveQuizTitle">The Love Quiz</h1>
         </div>
         <div id="love-quiz-mount"></div>
       </section>
@@ -853,11 +854,11 @@
       <section class="tab-panel panel-catch-hearts" id="catch-hearts" role="tabpanel" hidden>
         <a class="back-to-zone" href="#game-zone" data-zone="game-zone">
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-          <span>Back to Game Zone</span>
+          <span data-i18n="recipient.backToGameZone">Back to Game Zone</span>
         </a>
         <div class="section-header centered">
-          <p class="eyebrow">Quick hands</p>
-          <h1>Catch My Heart</h1>
+          <p class="eyebrow" data-i18n="recipient.catchHeartsEyebrow">Quick hands</p>
+          <h1 data-i18n="recipient.cardCatchHeartsTitle">Catch My Heart</h1>
         </div>
         <div id="catch-hearts-mount"></div>
       </section>
@@ -866,11 +867,11 @@
       <section class="tab-panel panel-unscramble" id="unscramble-love" role="tabpanel" hidden>
         <a class="back-to-zone" href="#game-zone" data-zone="game-zone">
           <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-          <span>Back to Game Zone</span>
+          <span data-i18n="recipient.backToGameZone">Back to Game Zone</span>
         </a>
         <div class="section-header centered">
-          <p class="eyebrow">In your own words</p>
-          <h1>Unscramble Our Love</h1>
+          <p class="eyebrow" data-i18n="recipient.unscrambleEyebrow">In your own words</p>
+          <h1 data-i18n="recipient.cardUnscrambleTitle">Unscramble Our Love</h1>
         </div>
         <div id="unscramble-mount"></div>
       </section>
@@ -929,8 +930,8 @@
           </div>
 
           <div class="letter-stage-controls">
-            <button class="btn-ghost letter-skip-btn" id="letter-skip-btn" type="button">Open immediately</button>
-            <button class="btn-ghost letter-sound-btn" id="letter-sound-btn" type="button" aria-pressed="true">Sound: On</button>
+            <button class="btn-ghost letter-skip-btn" id="letter-skip-btn" type="button" data-i18n="recipient.openImmediately">Open immediately</button>
+            <button class="btn-ghost letter-sound-btn" id="letter-sound-btn" type="button" aria-pressed="true" data-i18n="recipient.soundOn">Sound: On</button>
           </div>
         </div>
 
@@ -986,6 +987,7 @@
             <a href="#lp-faq" data-i18n="landingNav.faq">FAQ</a>
           </div>
           <div class="landing-nav-actions">
+            <div id="landing-lang-switcher" aria-label="Language selector" data-i18n-aria="landingPage.chrome.languageSelector"></div>
             <button class="platform-close" id="platform-close" type="button" hidden data-i18n="nav.backToSite">Back to world</button>
             <button class="btn-ghost landing-account-desktop" id="landing-account-btn" type="button" data-i18n="nav.account">Account</button>
             <button class="entry-button landing-cta-desktop" type="button" data-action="create-world" data-template="love-letter" data-i18n="nav.createWorld">Create their world</button>
@@ -1039,11 +1041,16 @@
 
           <div class="hero-desk" id="hero-desk">
             <div class="desk-piece desk-welcome is-active" data-step="0">
-              <div>
+              <span class="desk-entry-seal" aria-hidden="true">OW</span>
+              <div class="desk-entry-copy">
                 <strong data-i18n="landingPage.preview.forUs">For the two of us</strong>
                 <span data-i18n="landingPage.preview.welcome">Welcome screen &amp; optional secret word</span>
               </div>
-              <span class="desk-badge" data-i18n="landingPage.preview.entry">01 · Entry</span>
+              <div class="desk-secret-field">
+                <span data-i18n="recipient.entryPrompt">Enter our secret word</span>
+                <span class="desk-secret-action" data-i18n="recipient.unlock">Unlock</span>
+              </div>
+              <small class="desk-step-label" data-i18n="landingPage.preview.entry">01 · Entry</small>
             </div>
 
             <div class="desk-piece desk-letter" data-step="1">
@@ -1051,30 +1058,46 @@
                 <div class="desk-env-flap"></div>
                 <div class="desk-env-note" data-i18n="landingPage.preview.sampleQuote">"You made every ordinary day worth keeping."</div>
               </div>
-              <small data-i18n="landingPage.preview.letterStep">02 · Wax-seal Love Letter</small>
+              <small class="desk-step-label" data-i18n="landingPage.preview.letterStep">02 · Wax-seal Love Letter</small>
             </div>
 
             <div class="desk-piece desk-memory" data-step="2">
-              <div class="desk-polaroid-art">
-                <span data-i18n="landingPage.preview.memoryDate">Autumn walk · Oct 14</span>
+              <div class="desk-memory-art">
+                <span class="desk-polaroid desk-polaroid-back" aria-hidden="true"></span>
+                <span class="desk-polaroid desk-polaroid-mid" aria-hidden="true"></span>
+                <figure class="desk-polaroid desk-polaroid-front">
+                  <picture>
+                    <source media="(max-width: 47.999rem)" srcset="assets/images/scroll-film/mobile/ezgif-frame-120.webp" type="image/webp">
+                    <img src="assets/images/scroll-film/compact/ezgif-frame-120.webp" width="960" height="540" alt="" loading="eager" decoding="async">
+                  </picture>
+                  <figcaption data-i18n="landingPage.preview.memoryDate">Autumn walk · Oct 14</figcaption>
+                </figure>
               </div>
-              <small data-i18n="landingPage.preview.memoryStep">03 · Polaroid &amp; Timeline</small>
+              <small class="desk-step-label" data-i18n="landingPage.preview.memoryStep">03 · Polaroid &amp; Timeline</small>
             </div>
 
             <div class="desk-piece desk-music" data-step="3">
               <div class="desk-vinyl" aria-hidden="true"></div>
-              <div>
+              <div class="desk-track">
                 <strong data-i18n="landingPage.preview.ourSong">Our Song</strong>
-                <small data-i18n="landingPage.preview.musicStep">04 · Section soundtrack</small>
+                <span class="desk-track-progress" aria-hidden="true"><span></span></span>
               </div>
+              <small class="desk-step-label" data-i18n="landingPage.preview.musicStep">04 · Section soundtrack</small>
             </div>
 
             <div class="desk-piece desk-surprise" data-step="4">
-              <div>
+              <picture class="desk-surprise-image" aria-hidden="true">
+                <source media="(max-width: 47.999rem)" srcset="assets/images/scroll-film/mobile/ezgif-frame-180.webp" type="image/webp">
+                <img src="assets/images/scroll-film/compact/ezgif-frame-180.webp" width="960" height="540" alt="" loading="eager" decoding="async">
+              </picture>
+              <div class="desk-surprise-copy">
                 <strong data-i18n="landingPage.preview.specialQuestion">A Special Question</strong>
-                <small data-i18n="landingPage.preview.surpriseStep">05 · Rose, games &amp; keepsake</small>
+                <div class="desk-surprise-actions" aria-hidden="true">
+                  <span data-i18n="games.proposal.defaultYes">Yes</span>
+                  <span data-i18n="games.proposal.defaultNo">No</span>
+                </div>
               </div>
-              <span class="desk-petal-btn" data-i18n="landingPage.preview.bloom">Bloom</span>
+              <small class="desk-step-label" data-i18n="landingPage.preview.surpriseStep">05 · Rose, games &amp; keepsake</small>
             </div>
           </div>
 
@@ -1247,7 +1270,7 @@
         <div class="lp-template-grid lp-template-grid-4">
           <article class="template-card">
             <div class="template-preview preview-wine" aria-hidden="true">
-              <span class="preview-badge">Deep Wine</span>
+              <span class="preview-badge" data-i18n="landingPage.preview.deepWine">Deep Wine</span>
               <div class="tpl-motif motif-letter">
                 <span class="tpl-env"><i></i></span>
               </div>
@@ -1265,7 +1288,7 @@
 
           <article class="template-card">
             <div class="template-preview preview-cream" aria-hidden="true">
-              <span class="preview-badge">Warm Cream</span>
+              <span class="preview-badge" data-i18n="landingPage.preview.warmCream">Warm Cream</span>
               <div class="tpl-motif motif-story">
                 <span class="tpl-line"></span>
                 <span class="tpl-dot d1"></span>
@@ -1286,7 +1309,7 @@
 
           <article class="template-card">
             <div class="template-preview preview-midnight" aria-hidden="true">
-              <span class="preview-badge">Midnight Navy</span>
+              <span class="preview-badge" data-i18n="landingPage.preview.midnightNavy">Midnight Navy</span>
               <div class="tpl-motif motif-scrapbook">
                 <span class="tpl-polaroid p1"></span>
                 <span class="tpl-polaroid p2"></span>
@@ -1305,7 +1328,7 @@
 
           <article class="template-card">
             <div class="template-preview preview-wine" aria-hidden="true">
-              <span class="preview-badge">Deep Wine</span>
+              <span class="preview-badge" data-i18n="landingPage.preview.deepWine">Deep Wine</span>
               <div class="tpl-motif motif-proposal">
                 <span class="tpl-seal-ring">♥</span>
               </div>
@@ -1606,7 +1629,7 @@
             <h3 data-i18n="landingPage.footer.explore">Explore</h3>
             <ul class="footer-links">
               <li><a href="#lp-demo" data-i18n="landingPage.footer.preview">Interactive preview</a></li>
-              <li><a href="#lp-templates">Templates</a></li>
+              <li><a href="#lp-templates" data-i18n="nav.templates">Templates</a></li>
               <li><a href="#lp-capabilities" data-i18n="landingPage.footer.capabilities">Capabilities</a></li>
               <li><a href="#lp-faq" data-i18n="landingNav.faq">FAQ</a></li>
               <li><button type="button" data-action="explore-sample" data-i18n="landingPage.footer.openSample">Open sample world</button></li>
@@ -1715,11 +1738,11 @@
               <button type="button" class="password-toggle" data-password-toggle="auth-signup-password" aria-label="Show password" data-i18n-aria="auth.showPassword" data-i18n="auth.showPassword">Show</button>
             </div>
             <ul class="password-checklist" id="signup-password-checklist" aria-live="polite" style="list-style:none;padding:0.4rem 0 0;margin:0;display:grid;gap:0.2rem;font-size:0.78rem;opacity:0.86;">
-              <li data-pw-rule="len">○ At least 8 characters</li>
-              <li data-pw-rule="upper">○ One uppercase letter (A–Z)</li>
-              <li data-pw-rule="lower">○ One lowercase letter (a–z)</li>
-              <li data-pw-rule="num">○ One number (0–9)</li>
-              <li data-pw-rule="sym">○ One special character (!@#$%…)</li>
+              <li data-pw-rule="len" data-i18n="auth.passwordRules.length">○ At least 8 characters</li>
+              <li data-pw-rule="upper" data-i18n="auth.passwordRules.uppercase">○ One uppercase letter (A–Z)</li>
+              <li data-pw-rule="lower" data-i18n="auth.passwordRules.lowercase">○ One lowercase letter (a–z)</li>
+              <li data-pw-rule="num" data-i18n="auth.passwordRules.number">○ One number (0–9)</li>
+              <li data-pw-rule="sym" data-i18n="auth.passwordRules.special">○ One special character (!@#$%…)</li>
             </ul>
           </div>
           <div class="form-field">
@@ -1864,21 +1887,21 @@
     </div>
 
     <!-- Creator Studio Editor -->
-    <aside class="editor-panel studio-panel" id="editor-panel" aria-label="Website creator studio" hidden>
+    <aside class="editor-panel studio-panel" id="editor-panel" aria-label="Website creator studio" data-i18n-aria="editor.title" hidden>
       <div class="studio-shell">
         <div class="editor-heading studio-header">
           <div class="studio-header-title-row">
-            <button class="editor-reset studio-back-btn" id="studio-back-btn" type="button" aria-label="Go back">← Back</button>
+            <button class="editor-reset studio-back-btn" id="studio-back-btn" type="button" aria-label="Go back" data-i18n-aria="editor.exit" data-i18n="editor.back">← Back</button>
             <div>
-              <p class="eyebrow">Creator studio</p>
+              <p class="eyebrow" data-i18n="editor.title">Creator studio</p>
               <h2 id="studio-active-title">Website Identity</h2>
             </div>
           </div>
           <div class="studio-header-actions">
-            <span class="editor-save-badge" id="editor-status" role="status" aria-live="polite">Saved</span>
-            <button class="editor-reset" id="studio-preview-btn" type="button">Preview</button>
-            <button class="entry-button studio-publish-btn" id="studio-publish-btn" type="button">Publish</button>
-            <button class="editor-close" id="editor-close" type="button" aria-label="Close editor">
+            <span class="editor-save-badge" id="editor-status" role="status" aria-live="polite" data-i18n="editor.saved">Saved</span>
+            <button class="editor-reset" id="studio-preview-btn" type="button" data-i18n="editor.preview">Preview</button>
+            <button class="entry-button studio-publish-btn" id="studio-publish-btn" type="button" data-i18n="editor.publish">Publish</button>
+            <button class="editor-close" id="editor-close" type="button" aria-label="Close editor" data-i18n-aria="editor.closeEditor">
               <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M18 6 6 18M6 6l12 12"/>
               </svg>

@@ -119,6 +119,7 @@ export const PHOTO_TEMPLATES = [
     accent: "#c9a87c",
     previewTone: "tone-midnight",
     layoutKey: "custom",
+    translationKey: "customCreation",
   },
 ];
 
@@ -176,6 +177,10 @@ const clampNum = (v, min, max, fallback) => {
 
 const safeText = (v, max = 240) => (typeof v === "string" ? v.slice(0, max) : "");
 
+function localizedRevealLabel(label) {
+  return label === DEFAULT_OVERLAY_CONFIG.revealLabel ? t("photoMode.revealLabel") : label;
+}
+
 function rejectBase64Url(v) {
   if (typeof v !== "string") return "";
   const trimmed = v.trim();
@@ -190,6 +195,16 @@ function rejectBase64Url(v) {
 
 export function getPhotoTemplate(id) {
   return PHOTO_TEMPLATES.find((t) => t.id === id) || null;
+}
+
+function localizePhotoTemplate(template) {
+  const key = template.translationKey || template.layoutKey.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+  return {
+    ...template,
+    name: t(`photoMode.templates.${key}`),
+    description: t(`photoMode.templateDescriptions.${key}`),
+    interaction: t(`photoMode.templateInteractions.${key}`),
+  };
 }
 
 export function normalizeOverlayConfig(raw) {
@@ -346,14 +361,14 @@ export function createOverlayRevealElement({
     role: "button",
     tabIndex: "0",
     "aria-pressed": "false",
-    "aria-label": cfg.revealLabel,
+    "aria-label": localizedRevealLabel(cfg.revealLabel),
   });
 
   const mainWrap = el("div", { className: "pm-overlay-main" });
   if (isDemo || !mainSrc) {
-    mainWrap.append(makeDemoScene("Main photograph", "pm-art-dusk", "First memory"));
+    mainWrap.append(makeDemoScene(t("photoMode.editor.mainPhoto"), "pm-art-dusk", t("photoMode.editor.firstMemory")));
   } else {
-    mainWrap.append(el("img", { src: mainSrc, alt: "Main photograph", loading: "lazy" }));
+    mainWrap.append(el("img", { src: mainSrc, alt: t("photoMode.editor.mainPhoto"), loading: "lazy" }));
   }
 
   const secondWrap = el("div", { className: "pm-overlay-second" });
@@ -362,15 +377,15 @@ export function createOverlayRevealElement({
   secondWrap.style.setProperty("--ov-opacity", String(cfg.opacity));
 
   if (isDemo || !overlaySrc) {
-    secondWrap.append(makeDemoScene("Overlay memory", "pm-art-rose", cfg.caption || "Revealed together"));
+    secondWrap.append(makeDemoScene(t("photoMode.editor.overlayPhoto"), "pm-art-rose", cfg.caption || t("photoMode.editor.togetherCaption")));
   } else {
-    secondWrap.append(el("img", { src: overlaySrc, alt: cfg.caption || "Overlay photograph", loading: "lazy" }));
+    secondWrap.append(el("img", { src: overlaySrc, alt: cfg.caption || t("photoMode.editor.overlayPhoto"), loading: "lazy" }));
   }
   if (cfg.caption) {
     secondWrap.append(el("span", { className: "pm-overlay-caption", textContent: cfg.caption }));
   }
 
-  const hint = el("span", { className: "pm-overlay-hint", textContent: cfg.revealLabel });
+  const hint = el("span", { className: "pm-overlay-hint", textContent: localizedRevealLabel(cfg.revealLabel) });
 
   function toggle() {
     if (cfg.behavior === "stay" && revealed) return;
@@ -378,8 +393,8 @@ export function createOverlayRevealElement({
     root.classList.toggle("is-revealed", revealed);
     root.setAttribute("aria-pressed", revealed ? "true" : "false");
     hint.textContent = revealed
-      ? (cfg.behavior === "stay" ? "Memory revealed" : "Tap to hide overlay")
-      : cfg.revealLabel;
+      ? (cfg.behavior === "stay" ? t("photoMode.revealed") : t("photoMode.hideOverlay"))
+      : localizedRevealLabel(cfg.revealLabel);
   }
 
   root.addEventListener("click", toggle);
@@ -399,6 +414,7 @@ export function createOverlayRevealElement({
  */
 export function openPhotoTemplatePreview(tpl, { onUseTemplate = null } = {}) {
   if (!tpl || typeof document === "undefined") return null;
+  tpl = localizePhotoTemplate(tpl);
   let deviceMode = "desktop";
 
   const viewport = el("div", { className: "pm-preview-viewport is-desktop" });
@@ -469,7 +485,7 @@ export function openPhotoTemplatePreview(tpl, { onUseTemplate = null } = {}) {
     el("div", { className: "pm-modal-card" }, [
       el("div", { className: "pm-modal-head" }, [
         el("div", {}, [
-          el("p", { className: "pm-kicker", textContent: "Template Preview · Demo data only" }),
+          el("p", { className: "pm-kicker", textContent: t("photoMode.previewKicker") }),
           el("h2", { textContent: tpl.name }),
           el("p", { className: "pm-desc", textContent: tpl.interaction }),
         ]),
@@ -477,11 +493,11 @@ export function openPhotoTemplatePreview(tpl, { onUseTemplate = null } = {}) {
       ]),
       viewport,
       el("div", { className: "pm-modal-foot" }, [
-        el("button", { type: "button", className: "btn-ghost", textContent: "Back", onClick: close }),
+        el("button", { type: "button", className: "btn-ghost", textContent: t("photoMode.back"), onClick: close }),
         onUseTemplate ? el("button", {
           type: "button",
           className: "entry-button",
-          textContent: "Use This Template",
+          textContent: t("photoMode.useTemplate"),
           onClick: () => { close(); onUseTemplate(tpl); },
         }) : null,
       ]),
@@ -501,7 +517,8 @@ export function renderPublicPhotoShowcase({ mount, onUseTemplate = null } = {}) 
   if (!mount || typeof document === "undefined") return null;
   const grid = el("div", { className: "pm-gallery-grid" });
 
-  PHOTO_TEMPLATES.forEach((tpl) => {
+  PHOTO_TEMPLATES.forEach((sourceTpl) => {
+    const tpl = localizePhotoTemplate(sourceTpl);
     grid.append(el("article", { className: "pm-card" }, [
       buildTemplateThumbnail(tpl),
       el("div", { className: "pm-card-body" }, [
@@ -527,9 +544,9 @@ export function renderPublicPhotoShowcase({ mount, onUseTemplate = null } = {}) 
 
   mount.replaceChildren(
     el("div", { className: "pm-public-head" }, [
-      el("p", { className: "eyebrow", textContent: "Photo Mode studio" }),
-      el("h2", { textContent: "12 photo layouts, from Polaroids to Two-Picture Overlay" }),
-      el("p", { textContent: "Every preview uses safe demo artwork—private creator uploads are never displayed publicly." }),
+      el("p", { className: "eyebrow", textContent: t("photoMode.publicEyebrow") }),
+      el("h2", { textContent: t("photoMode.publicHeading") }),
+      el("p", { textContent: t("photoMode.publicSubtitle") }),
     ]),
     grid,
   );
@@ -601,14 +618,15 @@ export function createPhotoModeEditorSection({
   const pm = memories.photoMode;
   const statusEl = el("small", { className: "field-hint", role: "status", "aria-live": "polite" });
 
-  const applyTemplate = (tpl) => {
+  const applyTemplate = (template) => {
+    const tpl = localizePhotoTemplate(template);
     const hasCustomWork = pm.customLayers.length > 0 || (pm.selectedTemplate && pm.selectedTemplate !== tpl.id);
     if (hasCustomWork && !window.confirm(t("photoMode.confirmSwitchTemplate", { name: tpl.name }))) {
       return;
     }
     pm.selectedTemplate = tpl.id;
     memories.layout = tpl.layoutKey;
-    statusEl.textContent = `Applied "${tpl.name}". All existing photos are preserved.`;
+    statusEl.textContent = t("photoMode.templateApplied", { name: tpl.name });
     onChange?.();
     renderAll();
   };
@@ -634,7 +652,8 @@ export function createPhotoModeEditorSection({
 
   function renderGallery() {
     galleryWrap.replaceChildren();
-    PHOTO_TEMPLATES.forEach((tpl) => {
+    PHOTO_TEMPLATES.forEach((sourceTpl) => {
+      const tpl = localizePhotoTemplate(sourceTpl);
       const selected = pm.selectedTemplate === tpl.id;
       galleryWrap.append(el("article", { className: `pm-card${selected ? " is-selected" : ""}` }, [
         buildTemplateThumbnail(tpl),
@@ -645,13 +664,13 @@ export function createPhotoModeEditorSection({
             el("button", {
               type: "button",
               className: "btn-ghost",
-              textContent: "Preview",
+              textContent: t("photoMode.preview"),
               onClick: () => openPhotoTemplatePreview(tpl, { onUseTemplate: applyTemplate }),
             }),
             el("button", {
               type: "button",
               className: selected ? "btn-ghost" : "entry-button",
-              textContent: selected ? "Active" : "Use This Template",
+              textContent: selected ? t("photoMode.active") : t("photoMode.useTemplate"),
               onClick: () => applyTemplate(tpl),
             }),
           ]),
@@ -681,11 +700,11 @@ export function createPhotoModeEditorSection({
       input.addEventListener("change", async () => {
         const file = input.files?.[0];
         if (!file || !websiteId || !uploadImage) return;
-        statusEl.textContent = `Uploading ${slotLabel}…`;
+        statusEl.textContent = t("photoMode.editor.uploading", { label: slotLabel });
         try {
           const saved = await uploadImage(websiteId, file);
           onSaved(saved);
-          statusEl.textContent = `${slotLabel} uploaded.`;
+          statusEl.textContent = t("photoMode.editor.uploaded", { label: slotLabel });
           onChange?.();
           void refreshPreview();
         } catch (err) {
@@ -699,21 +718,21 @@ export function createPhotoModeEditorSection({
       ]);
     };
 
-    const styleSel = el("select", {}, OVERLAY_STYLES.map((s) => el("option", { value: s.id, textContent: s.label })));
+    const styleSel = el("select", {}, OVERLAY_STYLES.map((s) => el("option", { value: s.id, textContent: t(`photoMode.editor.styles.${s.id}`) })));
     styleSel.value = ov.style;
     styleSel.addEventListener("change", () => { ov.style = styleSel.value; onChange?.(); void refreshPreview(); });
 
-    const posSel = el("select", {}, OVERLAY_POSITIONS.map((p) => el("option", { value: p.id, textContent: p.label })));
+    const posSel = el("select", {}, OVERLAY_POSITIONS.map((p) => el("option", { value: p.id, textContent: t(`photoMode.editor.positions.${p.id}`) })));
     posSel.value = ov.position;
     posSel.addEventListener("change", () => { ov.position = posSel.value; onChange?.(); void refreshPreview(); });
 
-    const animSel = el("select", {}, OVERLAY_ANIMATIONS.map((a) => el("option", { value: a.id, textContent: a.label })));
+    const animSel = el("select", {}, OVERLAY_ANIMATIONS.map((a) => el("option", { value: a.id, textContent: t(`photoMode.editor.animations.${a.id}`) })));
     animSel.value = ov.animation;
     animSel.addEventListener("change", () => { ov.animation = animSel.value; onChange?.(); void refreshPreview(); });
 
     const behSel = el("select", {}, [
-      el("option", { value: "toggle", textContent: "Toggle on subsequent taps" }),
-      el("option", { value: "stay", textContent: "Stay visible after reveal" }),
+      el("option", { value: "toggle", textContent: t("photoMode.editor.toggleBehavior") }),
+      el("option", { value: "stay", textContent: t("photoMode.editor.stayBehavior") }),
     ]);
     behSel.value = ov.behavior;
     behSel.addEventListener("change", () => { ov.behavior = behSel.value; onChange?.(); void refreshPreview(); });
@@ -723,20 +742,20 @@ export function createPhotoModeEditorSection({
     capInput.addEventListener("input", () => { ov.caption = capInput.value; onChange?.(); void refreshPreview(); });
 
     overlayWrap.append(
-      el("h4", { textContent: "Two-Picture Overlay Reveal" }),
-      el("p", { className: "field-hint", textContent: "Upload a main photograph and a second overlay photograph. Visitors tap to reveal the second memory." }),
+      el("h4", { textContent: t("photoMode.editor.overlayHeading") }),
+      el("p", { className: "field-hint", textContent: t("photoMode.editor.overlayDescription") }),
       el("div", { className: "pm-upload-pair" }, [
-        pickUpload("Main Photo", (s) => { ov.mainMediaId = s.id; ov.mainUrl = ""; }),
-        pickUpload("Overlay Photo", (s) => { ov.overlayMediaId = s.id; ov.overlayUrl = ""; }),
+        pickUpload(t("photoMode.editor.mainPhoto"), (s) => { ov.mainMediaId = s.id; ov.mainUrl = ""; }),
+        pickUpload(t("photoMode.editor.overlayPhoto"), (s) => { ov.overlayMediaId = s.id; ov.overlayUrl = ""; }),
       ]),
       el("div", { className: "pm-controls-grid" }, [
-        el("label", {}, ["Style", styleSel]),
-        el("label", {}, ["Position", posSel]),
-        el("label", {}, ["Animation", animSel]),
-        el("label", {}, ["Tap behavior", behSel]),
-        makeRange("Size (%)", ov.sizePct, 24, 72, 1, (v) => { ov.sizePct = v; void refreshPreview(); }),
-        makeRange("Rotation (°)", ov.rotation, -25, 25, 1, (v) => { ov.rotation = v; void refreshPreview(); }),
-        makeRange("Opacity", ov.opacity, 0.2, 1, 0.05, (v) => { ov.opacity = v; void refreshPreview(); }),
+        el("label", {}, [t("photoMode.editor.style"), styleSel]),
+        el("label", {}, [t("photoMode.editor.position"), posSel]),
+        el("label", {}, [t("photoMode.editor.animation"), animSel]),
+        el("label", {}, [t("photoMode.editor.tapBehavior"), behSel]),
+        makeRange(t("photoMode.editor.size"), ov.sizePct, 24, 72, 1, (v) => { ov.sizePct = v; void refreshPreview(); }),
+        makeRange(t("photoMode.editor.rotation"), ov.rotation, -25, 25, 1, (v) => { ov.rotation = v; void refreshPreview(); }),
+        makeRange(t("photoMode.editor.opacity"), ov.opacity, 0.2, 1, 0.05, (v) => { ov.opacity = v; void refreshPreview(); }),
       ]),
       capInput,
       previewBox,
@@ -769,7 +788,7 @@ export function createPhotoModeEditorSection({
           }, pm.customLayers.length));
           statusEl.textContent = t("photoMode.layerAdded");
         } catch (err) {
-          statusEl.textContent = err?.message || "Could not upload photo layer.";
+          statusEl.textContent = err?.message || t("photoMode.editor.layerUploadFailed");
         }
       }
       addInput.value = "";
@@ -793,7 +812,7 @@ export function createPhotoModeEditorSection({
           savedAt: new Date().toISOString(),
         }));
         saveNameInput.value = "";
-        statusEl.textContent = `Saved custom template "${name}" on this website.`;
+        statusEl.textContent = t("photoMode.editor.saved", { name });
         onChange?.();
         renderCustomCreator();
       },
@@ -801,7 +820,7 @@ export function createPhotoModeEditorSection({
 
     const layerControls = el("div", { className: "pm-layer-list" });
     pm.customLayers.forEach((layer, idx) => {
-      const frameSel = el("select", {}, FRAME_SHAPES.map((f) => el("option", { value: f.id, textContent: f.label })));
+      const frameSel = el("select", {}, FRAME_SHAPES.map((f) => el("option", { value: f.id, textContent: t(`photoMode.editor.frames.${f.id}`) })));
       frameSel.value = layer.frame;
       frameSel.addEventListener("change", () => { layer.frame = frameSel.value; onChange?.(); updatePreview(); });
 
@@ -810,21 +829,21 @@ export function createPhotoModeEditorSection({
       cap.addEventListener("input", () => { layer.caption = cap.value; onChange?.(); updatePreview(); });
 
       layerControls.append(el("div", { className: "pm-layer-row" }, [
-        el("strong", { textContent: `Layer ${idx + 1}` }),
+        el("strong", { textContent: `${t("photoMode.editor.layer")} ${idx + 1}` }),
         el("div", { className: "pm-controls-grid" }, [
-          el("label", {}, ["Frame", frameSel]),
-          makeRange("X (%)", layer.x, 0, 85, 1, (v) => { layer.x = v; updatePreview(); }),
-          makeRange("Y (%)", layer.y, 0, 85, 1, (v) => { layer.y = v; updatePreview(); }),
-          makeRange("Size (%)", layer.widthPct, 18, 92, 1, (v) => { layer.widthPct = v; updatePreview(); }),
-          makeRange("Rotate (°)", layer.rotation, -25, 25, 1, (v) => { layer.rotation = v; updatePreview(); }),
-          makeRange("Zoom", layer.zoom, 1, 2.2, 0.1, (v) => { layer.zoom = v; updatePreview(); }),
-          makeRange("Opacity", layer.opacity, 0.2, 1, 0.05, (v) => { layer.opacity = v; updatePreview(); }),
+          el("label", {}, [t("photoMode.editor.frame"), frameSel]),
+          makeRange(t("photoMode.editor.xPosition"), layer.x, 0, 85, 1, (v) => { layer.x = v; updatePreview(); }),
+          makeRange(t("photoMode.editor.yPosition"), layer.y, 0, 85, 1, (v) => { layer.y = v; updatePreview(); }),
+          makeRange(t("photoMode.editor.size"), layer.widthPct, 18, 92, 1, (v) => { layer.widthPct = v; updatePreview(); }),
+          makeRange(t("photoMode.editor.rotate"), layer.rotation, -25, 25, 1, (v) => { layer.rotation = v; updatePreview(); }),
+          makeRange(t("photoMode.editor.zoom"), layer.zoom, 1, 2.2, 0.1, (v) => { layer.zoom = v; updatePreview(); }),
+          makeRange(t("photoMode.editor.opacity"), layer.opacity, 0.2, 1, 0.05, (v) => { layer.opacity = v; updatePreview(); }),
         ]),
         cap,
         el("button", {
           type: "button",
           className: "btn-ghost",
-          textContent: "Remove layer",
+          textContent: t("photoMode.editor.removeLayer"),
           onClick: () => {
             pm.customLayers.splice(idx, 1);
             onChange?.();
@@ -836,17 +855,17 @@ export function createPhotoModeEditorSection({
 
     const savedList = pm.savedCustomTemplates.length
       ? el("div", { className: "pm-saved-list" }, [
-        el("small", { className: "field-hint", textContent: "Saved custom templates (per website):" }),
+        el("small", { className: "field-hint", textContent: t("photoMode.editor.savedTemplates") }),
         ...pm.savedCustomTemplates.map((st) => el("button", {
           type: "button",
           className: "btn-ghost",
-          textContent: `Load: ${st.name}`,
+          textContent: t("photoMode.editor.load", { name: st.name }),
           onClick: () => {
             pm.customBackground = st.background;
             pm.customLayers = st.layers.map((l, i) => normalizeCustomLayer(l, i)).filter(Boolean);
             pm.selectedTemplate = "custom-creation";
             memories.layout = "custom";
-            statusEl.textContent = `Loaded "${st.name}".`;
+            statusEl.textContent = t("photoMode.editor.loaded", { name: st.name });
             onChange?.();
             renderCustomCreator();
           },
@@ -855,9 +874,9 @@ export function createPhotoModeEditorSection({
       : null;
 
     customWrap.append(
-      el("h4", { textContent: "Custom Photo Creator" }),
+      el("h4", { textContent: t("photoMode.editor.customCreator") }),
       el("div", { className: "pm-upload-pair" }, [
-        el("button", { type: "button", className: "entry-button", textContent: "Add Photo Layer", onClick: () => addInput.click() }),
+        el("button", { type: "button", className: "entry-button", textContent: t("photoMode.editor.addLayer"), onClick: () => addInput.click() }),
         addInput,
         saveNameInput,
         saveBtn,

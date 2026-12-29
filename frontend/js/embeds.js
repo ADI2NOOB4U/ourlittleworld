@@ -2,10 +2,38 @@
  * Safe YouTube & Spotify embed URL parser and responsive renderer.
  * Strictly validates URL hostnames and IDs to prevent HTML/JS injection.
  */
+import { t } from "./i18n.js";
 
 const YOUTUBE_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
 const YOUTUBE_LIST_RE = /^[a-zA-Z0-9_-]{10,64}$/;
 const SPOTIFY_ID_RE = /^[a-zA-Z0-9]{16,32}$/;
+const DIRECT_AUDIO_PATH_RE = /\.(?:aac|m4a|mp3|ogg|wav|webm)$/i;
+
+function normalizedHost(hostname) {
+  return hostname.toLowerCase().replace(/^www\./, "");
+}
+
+export function isDirectAudioUrl(rawUrl) {
+  try {
+    const parsed = new URL(String(rawUrl || "").trim());
+    return parsed.protocol === "https:" && DIRECT_AUDIO_PATH_RE.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
+export function getMediaEmbedErrorKey(rawUrl) {
+  try {
+    const parsed = new URL(String(rawUrl || "").trim());
+    if (parsed.protocol === "https:" && normalizedHost(parsed.hostname) === "spotify.link") {
+      return "embedShortSpotifyLink";
+    }
+  } catch {
+    // The general unsupported-link message covers malformed input.
+  }
+  if (isDirectAudioUrl(rawUrl)) return "embedDirectAudio";
+  return "embedUnsupported";
+}
 
 export function parseMediaEmbed(rawUrl) {
   const input = String(rawUrl || "").trim();
@@ -17,7 +45,7 @@ export function parseMediaEmbed(rawUrl) {
     return null;
   }
   if (parsed.protocol !== "https:") return null;
-  const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+  const host = normalizedHost(parsed.hostname);
 
   // YouTube short link: youtu.be/<id>
   if (host === "youtu.be") {
@@ -34,7 +62,7 @@ export function parseMediaEmbed(rawUrl) {
   }
 
   // YouTube watch / playlist / shorts / embed
-  if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
+  if (host === "youtube.com" || host === "m.youtube.com" || host === "music.youtube.com" || host === "youtube-nocookie.com") {
     const v = parsed.searchParams.get("v");
     const list = parsed.searchParams.get("list");
     if (parsed.pathname === "/playlist" && list && YOUTUBE_LIST_RE.test(list)) {
@@ -68,7 +96,8 @@ export function parseMediaEmbed(rawUrl) {
 
   // Spotify track / album / playlist
   if (host === "open.spotify.com") {
-    const match = parsed.pathname.match(/^\/(?:embed\/)?(track|album|playlist)\/([a-zA-Z0-9]{16,32})(?:\/|$)/);
+    const path = parsed.pathname.replace(/^\/intl-[a-z]{2}(?=\/)/i, "");
+    const match = path.match(/^\/(?:embed\/)?(track|album|playlist)\/([a-zA-Z0-9]{16,32})(?:\/|$)/);
     if (match && SPOTIFY_ID_RE.test(match[2])) {
       const [, kind, id] = match;
       return {
@@ -84,21 +113,63 @@ export function parseMediaEmbed(rawUrl) {
   return null;
 }
 
-export function renderMediaEmbed(container, rawUrl, { title = "Embedded media player" } = {}) {
+function isElementHidden(element) {
+  let current = element;
+  while (current && current !== document.body) {
+    if (current.hidden) return true;
+    const style = window.getComputedStyle(current);
+    if (style.display === "none" || style.visibility === "hidden") return true;
+    current = current.parentElement;
+  }
+  return false;
+}
+
+export function syncEmbedPlayback() {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  document.querySelectorAll(".olw-embed iframe").forEach((iframe) => {
+    if (isElementHidden(iframe)) {
+      if (!iframe.dataset.pausedSrc && iframe.src && iframe.src !== "about:blank") {
+        iframe.dataset.pausedSrc = iframe.src;
+        iframe.src = "about:blank";
+      }
+    } else if (iframe.dataset.pausedSrc) {
+      iframe.src = iframe.dataset.pausedSrc;
+      delete iframe.dataset.pausedSrc;
+    }
+  });
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("our-world:tabchange", syncEmbedPlayback);
+}
+
+export function renderMediaEmbed(container, rawUrl, { title = "", onInteract = null } = {}) {
   if (!container || typeof document === "undefined") return false;
   const info = parseMediaEmbed(rawUrl);
   container.replaceChildren();
-  if (!info) return false;
+  if (!info) {
+    const messageKey = getMediaEmbedErrorKey(rawUrl);
+    const isDirectAudio = messageKey === "embedDirectAudio";
+    const error = document.createElement("p");
+    error.className = isDirectAudio ? "olw-embed-info" : "olw-embed-error";
+    error.style.cssText = "margin:0.5rem 0;color:var(--text-primary);font-size:0.875rem;";
+    error.setAttribute("role", isDirectAudio ? "status" : "alert");
+    error.textContent = t(`recipient.${messageKey}`);
+    container.append(error);
+    return false;
+  }
 
   const wrap = document.createElement("div");
   wrap.className = `olw-embed olw-embed-${info.provider}`;
+  wrap.addEventListener("pointerdown", () => onInteract?.(), { capture: true });
+  wrap.addEventListener("focusin", () => onInteract?.());
   wrap.style.cssText = info.provider === "youtube"
     ? "position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;"
     : "width:100%;border-radius:12px;overflow:hidden;";
 
   const iframe = document.createElement("iframe");
   iframe.src = info.embedUrl;
-  iframe.title = title;
+  iframe.title = title || t("recipient.embedTitle");
   iframe.loading = "lazy";
   iframe.allowFullscreen = info.provider === "youtube";
   iframe.referrerPolicy = "strict-origin-when-cross-origin";
@@ -114,13 +185,14 @@ export function renderMediaEmbed(container, rawUrl, { title = "Embedded media pl
     : `width:100%;height:${info.kind === "track" ? "152px" : "352px"};border:0;`;
 
   const fallback = document.createElement("p");
+  fallback.className = "olw-embed-fallback";
   fallback.style.cssText = "margin:0.4rem 0 0;font-size:0.85rem;opacity:0.8;";
   const link = document.createElement("a");
   link.href = info.fallbackUrl;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
-  link.textContent = info.provider === "spotify" ? "Open on Spotify ↗" : "Open on YouTube ↗";
-  fallback.append("Player unavailable? ", link);
+  link.textContent = t(info.provider === "spotify" ? "recipient.embedOpenSpotify" : "recipient.embedOpenYouTube");
+  fallback.append(document.createTextNode(`${t("recipient.embedUnavailable")} `), link);
 
   wrap.append(iframe);
   container.append(wrap, fallback);

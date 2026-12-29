@@ -12,6 +12,7 @@ import {
   seekTo,
   duckMusic,
   restoreMusic,
+  pauseMusicForEmbed,
 } from "./music.js";
 import { initEditor } from "./editor.js";
 import { createCinematicEngine, normalizeCinematicConfig } from "./cinematic-effects.js";
@@ -497,7 +498,9 @@ function renderStoryTimeline() {
   if (!rawEntries.length) {
     const empty = document.createElement("div");
     empty.className = "gallery-empty";
-    empty.innerHTML = "<p>Your story timeline starts here. Add chapters in the Creator Studio.</p>";
+    const message = document.createElement("p");
+    message.textContent = t("recipient.emptyStory");
+    empty.append(message);
     wrap.replaceChildren(empty);
     return;
   }
@@ -610,7 +613,9 @@ function renderMemoriesGallery() {
   if (!items.length) {
     const empty = document.createElement("div");
     empty.className = "gallery-empty";
-    empty.innerHTML = "<p>No memories added yet. Open the Creator Studio to upload photos, captions, and dates.</p>";
+    const message = document.createElement("p");
+    message.textContent = t("recipient.memoriesEmpty");
+    empty.append(message);
     gallery.replaceChildren(empty);
     return;
   }
@@ -694,7 +699,9 @@ function renderPlaylistView() {
   if (!list.length) {
     const empty = document.createElement("div");
     empty.className = "gallery-empty";
-    empty.innerHTML = "<p>No songs added yet. Open the Music tab in Creator Studio to add track URLs or audio files.</p>";
+    const message = document.createElement("p");
+    message.textContent = t("recipient.emptyPlaylist");
+    empty.append(message);
     wrap.replaceChildren(empty);
     return;
   }
@@ -711,7 +718,7 @@ function renderPlaylistView() {
     if (track.coverUrl || track.coverMediaId) {
       const img = document.createElement("img");
       img.className = "playlist-cover-img";
-      img.alt = track.title ? `${track.title} cover` : "Track cover";
+      img.alt = track.title ? `${track.title} ${t("recipient.coverArtwork")}` : t("recipient.trackCover");
       img.loading = "lazy";
       const safeCoverUrl = track.coverUrl ? sanitizeSafeImageUrl(track.coverUrl) : "";
       if (safeCoverUrl) img.src = safeCoverUrl;
@@ -728,23 +735,24 @@ function renderPlaylistView() {
 
     const info = document.createElement("div");
     info.className = "playlist-info";
-    const t = document.createElement("strong");
-    t.textContent = track.title || "Untitled track";
+    const trackTitle = document.createElement("strong");
+    trackTitle.textContent = track.title || t("recipient.untitledTrack");
     const a = document.createElement("small");
-    a.textContent = track.artist || (track.mediaId ? "Uploaded audio" : "External URL");
-    info.append(t, a);
+    a.textContent = track.artist || (track.mediaId ? t("recipient.uploadedAudio") : t("recipient.externalUrl"));
+    info.append(trackTitle, a);
 
     const playBtn = document.createElement("button");
     playBtn.type = "button";
     playBtn.className = "editor-reset playlist-play-btn";
-    playBtn.textContent = "Play";
+    playBtn.textContent = t("recipient.play");
     const embedInfo = track.src ? parseMediaEmbed(track.src) : null;
-    if (embedInfo) {
+    if (track.src) {
       const embedBox = document.createElement("div");
       embedBox.className = "playlist-embed-box";
       embedBox.style.cssText = "grid-column: 1 / -1; width: 100%; margin-top: 0.65rem;";
-      renderMediaEmbed(embedBox, track.src, { title: track.title || `${embedInfo.provider} player` });
+      renderMediaEmbed(embedBox, track.src, { title: track.title || "", onInteract: pauseMusicForEmbed });
       row.append(coverWrap, info, embedBox);
+      if (!embedInfo) row.append(playBtn);
       ul.append(row);
       return;
     }
@@ -771,10 +779,13 @@ window.addEventListener("our-world:musicstate", (event) => {
   document.documentElement.dataset.musicPlaying = String(state === "playing");
   musicControl?.classList.toggle("is-loading", state === "loading");
   jukeboxDisc?.classList.toggle("is-spinning", state === "playing");
-  if (jukeboxPlay) jukeboxPlay.textContent = state === "playing" ? "Pause" : "Play";
+  if (jukeboxPlay) jukeboxPlay.textContent = t(state === "playing" ? "recipient.pause" : "recipient.play");
   if (trackId) {
     const found = (config.playlist?.tracks || []).find((t) => t.id === trackId);
-    if (jukeboxTitle && found?.title) jukeboxTitle.textContent = found.title;
+    if (jukeboxTitle && found?.title) {
+      jukeboxTitle.removeAttribute("data-i18n");
+      jukeboxTitle.textContent = found.title;
+    }
     if (jukeboxArtist) {
       jukeboxArtist.textContent = found?.artist || "";
       jukeboxArtist.hidden = !found?.artist;
@@ -809,7 +820,7 @@ window.addEventListener("our-world:musicstate", (event) => {
     const isCurrent = Boolean(trackId && row.dataset.trackId === trackId);
     row.classList.toggle("is-active", isCurrent);
     const btn = row.querySelector(".playlist-play-btn");
-    if (btn) btn.textContent = isCurrent && state === "playing" ? "Pause" : "Play";
+    if (btn) btn.textContent = t(isCurrent && state === "playing" ? "recipient.pause" : "recipient.play");
   });
   const fmt = (sec) => {
     const s = Math.floor(Number(sec) || 0);
@@ -822,7 +833,7 @@ window.addEventListener("our-world:musicstate", (event) => {
     if (durEl) durEl.textContent = fmt(duration);
   }
   if (!statusEl) return;
-  statusEl.textContent = message || (state === "playing" ? "Playing" : state === "loading" ? "Loading…" : "Ready to play.");
+  statusEl.textContent = message || (state === "playing" ? t("recipient.playing") : state === "loading" ? t("recipient.loading") : t("recipient.readyToPlay"));
 });
 
 // Wire Jukebox controls to singleton music controller
@@ -926,7 +937,9 @@ function renderRobloxVideo() {
   if (!src) {
     const empty = document.createElement("div");
     empty.className = "gallery-empty";
-    empty.innerHTML = "<p>No video URL configured yet. Add your compressed vertical MP4 URL in Creator Studio → Surprises.</p>";
+    const message = document.createElement("p");
+    message.textContent = t("recipient.robloxVideoEmpty");
+    empty.append(message);
     shell.replaceChildren(empty);
     return;
   }
@@ -1035,20 +1048,31 @@ function activeTabIds() {
     .map((tab) => tab.id);
 }
 
+function localizedDefault(value, defaultValue, key) {
+  return value === defaultValue ? t(key) : value;
+}
+
+function getWebsiteTitle() {
+  const isDefaultTitle = config.identity?.browserTitle === demoWebsite.identity.browserTitle
+    && config.title === demoWebsite.title;
+  return isDefaultTitle
+    ? t("seo.homeTitle")
+    : config.identity?.browserTitle || config.title || "Our Little World";
+}
+
 /* =========================================================
    MAIN RENDER
    ========================================================= */
 function renderWebsite() {
   pruneUnusedMediaUrls(config);
-  const displayTitle = config.identity?.browserTitle || config.title || "Our Little World";
-  document.title = displayTitle;
+  document.title = getWebsiteTitle();
   applyTheme(config.theme, config.appearance);
   setPlaylistConfig(config.playlist, config.tracks);
 
   const brandTitle = document.querySelector("#brand-title");
   const brandMark = document.querySelector(".brand-mark");
   brandTitle.textContent = config.identity?.coupleName || config.title || "Our Little World";
-  document.querySelector(".brand").setAttribute("aria-label", `${brandTitle.textContent}, Home`);
+  document.querySelector(".brand").setAttribute("aria-label", `${brandTitle.textContent}, ${t("nav.home")}`);
 
   const initials = [config.names.first, config.names.second]
     .filter(Boolean)
@@ -1059,14 +1083,23 @@ function renderWebsite() {
   letterExperience?.setMonogram(initials || "♥");
 
   // Entry screen copy
-  document.querySelector("#entry-flow .eyebrow").textContent = config.entry.eyebrow || "For us";
+  document.querySelector("#entry-flow .eyebrow").textContent = localizedDefault(
+    config.entry.eyebrow,
+    demoWebsite.entry.eyebrow,
+    "recipient.defaultEntryEyebrow",
+  );
   document.querySelector("#entry-title").textContent = config.entry.title || config.title || "Our Little World";
-  document.querySelector("#entry-welcome .placeholder-copy").textContent = config.identity?.welcomeSubtitle || config.entry.copy || "";
-  beginButton.textContent = config.entry.button || "Tap to begin";
-  document.querySelector("#entry-password label").textContent = config.password.label || "Our secret word";
+  document.querySelector("#entry-welcome .placeholder-copy").textContent = config.identity?.welcomeSubtitle
+    || localizedDefault(config.entry.copy, demoWebsite.entry.copy, "recipient.defaultEntryCopy");
+  beginButton.textContent = localizedDefault(config.entry.button, demoWebsite.entry.button, "recipient.defaultEntryButton");
+  document.querySelector("#entry-password label").textContent = localizedDefault(
+    config.password.label,
+    demoWebsite.password.label,
+    "recipient.defaultSecretWord",
+  );
   const hintEl = document.querySelector("#entry-hint-text");
   if (hintEl) {
-    hintEl.textContent = config.entry.hint ? `Hint: ${config.entry.hint}` : "";
+    hintEl.textContent = config.entry.hint ? t("recipient.hintLine", { hint: config.entry.hint }) : "";
     hintEl.hidden = !config.entry.hint;
   }
 
@@ -1151,7 +1184,17 @@ function renderWebsite() {
 
       const label = document.createElement("span");
       label.className = "tab-label";
-      label.textContent = tab.label;
+      const defaultTabKey = {
+        home: "nav.home",
+        "our-story": "nav.story",
+        "game-zone": "recipient.defaultTabs.gameZone.title",
+        surprises: "nav.surprises",
+        "love-letter": "nav.letter",
+      }[tab.id];
+      const defaultTab = demoWebsite.tabs.find((item) => item.id === tab.id);
+      label.textContent = defaultTab && defaultTabKey
+        ? localizedDefault(tab.label, defaultTab.label, defaultTabKey)
+        : tab.label;
       link.append(label);
       link.addEventListener("click", () => {
         cinematicEngine.applyPage(tab.id, { transition: true });
@@ -1172,17 +1215,29 @@ function renderWebsite() {
     const copy = panel.querySelector(".placeholder-copy");
 
     if (tab.id === "home") {
-      if (eyebrow) eyebrow.textContent = config.home.eyebrow || tab.eyebrow;
+      if (eyebrow) eyebrow.textContent = localizedDefault(
+        config.home.eyebrow || tab.eyebrow,
+        demoWebsite.home.eyebrow,
+        "recipient.defaultHomeEyebrow",
+      );
       if (heading) heading.textContent = config.home.heading || config.title || tab.title;
       const subEl = document.querySelector("#home-subtitle");
       if (subEl) {
         subEl.textContent = config.home.subtitle || "";
         subEl.hidden = !config.home.subtitle;
       }
-      if (copy) copy.textContent = config.home.intro || tab.copy;
+      if (copy) copy.textContent = localizedDefault(
+        config.home.intro || tab.copy,
+        demoWebsite.home.intro,
+        "recipient.defaultHomeCopy",
+      );
       const sigEl = document.querySelector("#home-signature");
       if (sigEl) {
-        sigEl.textContent = config.home.handwrittenNote || "";
+        sigEl.textContent = localizedDefault(
+          config.home.handwrittenNote,
+          demoWebsite.home.handwrittenNote,
+          "recipient.defaultHomeSignature",
+        );
         sigEl.hidden = !config.home.handwrittenNote;
       }
       const ctaWrap = document.querySelector("#home-cta-wrap");
@@ -1194,8 +1249,15 @@ function renderWebsite() {
         ctaBtn.dataset.tabJump = config.home.ctaTarget || "our-story";
       }
     } else if (tab.id === "love-letter") {
-      if (eyebrow) eyebrow.textContent = tab.eyebrow;
-      if (heading) heading.textContent = config.loveLetter.title || tab.title;
+      const defaultTab = demoWebsite.tabs.find((item) => item.id === tab.id);
+      if (eyebrow) eyebrow.textContent = defaultTab
+        ? localizedDefault(tab.eyebrow, defaultTab.eyebrow, "recipient.defaultTabs.loveLetter.eyebrow")
+        : tab.eyebrow;
+      if (heading) heading.textContent = localizedDefault(
+        config.loveLetter.title || tab.title,
+        demoWebsite.loveLetter.title,
+        "recipient.defaultTabs.loveLetter.title",
+      );
       const greet = document.querySelector("#letter-greeting");
       const body = document.querySelector("#letter-text");
       const closing = document.querySelector("#letter-closing");
@@ -1206,10 +1268,18 @@ function renderWebsite() {
         greet.hidden = !config.loveLetter.greeting;
       }
       if (body) {
-        body.textContent = config.loveLetter.copy || tab.copy;
+        body.textContent = localizedDefault(
+          config.loveLetter.copy || tab.copy,
+          defaultTab?.copy,
+          "recipient.defaultTabs.loveLetter.copy",
+        );
       }
       if (closing) {
-        closing.textContent = config.loveLetter.closing || "Always yours,";
+        closing.textContent = localizedDefault(
+          config.loveLetter.closing || demoWebsite.loveLetter.closing,
+          demoWebsite.loveLetter.closing,
+          "recipient.defaultTabs.loveLetter.closing",
+        );
       }
       if (sig) {
         sig.textContent = config.loveLetter.signature || "";
@@ -1248,9 +1318,17 @@ function renderWebsite() {
         }
       }
     } else {
-      if (eyebrow) eyebrow.textContent = tab.eyebrow;
-      if (heading) heading.textContent = tab.title;
-      if (copy) copy.textContent = tab.copy;
+      const defaultTab = demoWebsite.tabs.find((item) => item.id === tab.id);
+      const key = tab.id === "our-story" ? "ourStory" : tab.id === "game-zone" ? "gameZone" : "surprises";
+      if (eyebrow) eyebrow.textContent = defaultTab
+        ? localizedDefault(tab.eyebrow, defaultTab.eyebrow, `recipient.defaultTabs.${key}.eyebrow`)
+        : tab.eyebrow;
+      if (heading) heading.textContent = defaultTab
+        ? localizedDefault(tab.title, defaultTab.title, `recipient.defaultTabs.${key}.title`)
+        : tab.title;
+      if (copy) copy.textContent = defaultTab
+        ? localizedDefault(tab.copy, defaultTab.copy, `recipient.defaultTabs.${key}.copy`)
+        : tab.copy;
     }
   });
 
@@ -1260,9 +1338,17 @@ function renderWebsite() {
     const sEyebrow = surprisePanel.querySelector(".eyebrow");
     const sHeading = surprisePanel.querySelector("h1");
     const sCopy = surprisePanel.querySelector(".placeholder-copy");
-    if (sEyebrow) sEyebrow.textContent = config.proposal?.eyebrow || "A keepsake moment";
-    if (sHeading) sHeading.textContent = "The Big Question";
-    if (sCopy) sCopy.textContent = "Take your time—every choice here is met with honesty and care.";
+    if (sEyebrow) sEyebrow.textContent = localizedDefault(
+      config.proposal?.eyebrow,
+      demoWebsite.proposal.eyebrow,
+      "games.proposal.defaultEyebrow",
+    ) || t("recipient.questionEyebrow");
+    if (sHeading) sHeading.textContent = t("recipient.cardQuestionTitle");
+    if (sCopy) sCopy.textContent = localizedDefault(
+      config.proposal?.copy,
+      demoWebsite.proposal.copy,
+      "recipient.questionCopy",
+    ) || t("recipient.questionCopy");
   }
 
   renderRelationshipCounter();
@@ -1486,7 +1572,7 @@ function refreshEntryState({ showPlatformClose = false } = {}) {
     if (returnPill) returnPill.hidden = true;
     entryFlow.hidden = true;
     appShell.classList.remove("entry-locked");
-    document.title = "Some feelings deserve more than a message. | Our Little World";
+    document.title = t("seo.homeTitle");
     initScrollFilm("#scroll-film-background");
     return;
   }
@@ -1525,10 +1611,40 @@ if (!isPublishedView) {
   setSeoMeta({ titleKey: "seo.homeTitle", descriptionKey: "seo.homeDescription" });
 }
 mountLanguageSelector(document.querySelector("#olw-lang-switcher"), { scope: i18nScope });
+mountLanguageSelector(document.querySelector("#landing-lang-switcher"), { scope: i18nScope });
+mountLanguageSelector(document.querySelector("#entry-lang-switcher"), { scope: i18nScope });
 const tabIds = renderWebsite();
+function refreshLocalizedControls() {
+  const entryToggle = document.querySelector("#entry-answer-toggle");
+  const entryAnswer = document.querySelector("#entry-answer");
+  if (entryToggle && entryAnswer) {
+    const key = entryAnswer.type === "text" ? "recipient.hideSecret" : "recipient.revealSecret";
+    entryToggle.textContent = t(key);
+    entryToggle.setAttribute("aria-label", t(key));
+  }
+  const isPlaying = document.documentElement.dataset.musicPlaying === "true";
+  const jukeboxPlay = document.querySelector("#jukebox-play");
+  if (jukeboxPlay) jukeboxPlay.textContent = t(isPlaying ? "recipient.pause" : "recipient.play");
+  document.querySelectorAll(".playlist-row").forEach((row) => {
+    const button = row.querySelector(".playlist-play-btn");
+    if (button) button.textContent = t(row.classList.contains("is-active") && isPlaying ? "recipient.pause" : "recipient.play");
+  });
+}
 onLanguageChange(() => {
   // Re-render system UI labels without touching saved config, drafts, or user text
-  if (!inLandingMode) renderWebsite();
+  if (!inLandingMode) {
+    renderWebsite();
+    refreshLocalizedControls();
+    return;
+  }
+  const showcaseMount = document.querySelector("#lp-photo-templates-mount");
+  if (showcaseMount) {
+    renderPublicPhotoShowcase({
+      mount: showcaseMount,
+      onUseTemplate: () => document.querySelector('[data-action="create-world"]')?.click(),
+    });
+  }
+  refreshLocalizedControls();
 });
 cinematicEngine.applyPage(tabIds[0] || "home", { transition: false });
 
@@ -1545,7 +1661,7 @@ initLanding({
       config.theme.gold = p.gold;
       renderWebsite();
     } else {
-      document.title = config.identity?.browserTitle || config.title || "Our Little World";
+      document.title = getWebsiteTitle();
       refreshEntryState();
     }
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -1572,7 +1688,7 @@ window.addEventListener("our-world:platform-open", (event) => {
 
 window.addEventListener("our-world:platform-close", () => {
   inLandingMode = false;
-  document.title = config.identity?.browserTitle || config.title || "Our Little World";
+  document.title = getWebsiteTitle();
   refreshEntryState();
   window.scrollTo({ top: 0, behavior: "instant" });
 });
@@ -1616,7 +1732,12 @@ passwordForm.addEventListener("submit", async (event) => {
           await entryTurnstile.mount();
         }
         entryTurnstile.reset();
-        errorMessage.textContent = data?.message || config.password.wrongMessage || "Incorrect secret word.";
+        const message = data?.message || config.password.wrongMessage || t("recipient.wrongSecretFallback");
+        errorMessage.textContent = localizedDefault(
+          message,
+          demoWebsite.password.wrongMessage,
+          "recipient.defaultWrongMessage",
+        );
         return;
       }
       if (data?.config) {
@@ -1627,7 +1748,7 @@ passwordForm.addEventListener("submit", async (event) => {
       unlockEntry();
     } catch (error) {
       console.error("Public passcode verification failed", error);
-      errorMessage.textContent = "Could not verify secret word. Please try again.";
+      errorMessage.textContent = t("recipient.verifySecretError");
     }
     return;
   }
@@ -1637,7 +1758,11 @@ passwordForm.addEventListener("submit", async (event) => {
   } else if (passwordInput.value.trim().toLowerCase() === (config.password.placeholder || "").toLowerCase()) {
     unlockEntry();
   } else {
-    errorMessage.textContent = config.password.wrongMessage || "Try again.";
+    errorMessage.textContent = localizedDefault(
+      config.password.wrongMessage,
+      demoWebsite.password.wrongMessage,
+      "recipient.defaultWrongMessage",
+    ) || t("recipient.wrongSecretFallback");
   }
 });
 
@@ -1856,9 +1981,9 @@ if (entryAnswerToggle && passwordInput) {
   entryAnswerToggle.addEventListener("click", () => {
     const showing = passwordInput.type === "text";
     passwordInput.type = showing ? "password" : "text";
-    entryAnswerToggle.textContent = showing ? "Show" : "Hide";
+    entryAnswerToggle.textContent = t(showing ? "recipient.revealSecret" : "recipient.hideSecret");
     entryAnswerToggle.setAttribute("aria-pressed", String(!showing));
-    entryAnswerToggle.setAttribute("aria-label", showing ? "Show secret word" : "Hide secret word");
+    entryAnswerToggle.setAttribute("aria-label", t(showing ? "recipient.revealSecret" : "recipient.hideSecret"));
   });
 }
 if (!editorMode) initTouchHearts();

@@ -7,7 +7,7 @@
  * - Never blocks editor or admin dashboard; degrades gracefully on errors
  */
 
-import { t } from "./i18n.js";
+import { onLanguageChange, t } from "./i18n.js";
 
 export const DEFAULT_GLASS_INTRO_CONFIG = {
   enabled: true,
@@ -23,9 +23,9 @@ export function normalizeGlassIntroConfig(raw) {
   return {
     enabled: src.enabled !== false,
     tapsRequired: Number.isFinite(taps) ? Math.min(8, Math.max(1, taps)) : DEFAULT_GLASS_INTRO_CONFIG.tapsRequired,
-    title: typeof src.title === "string" && src.title.trim() ? src.title.trim().slice(0, 60) : DEFAULT_GLASS_INTRO_CONFIG.title,
-    subtitle: typeof src.subtitle === "string" && src.subtitle.trim() ? src.subtitle.trim().slice(0, 120) : DEFAULT_GLASS_INTRO_CONFIG.subtitle,
-    hint: typeof src.hint === "string" && src.hint.trim() ? src.hint.trim().slice(0, 80) : DEFAULT_GLASS_INTRO_CONFIG.hint,
+    title: typeof src.title === "string" && src.title.trim() ? src.title.trim().slice(0, 60) : t("glassIntro.defaultTitle"),
+    subtitle: typeof src.subtitle === "string" && src.subtitle.trim() ? src.subtitle.trim().slice(0, 120) : t("glassIntro.defaultSubtitle"),
+    hint: typeof src.hint === "string" && src.hint.trim() ? src.hint.trim().slice(0, 80) : t("glassIntro.defaultHint"),
   };
 }
 
@@ -146,6 +146,10 @@ export function initGlassBreakIntro({ config = {}, onComplete = null } = {}) {
 
   const cfg = normalizeGlassIntroConfig(config);
   if (!cfg.enabled) return null;
+  const sourceConfig = config && typeof config === "object" ? config : {};
+  const hasCustomTitle = typeof sourceConfig.title === "string" && Boolean(sourceConfig.title.trim());
+  const hasCustomSubtitle = typeof sourceConfig.subtitle === "string" && Boolean(sourceConfig.subtitle.trim());
+  const hasCustomHint = typeof sourceConfig.hint === "string" && Boolean(sourceConfig.hint.trim());
 
   const reducedMotion = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
   const lowEndDevice = Boolean(
@@ -160,6 +164,7 @@ export function initGlassBreakIntro({ config = {}, onComplete = null } = {}) {
   let finished = false;
   let lastTapAt = 0;
   let rafId = 0;
+  let unsubscribeLanguage = () => {};
   const crackBranches = [];
   const impactPoints = [];
   let shards = [];
@@ -225,6 +230,25 @@ export function initGlassBreakIntro({ config = {}, onComplete = null } = {}) {
 
   controls.append(muteBtn, skipBtn);
   overlay.append(canvas, copy, controls);
+
+  function updateLanguage() {
+    if (!hasCustomTitle) {
+      cfg.title = t("glassIntro.defaultTitle");
+      titleEl.textContent = cfg.title;
+      overlay.setAttribute("aria-label", cfg.title);
+    }
+    if (!hasCustomSubtitle) subEl.textContent = t("glassIntro.defaultSubtitle");
+    if (!hasCustomHint) {
+      const remaining = cfg.tapsRequired - taps;
+      hintEl.textContent = taps === 0
+        ? t("glassIntro.defaultHint")
+        : remaining === 1
+          ? t("glassIntro.lastTap")
+          : t("glassIntro.tapsRemaining", { count: remaining });
+    }
+    muteBtn.textContent = audio.isMuted() ? t("glassIntro.soundOff") : t("glassIntro.soundOn");
+    skipBtn.textContent = t("glassIntro.skip");
+  }
 
   let ctx = null;
   let width = 0;
@@ -399,6 +423,7 @@ export function initGlassBreakIntro({ config = {}, onComplete = null } = {}) {
     if (rafId) window.cancelAnimationFrame(rafId);
     window.removeEventListener("resize", resize);
     overlay.removeEventListener("pointerdown", handleTap);
+    unsubscribeLanguage();
     audio.dispose();
     overlay.classList.add("is-leaving");
     window.setTimeout(() => {
@@ -442,6 +467,7 @@ export function initGlassBreakIntro({ config = {}, onComplete = null } = {}) {
   }
 
   try {
+    unsubscribeLanguage = onLanguageChange(updateLanguage);
     document.body.append(overlay);
     resize();
     window.addEventListener("resize", resize);

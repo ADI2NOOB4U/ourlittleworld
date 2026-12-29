@@ -1,5 +1,6 @@
 import { playPaperRustle, playStampThud, playPrinterFeed, playSoftChime, playPunchImpact as playPunchSfx } from "./sfx.js";
 import { t } from "./i18n.js";
+import { demoWebsite } from "../data/content.js";
 
 const states = new Map();
 
@@ -24,6 +25,10 @@ function createButton(label, className, type = "button") {
   return button;
 }
 
+function localizedDefault(value, defaultValue, key) {
+  return value === defaultValue ? t(key) : value;
+}
+
 function createCertificate(config, names, dateValue) {
   const certificate = document.createElement("article");
   certificate.className = "proposal-certificate";
@@ -38,11 +43,13 @@ function createCertificate(config, names, dateValue) {
   divider.innerHTML = '<span></span><svg viewBox="0 0 40 40" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21.5c-8 0-13-3.7-13-8.7C7 8.9 10 6 13.2 6c2.8 0 5 1.8 6.8 4.2C21.8 7.8 24 6 26.8 6 30 6 33 8.9 33 12.8c0 5-5 8.7-13 8.7Z"/><path d="M20 18c-4 0-7-2.4-7-5.1 0-2 1.5-3.7 3.5-3.7 1.5 0 2.6 1 3.5 2.2.9-1.2 2-2.2 3.5-2.2 2 0 3.5 1.7 3.5 3.7 0 2.7-3 5.1-7 5.1Zm0 3.5c-.4 4.5-.5 8.5 0 13.5m-.3-7c-4.2-3.2-8-3-10.6-.2 4 3 7.6 2.4 10.6.2Zm.3 3c4-3.8 8.6-4 11.2-1.2-4.2 3.2-7.5 3.3-11.2 1.2Z"/></svg><span></span>';
 
   const title = document.createElement("h2");
-  title.textContent = config.certificateTitle || t("games.proposal.defaultCertTitle");
+  title.textContent = localizedDefault(config.certificateTitle, demoWebsite.proposal.certificateTitle, "games.proposal.defaultCertificateTitle")
+    || t("games.proposal.defaultCertTitle");
 
   const special = document.createElement("p");
   special.className = "certificate-special";
-  special.textContent = config.certificateSpecialMessage || t("games.proposal.defaultSpecial");
+  special.textContent = localizedDefault(config.certificateSpecialMessage, demoWebsite.proposal.certificateSpecialMessage, "games.proposal.defaultSpecial")
+    || t("games.proposal.defaultSpecial");
 
   const namesLine = document.createElement("p");
   namesLine.className = "certificate-names";
@@ -51,12 +58,14 @@ function createCertificate(config, names, dateValue) {
 
   const dateLine = document.createElement("p");
   dateLine.className = "certificate-date";
-  dateLine.textContent = `${config.certificateDateLabel || t("games.proposal.defaultDateLabel")}: ${dateValue}`;
+  const dateLabel = localizedDefault(config.certificateDateLabel, demoWebsite.proposal.certificateDateLabel, "games.proposal.defaultCertificateDateLabel")
+    || t("games.proposal.defaultDateLabel");
+  dateLine.textContent = `${dateLabel}: ${dateValue}`;
   dateLine.dir = "auto";
 
   const acceptance = document.createElement("p");
   acceptance.className = "certificate-message";
-  acceptance.textContent = config.acceptanceMessage;
+  acceptance.textContent = localizedDefault(config.acceptanceMessage, demoWebsite.proposal.acceptanceMessage, "games.proposal.defaultAcceptance");
 
   // Simulated Press-and-Hold Thumbprint Verification
   const verifyWrap = document.createElement("div");
@@ -65,11 +74,15 @@ function createCertificate(config, names, dateValue) {
   const thumbprint = document.createElement("button");
   thumbprint.type = "button";
   thumbprint.className = "simulated-thumbprint";
-  thumbprint.setAttribute("aria-label", config.thumbprintLabel || t("games.proposal.thumbprintAria"));
+  const thumbprintLabelText = localizedDefault(config.thumbprintLabel, demoWebsite.proposal.thumbprintLabel, "games.proposal.thumbprintAria")
+    || t("games.proposal.thumbprintAria");
+  thumbprint.setAttribute("aria-label", thumbprintLabelText);
 
   const thumbprintLabel = document.createElement("span");
   thumbprintLabel.className = "thumbprint-label";
-  thumbprintLabel.textContent = config.thumbprintLabel || t("games.proposal.thumbprintHold");
+  thumbprintLabel.textContent = config.thumbprintLabel
+    ? localizedDefault(config.thumbprintLabel, demoWebsite.proposal.thumbprintLabel, "games.proposal.thumbprintHold")
+    : t("games.proposal.thumbprintHold");
 
   const stampSeal = document.createElement("div");
   stampSeal.className = "verified-love-seal";
@@ -77,7 +90,8 @@ function createCertificate(config, names, dateValue) {
   const sealStrong = document.createElement("strong");
   sealStrong.textContent = t("games.proposal.verifiedByLove");
   const sealSpan = document.createElement("span");
-  sealSpan.textContent = config.thumbprintFunnyMessage || "Gawar saale, thumb lagate hain 😂";
+  sealSpan.textContent = localizedDefault(config.thumbprintFunnyMessage, demoWebsite.proposal.thumbprintFunnyMessage, "games.proposal.defaultFunnyThumbprint")
+    || t("games.proposal.defaultFunnyThumbprint");
   stampSeal.append(sealStrong, sealSpan);
 
   let holdTimer = null;
@@ -98,7 +112,9 @@ function createCertificate(config, names, dateValue) {
     clearTimeout(holdTimer);
     if (!thumbprint.classList.contains("is-pressed")) {
       thumbprint.classList.remove("is-scanning");
-      thumbprintLabel.textContent = config.thumbprintLabel || t("games.proposal.thumbprintHold");
+      thumbprintLabel.textContent = config.thumbprintLabel
+        ? localizedDefault(config.thumbprintLabel, demoWebsite.proposal.thumbprintLabel, "games.proposal.thumbprintHold")
+        : t("games.proposal.thumbprintHold");
     }
   };
 
@@ -117,16 +133,21 @@ function createCertificate(config, names, dateValue) {
 
   const finalMsg = document.createElement("p");
   finalMsg.className = "certificate-final-message";
-  finalMsg.textContent = config.certificateFinalMessage || "Congratulations! You are now officially stuck with me for another year. ❤️";
+  finalMsg.textContent = localizedDefault(config.certificateFinalMessage, demoWebsite.proposal.certificateFinalMessage, "games.proposal.defaultCertificateFinal")
+    || t("games.proposal.defaultCertificateFinal");
 
   const disclaimer = document.createElement("p");
   disclaimer.className = "certificate-disclaimer";
-  disclaimer.textContent = config.certificateDisclaimer || "Legally invalid, emotionally binding 😂";
+  disclaimer.textContent = localizedDefault(config.certificateDisclaimer, demoWebsite.proposal.certificateDisclaimer, "games.proposal.defaultDisclaimer")
+    || t("games.proposal.defaultDisclaimer");
 
   const signatures = document.createElement("div");
   signatures.className = "certificate-signatures";
   signatures.setAttribute("aria-label", t("games.proposal.signaturesAria"));
-  [names.first || "With love", names.second || "For always"].forEach((name) => {
+  [
+    names.first || t("games.proposal.defaultSignatureOne"),
+    names.second || t("games.proposal.defaultSignatureTwo"),
+  ].forEach((name) => {
     const signature = document.createElement("div");
     signature.className = "certificate-signature";
     const line = document.createElement("span");
@@ -189,17 +210,17 @@ export function initProposal({ websiteKey, config, names, mount }) {
 
     const question = document.createElement("h2");
     question.className = "proposal-question";
-    question.textContent = config.title;
+    question.textContent = localizedDefault(config.title, demoWebsite.proposal.title, "games.proposal.defaultQuestion");
 
     const copy = document.createElement("p");
     copy.className = "proposal-copy";
-    copy.textContent = config.copy;
+    copy.textContent = localizedDefault(config.copy, demoWebsite.proposal.copy, "games.proposal.defaultQuestionCopy");
 
     const actions = document.createElement("div");
     actions.className = "proposal-actions";
 
-    const yes = createButton(config.yesLabel, "entry-button proposal-yes");
-    const no = createButton(config.noLabel, "editor-reset proposal-no");
+    const yes = createButton(localizedDefault(config.yesLabel, demoWebsite.proposal.yesLabel, "games.proposal.defaultYes"), "entry-button proposal-yes");
+    const no = createButton(localizedDefault(config.noLabel, demoWebsite.proposal.noLabel, "games.proposal.defaultNo"), "editor-reset proposal-no");
 
     yes.addEventListener("click", renderAcceptance);
 
@@ -230,10 +251,18 @@ export function initProposal({ websiteKey, config, names, mount }) {
 
   function setupRunawayNo({ actions, yes, no }) {
     const runawayEnabled = config.runawayEnabled !== false;
+    const defaultDodgeMessages = new Map([
+      [demoWebsite.proposal.dodgeMessages[0], "games.proposal.defaultDodgeOops"],
+      [demoWebsite.proposal.dodgeMessages[1], "games.proposal.defaultDodgeMissed"],
+      [demoWebsite.proposal.dodgeMessages[2], "games.proposal.defaultDodgeSure"],
+    ]);
     const messages = (Array.isArray(config.dodgeMessages) && config.dodgeMessages.length
       ? config.dodgeMessages
       : ["Oops!", "Missed me!", "Are you sure? 🥺"])
-      .map((message) => String(message).trim())
+      .map((message) => {
+        const clean = String(message).trim();
+        return defaultDodgeMessages.has(clean) ? t(defaultDodgeMessages.get(clean)) : clean;
+      })
       .filter(Boolean);
 
     if (!runawayEnabled) {
@@ -649,7 +678,7 @@ export function initProposal({ websiteKey, config, names, mount }) {
     const response = document.createElement("p");
     response.className = "proposal-no-response";
     response.setAttribute("role", "status");
-    response.textContent = config.noMessage;
+    response.textContent = localizedDefault(config.noMessage, demoWebsite.proposal.noMessage, "games.proposal.defaultNoMessage");
 
     mount.querySelector(".proposal-no-response")?.remove();
     mount.querySelector(".proposal-scene")?.append(response);
@@ -659,7 +688,7 @@ export function initProposal({ websiteKey, config, names, mount }) {
       noButton.classList.remove("is-playful");
       void noButton.offsetWidth;
       noButton.classList.add("is-playful");
-      noButton.textContent = config.noLabel;
+      noButton.textContent = localizedDefault(config.noLabel, demoWebsite.proposal.noLabel, "games.proposal.defaultNo");
     }
   }
 

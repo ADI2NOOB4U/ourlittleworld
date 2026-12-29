@@ -12,7 +12,7 @@ test('all landing-page images declare dimensions to reserve layout space', () =>
   const indexHtml = fs.readFileSync(path.join(REPO_ROOT, 'frontend', 'index.html'), 'utf8');
   const imageTags = [...indexHtml.matchAll(/<img\b[^>]*>/gi)].map(([tag]) => tag);
 
-  assert.equal(imageTags.length, 4);
+  assert.equal(imageTags.length, 6);
   for (const tag of imageTags) {
     assert.match(tag, /\bwidth="\d+"/);
     assert.match(tag, /\bheight="\d+"/);

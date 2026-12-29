@@ -19,6 +19,7 @@ import {
   setSfxMuted,
   isSfxMuted,
 } from "./sfx.js";
+import { t } from "./i18n.js";
 
 const VALID_STATES = [
   "closed",
@@ -91,7 +92,7 @@ export function initLetterExperience({ skipStage = false } = {}) {
   function syncSoundButton() {
     if (!soundBtn) return;
     const muted = isSfxMuted();
-    soundBtn.textContent = muted ? "Sound: Off" : "Sound: On";
+    soundBtn.textContent = t(muted ? "recipient.soundOff" : "recipient.soundOn");
     soundBtn.setAttribute("aria-pressed", String(!muted));
   }
 

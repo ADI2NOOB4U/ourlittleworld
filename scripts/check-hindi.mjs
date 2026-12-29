@@ -27,10 +27,11 @@ const MIME = {
 };
 
 const allowedWords = new Set([
-  "EN", "HI", "Google", "YouTube", "Spotify", "Cloudflare", "Turnstile",
-  "TiDB", "Redis", "Render", "Backblaze", "JPG", "JPEG", "PNG", "WEBP",
+  "EN", "HI", "IP", "AMIGO", "Google", "YouTube", "Spotify", "Cloudflare", "Turnstile",
+  "TiDB", "Redis", "Render", "Backblaze", "MySQL", "OAuth", "Workers", "Fonts",
+  "Sign-In", "localStorage", "JPG", "JPEG", "PNG", "WEBP",
 ]);
-const allowlistedPhrases = ["Our Little World"];
+const allowlistedPhrases = ["Our Little World", "English", "Do Not Track", "Global Privacy Control"];
 const englishWord = /\b[A-Za-z][A-Za-z'-]{1,}\b/g;
 const devanagari = /[\u0900-\u097f]/;
 const website = JSON.parse(JSON.stringify(demoWebsite));
@@ -177,11 +178,12 @@ async function scanScreen(page, screen, findings, rootSelector = "body") {
       const node = walker.currentNode;
       const text = node.nodeValue.trim();
       const parent = node.parentElement;
-      if (!text || !parent || parent.closest("script, style, noscript, template") || !visible(parent) || userContent(parent)) continue;
+      if (!text || !parent || parent.closest("script, style, noscript, template, code, pre") || !visible(parent) || userContent(parent)) continue;
       records.push({ kind: "text", selector: parent.id ? `#${parent.id}` : parent.tagName.toLowerCase(), value: text });
     }
     for (const element of root.querySelectorAll("*")) {
-      if (!visible(element) || userContent(element)) continue;
+      if (!visible(element) || userContent(element) || element.closest("code, pre")) continue;
+      if (element.getAttribute("data-hindi-exempt") === "multilingual") continue;
       for (const attribute of ["placeholder", "aria-label", "alt", "title"]) {
         const value = element.getAttribute(attribute)?.trim();
         if (value) records.push({ kind: attribute, selector: element.id ? `#${element.id}` : element.tagName.toLowerCase(), value });
@@ -256,12 +258,48 @@ async function main() {
     const landingPage = await createPage();
     await landingPage.goto(baseUrl, { waitUntil: "domcontentloaded" });
     await landingPage.locator("#cookie-consent-backdrop").waitFor({ state: "visible" });
-    await landingPage.locator('#olw-lang-switcher .olw-lang-btn[data-lang="hi"][aria-pressed="true"]').waitFor({ state: "visible" });
+    await landingPage.locator('#landing-lang-switcher .olw-lang-btn[data-lang="hi"][aria-pressed="true"]').waitFor({ state: "visible" });
     await scanScreen(landingPage, "cookie-dialog", findings, "#cookie-consent-backdrop");
     await landingPage.locator("#cookie-consent-backdrop button").first().click();
     await landingPage.locator("#cookie-consent-backdrop").waitFor({ state: "hidden" });
     await scanScreen(landingPage, "landing", findings);
 
+    for (const width of [360, 768, 1280, 1440]) {
+      await landingPage.setViewportSize({ width, height: 900 });
+      for (const language of ["en", "hi"]) {
+        await landingPage.locator(`#landing-lang-switcher .olw-lang-btn[data-lang="${language}"]`).click();
+        const layout = await landingPage.evaluate(() => {
+          const nav = document.querySelector(".landing-nav-inner");
+          const selector = document.querySelector("#landing-lang-switcher");
+          const cta = document.querySelector(".landing-cta-desktop");
+          const navBounds = nav.getBoundingClientRect();
+          const selectorBounds = selector.getBoundingClientRect();
+          const ctaBounds = cta.getBoundingClientRect();
+          const ctaVisible = getComputedStyle(cta).display !== "none" && cta.getClientRects().length > 0;
+          const intersects = ctaVisible
+            && selectorBounds.left < ctaBounds.right
+            && selectorBounds.right > ctaBounds.left
+            && selectorBounds.top < ctaBounds.bottom
+            && selectorBounds.bottom > ctaBounds.top;
+          const ctaHit = ctaVisible
+            ? document.elementFromPoint(ctaBounds.left + ctaBounds.width / 2, ctaBounds.top + ctaBounds.height / 2)
+            : null;
+          return {
+            language: document.documentElement.lang,
+            navRight: navBounds.right,
+            selectorRight: selectorBounds.right,
+            ctaVisible,
+            intersects,
+            ctaCovered: ctaHit && !cta.contains(ctaHit),
+          };
+        });
+        if (layout.language !== language || layout.intersects || layout.ctaCovered) {
+          throw new Error(`Landing header layout failed at ${width}px (${language}): ${JSON.stringify(layout)}`);
+        }
+      }
+    }
+    await landingPage.setViewportSize({ width: 1280, height: 900 });
+    await landingPage.locator('#landing-lang-switcher .olw-lang-btn[data-lang="hi"]').click();
     await landingPage.waitForTimeout(500);
     await landingPage.locator("#landing-account-btn").click({ force: true });
     await landingPage.locator("#auth-view").waitFor({ state: "visible" });
@@ -290,11 +328,43 @@ async function main() {
     await landingPage.locator("#auth-reset-form").waitFor({ state: "visible" });
     await scanScreen(landingPage, "password-reset", findings, "#auth-view");
 
+    const guideContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "hi-IN" });
+    const guideSwitchPage = await guideContext.newPage();
+    await guideSwitchPage.addInitScript(() => {
+      if (!localStorage.getItem("olw_lang")) localStorage.setItem("olw_lang", "en");
+    });
+    await guideSwitchPage.goto(`${baseUrl}/website-for-girlfriend.html`, { waitUntil: "domcontentloaded" });
+    await guideSwitchPage.locator("#guide-lang-switcher .olw-lang-btn[data-lang='hi']").click();
+    await guideSwitchPage.waitForURL(/website-for-girlfriend-hi\.html$/);
+    const guideMetadata = await guideSwitchPage.evaluate(() => ({
+      language: document.documentElement.lang,
+      canonical: document.querySelector("link[rel=canonical]")?.href,
+      englishAlternate: document.querySelector('link[rel="alternate"][hreflang="en"]')?.href,
+      hindiAlternate: document.querySelector('link[rel="alternate"][hreflang="hi"]')?.href,
+      description: document.querySelector('meta[name="description"]')?.content,
+      title: document.title,
+    }));
+    if (guideMetadata.language !== "hi"
+      || !guideMetadata.canonical.endsWith("website-for-girlfriend-hi.html")
+      || !guideMetadata.englishAlternate.endsWith("website-for-girlfriend.html")
+      || !guideMetadata.hindiAlternate.endsWith("website-for-girlfriend-hi.html")
+      || !guideMetadata.description
+      || !guideMetadata.title.includes("प्रेमिका")) {
+      throw new Error(`Hindi guide metadata is incomplete: ${JSON.stringify(guideMetadata)}`);
+    }
+    await scanScreen(guideSwitchPage, "website-for-girlfriend-hi.html", findings);
+    await guideSwitchPage.locator("#guide-lang-switcher .olw-lang-btn[data-lang='en']").click();
+    await guideSwitchPage.waitForURL(/website-for-girlfriend\.html$/);
+    await guideContext.close();
+
     const staticScreens = [
       "privacy.html", "terms.html", "cookies.html", "community-guidelines.html", "content-rules.html",
       "website-for-girlfriend.html", "website-for-boyfriend.html", "romantic-website-builder.html",
       "long-distance-relationship-website.html", "digital-love-letters.html", "anniversary-website-ideas.html",
-      "romantic-website-templates.html", "couple-website-inspiration.html", "404.html", "admin.html",
+      "romantic-website-templates.html", "couple-website-inspiration.html",
+      "website-for-girlfriend-hi.html", "website-for-boyfriend-hi.html", "romantic-website-builder-hi.html",
+      "long-distance-relationship-website-hi.html", "digital-love-letters-hi.html", "anniversary-website-ideas-hi.html",
+      "romantic-website-templates-hi.html", "couple-website-inspiration-hi.html", "404.html", "admin.html",
     ];
     for (const file of staticScreens) {
       const page = file === "admin.html" ? await createPage(true) : landingPage;

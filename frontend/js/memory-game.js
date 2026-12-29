@@ -1,5 +1,6 @@
 import { getMediaUrl } from "./storage.js";
 import { t } from "./i18n.js";
+import { demoWebsite } from "../data/content.js";
 
 const states = new Map();
 
@@ -19,6 +20,13 @@ function shuffle(items) {
     [copy[index], copy[randomIndex]] = [copy[randomIndex], copy[index]];
   }
   return copy;
+}
+
+function getArtworkLabel(item) {
+  const defaultArtwork = builtInArtwork.find((artwork) => artwork.id === item.id);
+  return defaultArtwork && item.label === defaultArtwork.label
+    ? t(`games.memoryMatch.${item.id}`)
+    : item.label;
 }
 
 function createDeck(gameConfig) {
@@ -136,7 +144,9 @@ export function initMemoryGame({ websiteKey, config, mount }) {
     heading.textContent = state.skipped ? t("games.memoryMatch.shortcut") : t("games.memoryMatch.allFound");
 
     const message = document.createElement("p");
-    message.textContent = config.revealMessage;
+    message.textContent = config.revealMessage === demoWebsite.memoryGame.revealMessage
+      ? t("games.memoryMatch.defaultReveal")
+      : config.revealMessage;
 
     const restart = document.createElement("button");
     restart.className = "entry-button";
@@ -209,10 +219,10 @@ export function initMemoryGame({ websiteKey, config, mount }) {
       if (state.matched.has(item.id)) {
         card.className += " is-matched";
         card.disabled = true;
-        card.setAttribute("aria-label", t("games.memoryMatch.matched", { label: item.label }));
+        card.setAttribute("aria-label", t("games.memoryMatch.matched", { label: getArtworkLabel(item) }));
       } else if (state.flipped.includes(item.cardId)) {
         card.className += " is-flipped";
-        card.setAttribute("aria-label", item.label);
+        card.setAttribute("aria-label", getArtworkLabel(item));
       }
 
       card.addEventListener("click", () => flipCard(card, item));
@@ -236,7 +246,7 @@ export function initMemoryGame({ websiteKey, config, mount }) {
 
     state.flipped.push(item.cardId);
     card.classList.add("is-flipped");
-    card.setAttribute("aria-label", item.label);
+    card.setAttribute("aria-label", getArtworkLabel(item));
 
     if (state.flipped.length !== 2) return;
 
@@ -253,7 +263,7 @@ export function initMemoryGame({ websiteKey, config, mount }) {
       mount.querySelectorAll(`.memory-card[data-art-id="${item.id}"]`).forEach((matchedCard) => {
         matchedCard.classList.add("is-matched");
         matchedCard.disabled = true;
-        matchedCard.setAttribute("aria-label", t("games.memoryMatch.matched", { label: item.label }));
+        matchedCard.setAttribute("aria-label", t("games.memoryMatch.matched", { label: getArtworkLabel(item) }));
       });
 
       state.locked = false;

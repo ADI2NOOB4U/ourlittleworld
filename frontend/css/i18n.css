@@ -69,12 +69,15 @@ html[lang="hi"] .entry-button {
   margin-left: auto;
 }
 
-/* Floating compact corner switcher for pages without a custom header slot */
-.olw-lang-corner {
-  position: fixed;
-  top: 0.75rem;
-  right: 0.75rem;
-  z-index: 1200;
+#olw-lang-switcher,
+#landing-lang-switcher {
+  flex: 0 0 auto;
+}
+
+#entry-lang-switcher {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-3, 0.75rem);
 }
 
 /* Legal page EN / HI view toggle */
@@ -104,10 +107,6 @@ html:not([lang="hi"]) [data-legal-lang="hi"] {
 }
 
 @media (max-width: 360px) {
-  .olw-lang-corner {
-    top: 0.5rem;
-    right: 0.5rem;
-  }
   .olw-lang-btn {
     padding: 0.28rem 0.48rem;
     min-width: 2rem;

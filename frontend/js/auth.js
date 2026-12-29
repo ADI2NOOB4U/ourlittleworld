@@ -326,6 +326,7 @@ export function initCreatorAuth() {
     authView.hidden = false;
     const initialMode = pending?.intent === "create" ? "signup" : "login";
     setAuthMode(initialMode);
+    updatePasswordChecklist();
     authTurnstile.mount();
     ensureGoogleButtonsRendered();
     const activeForm = initialMode === "signup" ? signupForm : loginForm;

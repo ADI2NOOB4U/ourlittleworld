@@ -1,14 +1,29 @@
 import { playSoftChime } from "./sfx.js";
 import { t } from "./i18n.js";
+import { demoWebsite } from "../data/content.js";
 
 const states = new Map();
 
 export function initLoveQuiz({ websiteKey, config, mount }) {
   if (!mount) return;
-  const questions = (Array.isArray(config?.questions) ? config.questions : [])
+  const sourceQuestions = (Array.isArray(config?.questions) ? config.questions : [])
     .filter((q) => q && q.prompt && Array.isArray(q.options) && q.options.filter(Boolean).length >= 2);
+  const questions = sourceQuestions.map((question) => {
+    const defaultQuestion = demoWebsite.loveQuiz.questions.find((item) => item.id === question.id);
+    if (!defaultQuestion) return question;
+    const index = demoWebsite.loveQuiz.questions.indexOf(defaultQuestion) + 1;
+    const prompt = question.prompt === defaultQuestion.prompt
+      ? t(`games.loveQuiz.q${index}Prompt`)
+      : question.prompt;
+    const options = question.options.map((option, optionIndex) => (
+      option === defaultQuestion.options[optionIndex]
+        ? t(`games.loveQuiz.q${index}Option${optionIndex + 1}`)
+        : option
+    ));
+    return { ...question, prompt, options };
+  });
 
-  const signature = JSON.stringify({ questions, successMessage: config?.successMessage });
+  const signature = JSON.stringify({ questions: sourceQuestions, successMessage: config?.successMessage });
   let state = states.get(websiteKey);
   if (!state || state.signature !== signature) {
     state = { index: 0, score: 0, answered: false, selected: -1, finished: false, signature };
@@ -38,7 +53,9 @@ export function initLoveQuiz({ websiteKey, config, mount }) {
     scoreHeading.textContent = t("games.loveQuiz.outOf", { score: state.score, total: questions.length });
 
     const msg = document.createElement("p");
-    msg.textContent = config?.successMessage || t("games.loveQuiz.defaultSuccess");
+    msg.textContent = config?.successMessage === demoWebsite.loveQuiz.successMessage
+      ? t("games.loveQuiz.defaultSuccess")
+      : config?.successMessage || t("games.loveQuiz.defaultSuccess");
 
     const replay = document.createElement("button");
     replay.type = "button";
