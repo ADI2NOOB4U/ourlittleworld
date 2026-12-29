@@ -84,6 +84,10 @@ test('cookie popup and legal pages match requirements with zero 18+ or age-gate 
   assert.match(popupJs, /t\("cookie\.allow"\)/);
   assert.match(popupJs, /t\("cookie\.cancel"\)/);
   assert.match(popupJs, /t\("cookie\.exitBody1"\)/);
+  assert.match(popupJs, /err\.status = res\.status/);
+  assert.match(popupJs, /t\(errorKey\)/);
+  assert.match(popupJs, /"errors\.serviceUnavailable"/);
+  assert.match(popupJs, /"errors\.network"/);
 
   for (const name of ['olw_session', 'olw_csrf', 'olw_wu_', 'olw_consent']) {
     assert.ok(cookiesHtml.includes(name), `cookies.html missing ${name}`);

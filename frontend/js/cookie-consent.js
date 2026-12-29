@@ -110,14 +110,18 @@ export async function initCookieConsent() {
             if (errBody?.policyVersion) activeVersion = errBody.policyVersion;
             const err = new Error(errBody?.message || "Consent request failed");
             err.code = errBody?.error || "";
+            err.status = res.status;
             throw err;
           }
           try { window.localStorage.setItem(LOCAL_MIRROR_KEY, activeVersion); } catch {}
           removePopup();
         } catch (err) {
-          statusEl.textContent = err?.code === "POLICY_VERSION_MISMATCH"
-            ? t("cookie.policyUpdated")
-            : t("cookie.saveError");
+          const errorKey = err?.code === "POLICY_VERSION_MISMATCH"
+            ? "cookie.policyUpdated"
+            : Number.isInteger(err?.status)
+              ? (err.status >= 500 ? "errors.serviceUnavailable" : "cookie.saveError")
+              : "errors.network";
+          statusEl.textContent = t(errorKey);
           statusEl.hidden = false;
           allowBtn.disabled = false;
         }
