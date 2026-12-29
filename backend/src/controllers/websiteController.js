@@ -92,13 +92,24 @@ export async function duplicate(req, res, next) {
 
 export async function remove(req, res, next) {
   try {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.id)) {
+      return res.status(400).json({ error: 'INVALID_WEBSITE_ID', message: 'Website ID is invalid' });
+    }
     const mediaKeys = await listWebsiteMediaKeysByOwner(req.params.id, req.user.id);
-    const deleted = await deleteWebsiteByOwner(req.params.id, req.user.id);
-    if (!deleted) return websiteNotFound(res);
     const storage = createMediaStorageAdapter();
     for (const key of mediaKeys) {
-      await storage.remove(key).catch(() => {});
+      try {
+        await storage.remove(key);
+      } catch (cause) {
+        const error = new Error('Website media cleanup failed; the website record was kept so deletion can be retried.');
+        error.status = 503;
+        error.code = 'WEBSITE_MEDIA_CLEANUP_FAILED';
+        error.cause = cause;
+        throw error;
+      }
     }
+    const deleted = await deleteWebsiteByOwner(req.params.id, req.user.id);
+    if (!deleted) return websiteNotFound(res);
     await revokeWebsiteUnlocks(req.params.id).catch(() => {});
     res.status(204).end();
   } catch (error) { next(error); }

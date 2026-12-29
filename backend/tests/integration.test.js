@@ -433,6 +433,24 @@ test('two creators can manage and publish separate owned websites', { timeout: 3
   });
   assert.equal(createdB.response.status, 201);
 
+  const invalidDelete = await creatorA.request('/api/websites/not-a-website-id', {
+    method: 'DELETE',
+    headers: { 'x-csrf-token': tokenA },
+  });
+  assert.equal(invalidDelete.response.status, 400);
+
+  const crossOwnerDelete = await creatorB.request(`/api/websites/${websiteId}`, {
+    method: 'DELETE',
+    headers: { 'x-csrf-token': (await creatorB.request('/api/auth/csrf')).data.csrfToken },
+  });
+  assert.equal(crossOwnerDelete.response.status, 404);
+
+  const anonymousDelete = await anonymous.request(`/api/websites/${websiteId}`, {
+    method: 'DELETE',
+    headers: { 'x-csrf-token': (await anonymous.request('/api/auth/csrf')).data.csrfToken },
+  });
+  assert.equal(anonymousDelete.response.status, 401);
+
   await creatorA.request(`/api/websites/${websiteId}`, {
     method: 'DELETE',
     headers: { 'x-csrf-token': tokenA },

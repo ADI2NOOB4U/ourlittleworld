@@ -172,7 +172,14 @@ export async function getUserStorageUsageBytes(ownerId) {
 
 export async function listWebsiteMediaKeysByOwner(websiteId, ownerId) {
   const [rows] = await dbPool.execute(
-    'SELECT storage_key FROM website_media WHERE website_id = ? AND owner_id = ?',
+    `SELECT DISTINCT own.storage_key
+     FROM website_media own
+     WHERE own.website_id = ? AND own.owner_id = ? AND own.storage_key IS NOT NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM website_media other_media
+         WHERE other_media.storage_key = own.storage_key
+           AND other_media.website_id <> own.website_id
+       )`,
     [websiteId, ownerId],
   );
   return rows.map((r) => r.storage_key).filter(Boolean);

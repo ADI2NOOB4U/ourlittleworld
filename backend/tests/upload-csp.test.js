@@ -283,6 +283,7 @@ test('CSP headers allow external HTTPS images while preserving script/frame prot
   ]);
 
   assert.match(headersTxt, /img-src 'self' data: blob: https:;/);
+  assert.match(headersTxt, /connect-src 'self' http: https:/);
   assert.match(headersTxt, /Strict-Transport-Security:\s*max-age=31536000/);
   assert.match(headersTxt, /script-src 'self'/);
   assert.doesNotMatch(headersTxt, /script-src[^;]*'unsafe-inline'/);
@@ -295,6 +296,7 @@ test('CSP headers allow external HTTPS images while preserving script/frame prot
   const adminScriptHash = crypto.createHash('sha256').update(adminScript[1]).digest('base64');
   assert.ok(headersTxt.includes(`'sha256-${adminScriptHash}'`), 'admin script hash must match exactly');
   assert.match(serverSrc, /imgSrc:\s*\["'self'",\s*'data:',\s*'blob:',\s*'https:'\]/);
+  assert.match(serverSrc, /connectSrc:\s*\["'self'",\s*'http:',\s*'https:',/);
 
   assert.equal(sanitizeSafeImageUrl('https://images.example.com/couple.jpg'), 'https://images.example.com/couple.jpg');
   assert.equal(sanitizeSafeImageUrl('https://lh3.googleusercontent.com/a/test'), 'https://lh3.googleusercontent.com/a/test');

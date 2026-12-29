@@ -35,6 +35,7 @@ import { createPhotoModeEditorSection, normalizePhotoModeConfig } from "./photo-
 import { createVoiceNotesEditorSection, normalizeVoiceNotesConfig } from "./voice-notes.js";
 import { normalizeLanguage, t } from "./i18n.js";
 import { renderMediaEmbed } from "./embeds.js";
+import { createReferencePhotoEditor } from "./reference-photo.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -1836,9 +1837,25 @@ export function initEditor({
         makeField(t("editor.surprisesUi.roseMessage"), makeTextInput("st-hr-msg", config.heartRose?.message, t("editor.surprisesUi.roseMessagePlaceholder"), (v) => { config.heartRose.message = v; scheduleUpdate(); })),
       ]),
       el("fieldset", {}, [
-        el("legend", { textContent: t("editor.surprisesUi.poseCamera") }),
+        el("legend", { textContent: t("editor.surprisesUi.referencePhotoTitle") }),
+        makeField(t("editor.surprisesUi.referencePhotoTitle"), createReferencePhotoEditor({
+          value: config.poseCamera?.referencePhotoUrl || "",
+          labels: {
+            title: t("editor.surprisesUi.referencePhotoTitle"),
+            placeholder: t("editor.surprisesUi.referencePhotoPlaceholder"),
+            apply: t("editor.surprisesUi.referencePhotoApply"),
+            clear: t("editor.surprisesUi.referencePhotoClear"),
+            loading: t("editor.surprisesUi.referencePhotoLoading"),
+            loaded: t("editor.surprisesUi.referencePhotoLoaded"),
+            cleared: t("editor.surprisesUi.referencePhotoCleared"),
+            failed: t("editor.surprisesUi.referencePhotoFailed"),
+            previewAlt: t("editor.surprisesUi.referencePhotoPreviewAlt"),
+          },
+          onApply: (url) => { config.poseCamera.referencePhotoUrl = url; scheduleUpdate(); },
+          onClear: () => { delete config.poseCamera.referencePhotoUrl; scheduleUpdate(); },
+        })),
         makeCheckbox(t("editor.surprisesUi.enablePoseCamera"), config.features.poseCamera !== false, (v) => { config.features.poseCamera = v; scheduleUpdate(); }),
-        makeField(t("editor.surprisesUi.referencePhoto"), makeTextInput("st-pose-url", config.poseCamera?.referencePhotoUrl, "https://…/pose.jpg", (v) => { config.poseCamera.referencePhotoUrl = v; scheduleUpdate(); })),
+        el("p", { className: "field-hint", textContent: t("editor.surprisesUi.referencePhotoCameraHint") }),
       ]),
       el("fieldset", {}, [
         el("legend", { textContent: t("editor.surprisesUi.robloxVideo") }),

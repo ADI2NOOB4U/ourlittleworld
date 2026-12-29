@@ -35,7 +35,7 @@ app.use(helmet({
       frameAncestors: ["'none'"],
       imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
       mediaSrc: ["'self'", 'blob:', 'https:'],
-      connectSrc: ["'self'", 'https://accounts.google.com', 'https://challenges.cloudflare.com'],
+      connectSrc: ["'self'", 'http:', 'https:', 'https://accounts.google.com', 'https://challenges.cloudflare.com'],
       scriptSrc: ["'self'", 'https://accounts.google.com', 'https://challenges.cloudflare.com'],
       styleSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com', 'https://fonts.googleapis.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],

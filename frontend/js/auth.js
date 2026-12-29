@@ -41,6 +41,81 @@ function confirmImageExpiryBeforeShare(website) {
   return window.confirm(t("dashboard.shareImageExpiryConfirm", { date }));
 }
 
+function confirmWebsiteDeletion(website) {
+  const returnFocus = document.activeElement;
+  const title = website.title || t("dashboard.untitled");
+  const dialog = document.createElement("dialog");
+  dialog.className = "website-delete-dialog";
+  const heading = document.createElement("h2");
+  const warning = document.createElement("p");
+  const actions = document.createElement("div");
+  actions.className = "website-delete-dialog-actions";
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "editor-reset";
+  cancel.textContent = t("dashboard.deleteStageCancel");
+  const proceed = document.createElement("button");
+  proceed.type = "button";
+  proceed.className = "entry-button";
+  proceed.textContent = t("dashboard.deleteStageContinue");
+  const stageOne = document.createElement("div");
+  stageOne.append(heading, warning);
+  actions.append(cancel, proceed);
+  stageOne.append(actions);
+  const stageTwo = document.createElement("div");
+  stageTwo.hidden = true;
+  const prompt = document.createElement("p");
+  prompt.textContent = t("dashboard.deleteStagePrompt");
+  const titleInput = document.createElement("input");
+  titleInput.type = "text";
+  titleInput.autocomplete = "off";
+  titleInput.setAttribute("aria-label", t("dashboard.deleteStagePrompt"));
+  const secondActions = document.createElement("div");
+  secondActions.className = "website-delete-dialog-actions";
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "editor-reset";
+  back.textContent = t("dashboard.deleteStageBack");
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "dashboard-delete-confirm";
+  remove.textContent = t("dashboard.deleteStageFinal");
+  remove.disabled = true;
+  secondActions.append(back, remove);
+  stageTwo.append(prompt, titleInput, secondActions);
+  dialog.append(stageOne, stageTwo);
+  document.body.append(dialog);
+  heading.textContent = t("dashboard.deleteStageTitle", { title });
+  warning.textContent = t("dashboard.deleteStageWarning");
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (confirmed) => {
+      if (settled) return;
+      settled = true;
+      if (dialog.open) dialog.close();
+      dialog.remove();
+      returnFocus?.focus?.();
+      resolve(confirmed);
+    };
+    dialog.addEventListener("cancel", (event) => { event.preventDefault(); finish(false); });
+    cancel.addEventListener("click", () => finish(false));
+    proceed.addEventListener("click", () => {
+      stageOne.hidden = true;
+      stageTwo.hidden = false;
+      titleInput.focus();
+    });
+    back.addEventListener("click", () => {
+      stageTwo.hidden = true;
+      stageOne.hidden = false;
+      proceed.focus();
+    });
+    titleInput.addEventListener("input", () => { remove.disabled = titleInput.value.trim() !== title; });
+    remove.addEventListener("click", () => finish(true));
+    dialog.showModal();
+  });
+}
+
 async function fetchCsrfToken({ force = false } = {}) {
   if (!force && csrfToken) return csrfToken;
   if (inFlightCsrfPromise) return inFlightCsrfPromise;
@@ -742,8 +817,9 @@ export function initCreatorAuth() {
         remove.type = "button";
         setI18nText(remove, "dashboard.delete");
         remove.addEventListener("click", async () => {
-          if (!window.confirm(t("dashboard.confirmDeleteLocal", { title: website.title || t("dashboard.untitled") }))) return;
+          if (!await confirmWebsiteDeletion(website)) return;
           remove.disabled = true;
+          remove.textContent = t("dashboard.deleteStageWorking");
           try {
             await apiRequest(`/api/websites/${website.id}`, { method: "DELETE" });
             await openDashboard();
@@ -751,7 +827,10 @@ export function initCreatorAuth() {
           } catch (error) {
             setDashboardMessage("dashboard.deleteError", "error", error);
           } finally {
-            if (remove.isConnected) remove.disabled = false;
+            if (remove.isConnected) {
+              remove.disabled = false;
+              setI18nText(remove, "dashboard.delete");
+            }
           }
         });
 
@@ -774,8 +853,8 @@ export function initCreatorAuth() {
         preview.setAttribute("role", "menuitem");
         publish.setAttribute("role", "menuitem");
         duplicate.setAttribute("role", "menuitem");
-        remove.setAttribute("role", "menuitem");
-        menu.append(preview, publish, duplicate, remove);
+        actions.append(remove);
+        menu.append(preview, publish, duplicate);
 
         const closeMenu = ({ restoreFocus = false } = {}) => {
           menu.hidden = true;

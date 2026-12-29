@@ -1,0 +1,57 @@
+.reference-photo-editor {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.reference-photo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.reference-photo-controls input {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.reference-photo-status {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.reference-photo-preview {
+  display: block;
+  width: min(100%, 22rem);
+  max-height: 22rem;
+  object-fit: contain;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.reference-photo-preview[hidden] { display: none; }
+
+.website-delete-dialog {
+  width: min(100% - 2rem, 30rem);
+  padding: 1.35rem;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+}
+
+.website-delete-dialog::backdrop { background: rgba(10, 6, 12, 0.8); }
+.website-delete-dialog h2 { margin: 0 0 0.75rem; }
+.website-delete-dialog p { color: var(--text-secondary); }
+.website-delete-dialog input { width: 100%; }
+.website-delete-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+.website-delete-confirm { min-height: 44px; padding: 0.7rem 1rem; color: #fff; background: #8f263d; border: 1px solid #c96a79; border-radius: var(--radius-md); }
+.website-delete-confirm:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@media (max-width: 480px) {
+  .reference-photo-controls > button { min-height: 44px; }
+  .website-delete-dialog { padding: 1rem; }
+}
