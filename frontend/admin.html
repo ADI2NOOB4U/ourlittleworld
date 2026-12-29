@@ -29,65 +29,90 @@
     <header class="adm-row">
       <div>
         <h1 style="margin:0;" data-i18n="admin.title">Admin Console</h1>
-        <p class="adm-muted" style="margin:0.25rem 0 0;">User management &amp; login activity (restricted)</p>
+        <p class="adm-muted" style="margin:0.25rem 0 0;" data-i18n="admin.subtitle">User management &amp; login activity (restricted)</p>
       </div>
       <div style="display:flex;gap:0.75rem;align-items:center;">
         <div id="adm-lang-switcher"></div>
-        <a href="/" style="color:inherit;">← Back to site</a>
+        <a href="/" style="color:inherit;" data-i18n="admin.backToSite">← Back to site</a>
       </div>
     </header>
 
-    <p id="adm-status" class="adm-muted" role="status">Loading…</p>
+    <p id="adm-status" class="adm-muted" role="status" data-i18n="admin.loading">Loading…</p>
 
     <section class="adm-card" id="adm-users-card" hidden>
       <div class="adm-row">
         <h2 style="margin:0;" data-i18n="admin.users">Registered Users</h2>
         <form id="adm-search-form" style="display:flex;gap:0.5rem;">
-          <input id="adm-search" type="search" data-i18n-placeholder="admin.searchUsers" placeholder="Search by email…" aria-label="Search users by email">
-          <button type="submit">Search</button>
+          <input id="adm-search" type="search" data-i18n-placeholder="admin.searchUsers" data-i18n-aria="admin.searchUsersAria" placeholder="Search by email…" aria-label="Search users by email">
+          <button type="submit" data-i18n="admin.searchBtn">Search</button>
         </form>
       </div>
       <table>
         <thead>
-          <tr><th>User ID</th><th>Name</th><th>Email</th><th>Provider</th><th>Verified</th><th>Created</th><th>Last login</th><th>Active sessions</th><th>Actions</th></tr>
+          <tr>
+            <th data-i18n="admin.cols.userId">User ID</th>
+            <th data-i18n="admin.cols.name">Name</th>
+            <th data-i18n="admin.cols.email">Email</th>
+            <th data-i18n="admin.cols.provider">Provider</th>
+            <th data-i18n="admin.cols.verified">Verified</th>
+            <th data-i18n="admin.cols.created">Created</th>
+            <th data-i18n="admin.cols.lastLogin">Last login</th>
+            <th data-i18n="admin.cols.activeSessions">Active sessions</th>
+            <th data-i18n="admin.cols.actions">Actions</th>
+          </tr>
         </thead>
         <tbody id="adm-users-body"></tbody>
       </table>
       <div class="adm-row" style="margin-top:0.75rem;margin-bottom:0;">
         <span id="adm-users-page" class="adm-muted"></span>
         <div style="display:flex;gap:0.5rem;">
-          <button id="adm-users-prev" type="button">Previous</button>
-          <button id="adm-users-next" type="button">Next</button>
+          <button id="adm-users-prev" type="button" data-i18n="admin.prevBtn">Previous</button>
+          <button id="adm-users-next" type="button" data-i18n="admin.nextBtn">Next</button>
         </div>
       </div>
     </section>
 
     <section class="adm-card" id="adm-sessions-card" hidden>
       <div class="adm-row">
-        <h2 style="margin:0;" id="adm-sessions-title">Active Sessions</h2>
-        <button id="adm-sessions-close" type="button">Close</button>
+        <h2 style="margin:0;" id="adm-sessions-title" data-i18n="admin.activeSessions">Active Sessions</h2>
+        <button id="adm-sessions-close" type="button" data-i18n="admin.closeBtn">Close</button>
       </div>
       <table>
-        <thead><tr><th>Session ID (masked)</th><th>Created</th><th>Last seen</th><th>Expires</th></tr></thead>
+        <thead>
+          <tr>
+            <th data-i18n="admin.cols.sessionId">Session ID (masked)</th>
+            <th data-i18n="admin.cols.created">Created</th>
+            <th data-i18n="admin.cols.lastSeen">Last seen</th>
+            <th data-i18n="admin.cols.expires">Expires</th>
+          </tr>
+        </thead>
         <tbody id="adm-sessions-body"></tbody>
       </table>
     </section>
 
     <section class="adm-card" id="adm-activity-card" hidden>
       <div class="adm-row">
-        <h2 style="margin:0;">Login Activity</h2>
-        <select id="adm-event-filter" aria-label="Filter by event type">
-          <option value="">All events</option>
-          <option value="login_success">Login success</option>
-          <option value="login_failed">Login failed</option>
-          <option value="google_login_success">Google login</option>
-          <option value="logout">Logout</option>
-          <option value="password_reset">Password reset</option>
-          <option value="session_revoked">Session revoked</option>
+        <h2 style="margin:0;" data-i18n="admin.activity">Login Activity</h2>
+        <select id="adm-event-filter" data-i18n-aria="admin.filterEventsAria" aria-label="Filter by event type">
+          <option value="" data-i18n="admin.events.all">All events</option>
+          <option value="login_success" data-i18n="admin.events.login_success">Login success</option>
+          <option value="login_failed" data-i18n="admin.events.login_failed">Login failed</option>
+          <option value="google_login_success" data-i18n="admin.events.google_login_success">Google login</option>
+          <option value="logout" data-i18n="admin.events.logout">Logout</option>
+          <option value="password_reset" data-i18n="admin.events.password_reset">Password reset</option>
+          <option value="session_revoked" data-i18n="admin.events.session_revoked">Session revoked</option>
         </select>
       </div>
       <table>
-        <thead><tr><th>Time</th><th>Email</th><th>Event</th><th>Reason</th><th>IP</th></tr></thead>
+        <thead>
+          <tr>
+            <th data-i18n="admin.cols.time">Time</th>
+            <th data-i18n="admin.cols.email">Email</th>
+            <th data-i18n="admin.cols.event">Event</th>
+            <th data-i18n="admin.cols.reason">Reason</th>
+            <th data-i18n="admin.cols.ip">IP</th>
+          </tr>
+        </thead>
         <tbody id="adm-activity-body"></tbody>
       </table>
     </section>
@@ -95,32 +120,61 @@
     <section class="adm-card" id="adm-media-card" hidden>
       <div class="adm-row">
         <div>
-          <h2 style="margin:0;">Uploaded Images (10-Day Retention)</h2>
-          <p class="adm-muted" style="margin:0.2rem 0 0;">Images are automatically scheduled for deletion 10 days after upload.</p>
+          <h2 style="margin:0;" data-i18n="admin.media">Uploaded Images (10-Day Retention)</h2>
+          <p class="adm-muted" style="margin:0.2rem 0 0;" data-i18n="admin.mediaNote">Images are automatically scheduled for deletion 10 days after upload.</p>
         </div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-          <input id="adm-media-search" type="search" placeholder="Search filename/user/site…" aria-label="Search uploaded images">
-          <button id="adm-media-cleanup" type="button">Run 10-day cleanup</button>
+          <input id="adm-media-search" type="search" data-i18n-placeholder="admin.searchMedia" data-i18n-aria="admin.searchMediaAria" placeholder="Search filename/user/site…" aria-label="Search uploaded images">
+          <button id="adm-media-cleanup" type="button" data-i18n="admin.cleanupExpired">Run 10-day cleanup</button>
         </div>
       </div>
       <table>
-        <thead><tr><th>Preview</th><th>Filename</th><th>Uploader ID</th><th>Website ID</th><th>Uploaded</th><th>Deletes by</th><th>Storage</th><th>Actions</th></tr></thead>
+        <thead>
+          <tr>
+            <th data-i18n="admin.cols.preview">Preview</th>
+            <th data-i18n="admin.cols.filename">Filename</th>
+            <th data-i18n="admin.cols.uploaderId">Uploader ID</th>
+            <th data-i18n="admin.cols.websiteId">Website ID</th>
+            <th data-i18n="admin.cols.uploaded">Uploaded</th>
+            <th data-i18n="admin.cols.deletesBy">Deletes by</th>
+            <th data-i18n="admin.cols.storage">Storage</th>
+            <th data-i18n="admin.cols.actions">Actions</th>
+          </tr>
+        </thead>
         <tbody id="adm-media-body"></tbody>
       </table>
     </section>
 
     <section class="adm-card" id="adm-audit-card" hidden>
-      <h2 style="margin:0 0 0.75rem;">Admin Audit Log</h2>
+      <h2 style="margin:0 0 0.75rem;" data-i18n="admin.audit">Admin Audit Log</h2>
       <table>
-        <thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+        <thead>
+          <tr>
+            <th data-i18n="admin.cols.time">Time</th>
+            <th data-i18n="admin.cols.admin">Admin</th>
+            <th data-i18n="admin.cols.action">Action</th>
+            <th data-i18n="admin.cols.target">Target</th>
+            <th data-i18n="admin.cols.details">Details</th>
+          </tr>
+        </thead>
         <tbody id="adm-audit-body"></tbody>
       </table>
     </section>
   </main>
 
   <script type="module">
+    import { initI18n, mountLanguageSelector, setSeoMeta, t, translateError, formatLocaleDate, onLanguageChange } from '/js/i18n.js';
+
+    initI18n({ scope: 'global' });
+    setSeoMeta({ titleKey: 'seo.adminTitle' });
+    mountLanguageSelector(document.querySelector('#adm-lang-switcher'), { scope: 'global' });
+
     let userPage = 1;
     let totalUserPages = 1;
+    let lastUsersData = null;
+    let lastMediaData = null;
+    let lastSessionState = null;
+
     const statusEl = document.querySelector('#adm-status');
     const usersCard = document.querySelector('#adm-users-card');
     const activityCard = document.querySelector('#adm-activity-card');
@@ -136,12 +190,10 @@
     async function ensureCsrfToken() {
       if (getCsrfHeader()['X-CSRF-Token']) return;
       const res = await fetch('/api/auth/csrf', { credentials: 'include' });
-      if (!res.ok) throw new Error('Could not initialize security token.');
+      if (!res.ok) throw Object.assign(new Error('CSRF unavailable'), { code: 'CSRF_FETCH_FAILED', status: res.status });
     }
 
-    const fmtDate = (v) => v ? new Date(v).toLocaleString() : '—';
-
-    const MIGRATION_MSG = 'This section requires a pending database migration. Please try again after the database update.';
+    const fmtDate = (v) => v ? formatLocaleDate(v, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
 
     function renderPanelError(tbodyId, colspan, err) {
       const tbody = document.querySelector(tbodyId);
@@ -151,8 +203,8 @@
       td.colSpan = colspan;
       td.className = 'adm-muted';
       td.textContent = err?.code === 'MIGRATION_PENDING' || err?.status === 503
-        ? MIGRATION_MSG
-        : (err?.message || 'Unable to load this section right now.');
+        ? t('admin.migrationPending')
+        : translateError(err, 'admin.loadError');
       tr.append(td);
       tbody.replaceChildren(tr);
     }
@@ -164,20 +216,23 @@
       return data;
     }
 
-    async function loadUsers() {
-      const q = encodeURIComponent(document.querySelector('#adm-search').value.trim());
-      const data = await api(`/api/admin/users?page=${userPage}&limit=25&search=${q}`);
+    function renderUsers(data) {
+      lastUsersData = data;
       totalUserPages = data.pagination.totalPages;
-      document.querySelector('#adm-users-page').textContent = `Page ${data.pagination.page} of ${data.pagination.totalPages} (${data.pagination.total} users)`;
+      document.querySelector('#adm-users-page').textContent = t('admin.pageSummary', {
+        page: data.pagination.page,
+        totalPages: data.pagination.totalPages,
+        total: data.pagination.total,
+      });
       const tbody = document.querySelector('#adm-users-body');
       tbody.replaceChildren(...data.users.map((u) => {
         const tr = document.createElement('tr');
-        const cells = [u.id, u.username, u.email, u.authProvider, u.emailVerified ? 'Yes' : 'No', fmtDate(u.createdAt), fmtDate(u.lastLoginAt), String(u.activeSessionCount)];
+        const cells = [u.id, u.username, u.email, u.authProvider, u.emailVerified ? t('admin.yes') : t('admin.no'), fmtDate(u.createdAt), fmtDate(u.lastLoginAt), String(u.activeSessionCount)];
         cells.forEach((text) => { const td = document.createElement('td'); td.textContent = text; tr.append(td); });
         const actTd = document.createElement('td');
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.textContent = 'Sessions';
+        btn.textContent = t('admin.sessionsBtn');
         btn.addEventListener('click', () => loadSessions(u));
         actTd.append(btn);
         tr.append(actTd);
@@ -185,18 +240,32 @@
       }));
     }
 
-    async function loadSessions(user) {
-      const data = await api(`/api/admin/users/${encodeURIComponent(user.id)}/sessions`);
-      document.querySelector('#adm-sessions-title').textContent = `Active Sessions — ${user.email} (${data.activeSessionCount})`;
+    async function loadUsers() {
+      const q = encodeURIComponent(document.querySelector('#adm-search').value.trim());
+      const data = await api(`/api/admin/users?page=${userPage}&limit=25&search=${q}`);
+      renderUsers(data);
+    }
+
+    function renderSessions({ user, data }) {
+      lastSessionState = { user, data };
+      document.querySelector('#adm-sessions-title').textContent = t('admin.activeSessionsTitle', {
+        email: user.email,
+        count: data.activeSessionCount,
+      });
       const tbody = document.querySelector('#adm-sessions-body');
       tbody.replaceChildren(...data.sessions.map((s) => {
         const tr = document.createElement('tr');
-        [s.fingerprint, fmtDate(s.createdAt), fmtDate(s.lastSeenAt), fmtDate(s.expiresAt)].forEach((t) => {
-          const td = document.createElement('td'); td.textContent = t; tr.append(td);
+        [s.fingerprint, fmtDate(s.createdAt), fmtDate(s.lastSeenAt), fmtDate(s.expiresAt)].forEach((val) => {
+          const td = document.createElement('td'); td.textContent = val; tr.append(td);
         });
         return tr;
       }));
       sessionsCard.hidden = false;
+    }
+
+    async function loadSessions(user) {
+      const data = await api(`/api/admin/users/${encodeURIComponent(user.id)}/sessions`);
+      renderSessions({ user, data });
     }
 
     async function loadActivity() {
@@ -205,27 +274,15 @@
       const tbody = document.querySelector('#adm-activity-body');
       tbody.replaceChildren(...data.events.map((e) => {
         const tr = document.createElement('tr');
-        [fmtDate(e.createdAt), e.email, e.eventType, e.failureReason || '—', e.ipAddress || '—'].forEach((t) => {
-          const td = document.createElement('td'); td.textContent = t; tr.append(td);
+        [fmtDate(e.createdAt), e.email, e.eventType, e.failureReason || '—', e.ipAddress || '—'].forEach((val) => {
+          const td = document.createElement('td'); td.textContent = val; tr.append(td);
         });
         return tr;
       }));
     }
 
-    document.querySelector('#adm-search-form').addEventListener('submit', (ev) => { ev.preventDefault(); userPage = 1; loadUsers().catch(showErr); });
-    document.querySelector('#adm-users-prev').addEventListener('click', () => { if (userPage > 1) { userPage--; loadUsers().catch(showErr); } });
-    document.querySelector('#adm-users-next').addEventListener('click', () => { if (userPage < totalUserPages) { userPage++; loadUsers().catch(showErr); } });
-    document.querySelector('#adm-event-filter').addEventListener('change', () => loadActivity().catch(showErr));
-    document.querySelector('#adm-sessions-close').addEventListener('click', () => { sessionsCard.hidden = true; });
-
-    function showErr(err) {
-      statusEl.className = 'adm-err';
-      statusEl.textContent = err.status === 401 ? 'Please sign in as an admin first.' : err.status === 403 ? 'Access denied — admin privileges required.' : err.message;
-    }
-
-    async function loadMedia() {
-      const q = encodeURIComponent(document.querySelector('#adm-media-search').value.trim());
-      const data = await api(`/api/admin/media?page=1&limit=50&search=${q}`);
+    function renderMedia(data) {
+      lastMediaData = data;
       const tbody = document.querySelector('#adm-media-body');
       tbody.replaceChildren(...data.images.map((m) => {
         const tr = document.createElement('tr');
@@ -237,19 +294,20 @@
         img.style.cssText = 'width:56px;height:40px;object-fit:cover;border-radius:6px;';
         imgTd.append(img);
         tr.append(imgTd);
-        [m.originalName, m.ownerId, m.websiteId, fmtDate(m.createdAt), `${fmtDate(m.expiresAt)}${m.expired ? ' (expired)' : ''}`, `${m.storageDriver}:${m.storageKey}`].forEach((t) => {
-          const td = document.createElement('td'); td.textContent = t; tr.append(td);
+        const expiryText = m.retentionExempt ? '—' : `${fmtDate(m.expiresAt)}${m.expired ? ` ${t('admin.expiredTag')}` : ''}`;
+        [m.originalName, m.ownerId, m.websiteId, fmtDate(m.createdAt), expiryText, `${m.storageDriver}:${m.storageKey}`].forEach((val) => {
+          const td = document.createElement('td'); td.textContent = val; tr.append(td);
         });
         const actTd = document.createElement('td');
         const dl = document.createElement('a');
         dl.href = m.downloadUrl;
-        dl.textContent = 'Download';
+        dl.textContent = t('admin.downloadBtn');
         dl.style.cssText = 'margin-right:0.5rem;color:inherit;';
         const del = document.createElement('button');
         del.type = 'button';
-        del.textContent = 'Delete';
+        del.textContent = t('admin.deleteBtn');
         del.addEventListener('click', async () => {
-          if (!window.confirm(`Permanently delete "${m.originalName}" from storage and database?`)) return;
+          if (!window.confirm(t('admin.confirmDeleteMedia', { name: m.originalName }))) return;
           try {
             await ensureCsrfToken();
             const res = await fetch(`/api/admin/media/${encodeURIComponent(m.id)}`, {
@@ -259,10 +317,10 @@
             });
             if (!res.ok) {
               const errData = await res.json().catch(() => ({}));
-              throw new Error(errData.message || `Delete failed (HTTP ${res.status})`);
+              throw Object.assign(new Error(errData.message || `HTTP ${res.status}`), { status: res.status, code: errData.error || '' });
             }
             statusEl.className = 'adm-muted';
-            statusEl.textContent = `Deleted "${m.originalName}".`;
+            statusEl.textContent = t('admin.deletedMedia', { name: m.originalName });
             const refresh = await Promise.allSettled([loadMedia(), loadAudit()]);
             if (refresh[0].status === 'rejected') renderPanelError('#adm-media-body', 8, refresh[0].reason);
             if (refresh[1].status === 'rejected') renderPanelError('#adm-audit-body', 5, refresh[1].reason);
@@ -274,27 +332,70 @@
       }));
     }
 
+    async function loadMedia() {
+      const q = encodeURIComponent(document.querySelector('#adm-media-search').value.trim());
+      const data = await api(`/api/admin/media?page=1&limit=50&search=${q}`);
+      renderMedia(data);
+    }
+
     async function loadAudit() {
       const data = await api('/api/admin/audit?page=1&limit=50');
       const tbody = document.querySelector('#adm-audit-body');
       tbody.replaceChildren(...data.entries.map((a) => {
         const tr = document.createElement('tr');
-        [fmtDate(a.createdAt), a.adminEmail, a.action, `${a.targetType}:${a.targetId || ''}`, a.details ? JSON.stringify(a.details) : '—'].forEach((t) => {
-          const td = document.createElement('td'); td.textContent = t; tr.append(td);
+        [fmtDate(a.createdAt), a.adminEmail, a.action, `${a.targetType}:${a.targetId || ''}`, a.details ? JSON.stringify(a.details) : '—'].forEach((val) => {
+          const td = document.createElement('td'); td.textContent = val; tr.append(td);
         });
         return tr;
       }));
     }
 
+    onLanguageChange(() => {
+      if (lastUsersData) renderUsers(lastUsersData);
+      if (lastMediaData) renderMedia(lastMediaData);
+      if (lastSessionState && !sessionsCard.hidden) renderSessions(lastSessionState);
+    });
+
+    document.querySelector('#adm-search-form').addEventListener('submit', (ev) => { ev.preventDefault(); userPage = 1; loadUsers().catch(showErr); });
+    document.querySelector('#adm-users-prev').addEventListener('click', () => { if (userPage > 1) { userPage--; loadUsers().catch(showErr); } });
+    document.querySelector('#adm-users-next').addEventListener('click', () => { if (userPage < totalUserPages) { userPage++; loadUsers().catch(showErr); } });
+    document.querySelector('#adm-event-filter').addEventListener('change', () => loadActivity().catch(showErr));
+    document.querySelector('#adm-sessions-close').addEventListener('click', () => { sessionsCard.hidden = true; });
+
+    function showErr(err) {
+      statusEl.className = 'adm-err';
+      statusEl.textContent = err?.status === 401
+        ? t('admin.signInRequired')
+        : err?.status === 403
+          ? t('admin.accessDenied')
+          : translateError(err, 'admin.loadError');
+    }
+
     document.querySelector('#adm-media-search').addEventListener('input', () => loadMedia().catch(showErr));
     document.querySelector('#adm-media-cleanup').addEventListener('click', async () => {
-      if (!window.confirm('Delete all images older than 10 days from storage and database?')) return;
+      if (!window.confirm(t('admin.confirmCleanup'))) return;
       try {
-        await api('/api/admin/media/cleanup-expired', { method: 'POST', headers: getCsrfHeader() });
+        const result = await api('/api/admin/media/cleanup-expired', { method: 'POST', headers: getCsrfHeader() });
+        if (result?.aborted) {
+          statusEl.className = 'adm-err';
+          statusEl.textContent = result.reason === 'MIGRATION_015_REQUIRED'
+            ? t('admin.migrationPending')
+            : translateError({ code: result.reason || 'MIGRATION_PENDING', status: 503 }, 'admin.migrationPending');
+          return;
+        }
+        statusEl.className = 'adm-muted';
+        statusEl.textContent = `${Number(result?.deleted || 0)} deleted, ${Number(result?.failed || 0)} failed.`;
         const refresh = await Promise.allSettled([loadMedia(), loadAudit()]);
         if (refresh[0].status === 'rejected') renderPanelError('#adm-media-body', 8, refresh[0].reason);
         if (refresh[1].status === 'rejected') renderPanelError('#adm-audit-body', 5, refresh[1].reason);
-      } catch (err) { showErr(err); }
+      } catch (err) {
+        if (err?.code === 'MIGRATION_PENDING' || err?.status === 503) {
+          statusEl.className = 'adm-err';
+          statusEl.textContent = t('admin.migrationPending');
+          return;
+        }
+        showErr(err);
+      }
     });
 
     await ensureCsrfToken().catch(() => {});
@@ -314,11 +415,6 @@
       if (results[2].status === 'rejected') renderPanelError('#adm-media-body', 8, results[2].reason);
       if (results[3].status === 'rejected') renderPanelError('#adm-audit-body', 5, results[3].reason);
     }
-  </script>
-  <script type="module">
-    import { initI18n, mountLanguageSelector } from '/js/i18n.js';
-    initI18n({ scope: 'global' });
-    mountLanguageSelector(document.querySelector('#adm-lang-switcher'), { scope: 'global' });
   </script>
 </body>
 </html>

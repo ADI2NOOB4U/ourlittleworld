@@ -16,7 +16,12 @@ export function publicMediaMetadata(row) {
     processingStatus: row.processing_status || 'ready',
     visibility: row.visibility || 'private',
     mediaPurpose: row.media_purpose || 'general',
-    retentionExempt: row.media_purpose === 'handwritten_letter',
+    retentionExempt: Boolean(
+      row.media_purpose === 'handwritten_letter'
+      || row.media_purpose === 'voice_note'
+      || row.category === 'documents'
+      || row.category === 'voice-notes',
+    ),
     isVariant: Boolean(row.is_variant),
     parentMediaId: row.parent_media_id || null,
     createdAt: row.created_at,
@@ -39,6 +44,7 @@ export async function createWebsiteMedia({
   mediaPurpose = 'general',
   isVariant = false,
   parentMediaId = null,
+  db = dbPool,
 }) {
   const id = crypto.randomUUID();
   const safePurpose = ['handwritten_letter', 'voice_note'].includes(mediaPurpose) ? mediaPurpose : 'general';
@@ -47,7 +53,7 @@ export async function createWebsiteMedia({
   const retentionExpiresAt = isImage
     ? new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 23).replace('T', ' ')
     : null;
-  await dbPool.execute(
+  await db.execute(
     `INSERT INTO website_media
       (id, website_id, owner_id, category, original_name, mime_type, size_bytes, storage_key,
        checksum_sha256, width, height, processing_status, visibility, is_variant, parent_media_id)
@@ -57,25 +63,52 @@ export async function createWebsiteMedia({
       checksumSha256, width, height, processingStatus, visibility, isVariant ? 1 : 0, parentMediaId,
     ],
   );
-  if (isRetentionExempt) {
-    // Best-effort until migration 015 adds media_purpose in production
-    await dbPool.execute(
-      'UPDATE website_media SET media_purpose = ?, retention_expires_at = NULL WHERE id = ?',
-      [safePurpose, id],
-    ).catch(() => {});
-  } else if (retentionExpiresAt) {
-    // Best-effort until migration 013 adds retention_expires_at in production
-    await dbPool.execute(
-      'UPDATE website_media SET retention_expires_at = ? WHERE id = ?',
-      [retentionExpiresAt, id],
-    ).catch(() => {});
+  try {
+    if (isRetentionExempt) {
+      await db.execute(
+        'UPDATE website_media SET media_purpose = ?, retention_expires_at = NULL WHERE id = ?',
+        [safePurpose, id],
+      );
+    } else if (retentionExpiresAt) {
+      await db.execute(
+        'UPDATE website_media SET retention_expires_at = ? WHERE id = ?',
+        [retentionExpiresAt, id],
+      );
+    }
+  } catch (err) {
+    // Compensating DB cleanup: never leave a row with unpersisted retention metadata
+    await db.execute('DELETE FROM website_media WHERE id = ?', [id]).catch((cleanupErr) => {
+      console.error(JSON.stringify({
+        level: 'error',
+        event: 'media_retention_rollback_delete_failed',
+        mediaId: id,
+        code: cleanupErr?.code || 'UNKNOWN',
+      }));
+    });
+    const missingSchema = err?.code === 'ER_BAD_FIELD_ERROR' || err?.code === 'ER_NO_SUCH_TABLE';
+    console.error(JSON.stringify({
+      level: 'error',
+      event: 'media_retention_metadata_save_failed',
+      mediaId: id,
+      mediaPurpose: safePurpose,
+      category,
+      code: err?.code || 'UNKNOWN',
+    }));
+    const wrapped = new Error(
+      missingSchema
+        ? 'Required media retention database migration is missing. Please apply migrations 013 and 015.'
+        : 'Failed to persist required media retention metadata.',
+    );
+    wrapped.status = missingSchema ? 503 : 500;
+    wrapped.code = missingSchema ? 'MIGRATION_REQUIRED' : 'MEDIA_METADATA_SAVE_FAILED';
+    throw wrapped;
   }
-  const created = await findPrivateMedia(id, ownerId);
+  const created = await findPrivateMedia(id, ownerId, db);
   return created ? { ...created, media_purpose: safePurpose } : null;
 }
 
-export async function findPrivateMedia(id, ownerId) {
-  const [rows] = await dbPool.execute(
+export async function findPrivateMedia(id, ownerId, db = dbPool) {
+  const [rows] = await db.execute(
     `SELECT id, website_id, owner_id, category, original_name, mime_type, size_bytes, storage_key,
             checksum_sha256, width, height, processing_status, visibility, is_variant, parent_media_id, created_at
      FROM website_media WHERE id = ? AND owner_id = ? LIMIT 1`,

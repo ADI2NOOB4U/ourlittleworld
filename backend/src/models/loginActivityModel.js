@@ -70,8 +70,8 @@ export async function listAdminUsers({ page = 1, limit = 25, search = '', db = d
       `SELECT id, username, email, auth_provider, email_verified, account_status, created_at, last_login_at
        FROM users ${where}
        ORDER BY created_at DESC
-       LIMIT ? OFFSET ?`,
-      [...params, safeLimit, offset],
+       LIMIT ${safeLimit} OFFSET ${offset}`,
+      params,
     );
   } catch (err) {
     if (!isMissingSchemaError(err)) throw err;
@@ -80,8 +80,8 @@ export async function listAdminUsers({ page = 1, limit = 25, search = '', db = d
       `SELECT id, username, email, auth_provider, email_verified, account_status, created_at
        FROM users ${where}
        ORDER BY created_at DESC
-       LIMIT ? OFFSET ?`,
-      [...params, safeLimit, offset],
+       LIMIT ${safeLimit} OFFSET ${offset}`,
+      params,
     );
   }
 
@@ -133,8 +133,8 @@ export async function listLoginActivity({ page = 1, limit = 50, email = '', even
       `SELECT id, user_id, email, event_type, ip_address, user_agent, failure_reason, created_at
        FROM login_activity ${where}
        ORDER BY created_at DESC
-       LIMIT ? OFFSET ?`,
-      [...params, safeLimit, offset],
+       LIMIT ${safeLimit} OFFSET ${offset}`,
+      params,
     );
   } catch (err) {
     if (isMissingSchemaError(err)) throw makeMigrationPendingError();

@@ -682,6 +682,20 @@
               <span class="activity-cta">Explore</span>
             </div>
           </a>
+
+          <a class="activity-card card-surprise" id="voice-notes-card" href="#voice-notes" data-activity="voice-notes" hidden>
+            <div class="activity-preview preview-soon-hearts" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg>
+            </div>
+            <div class="activity-meta">
+              <span class="activity-icon" aria-hidden="true">♪</span>
+              <div>
+                <strong data-i18n="voiceNotes.heading">Voice Notes</strong>
+                <small data-i18n="voiceNotes.subtitle">Some memories deserve to be heard, not just remembered.</small>
+              </div>
+              <span class="activity-cta">Listen</span>
+            </div>
+          </a>
         </div>
       </section>
 
@@ -962,15 +976,15 @@
             <span>Our Little World</span>
           </a>
           <div class="landing-nav-links">
-            <a href="#lp-demo">Preview</a>
-            <a href="#lp-templates">Templates</a>
+            <a href="#lp-demo" data-i18n="nav.features">Preview</a>
+            <a href="#lp-templates" data-i18n="nav.templates">Templates</a>
             <a href="#lp-how">How it works</a>
             <a href="#lp-faq">FAQ</a>
           </div>
           <div class="landing-nav-actions">
             <button class="platform-close" id="platform-close" type="button" hidden>Back to world</button>
-            <button class="btn-ghost landing-account-desktop" id="landing-account-btn" type="button">Account</button>
-            <button class="entry-button landing-cta-desktop" type="button" data-action="create-world" data-template="love-letter">Create their world</button>
+            <button class="btn-ghost landing-account-desktop" id="landing-account-btn" type="button" data-i18n="nav.account">Account</button>
+            <button class="entry-button landing-cta-desktop" type="button" data-action="create-world" data-template="love-letter" data-i18n="nav.createWorld">Create their world</button>
             <button class="landing-menu-toggle" id="landing-menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="landing-mobile-menu">
               <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
                 <path d="M4 7h16M4 12h16M4 17h16"/>
@@ -979,17 +993,17 @@
           </div>
         </div>
         <div class="landing-mobile-menu" id="landing-mobile-menu" role="dialog" aria-modal="true" aria-label="Platform navigation menu" hidden>
-          <a href="#lp-demo">Preview</a>
-          <a href="#lp-capabilities">What's inside</a>
-          <a href="#lp-templates">Templates</a>
-          <a href="#lp-how">How it works</a>
-          <a href="#lp-faq">FAQ</a>
-          <a href="#feedback" data-public-link>Feedback</a>
-          <a href="#support" data-public-link>Support</a>
-          <a href="#contact" data-public-link>Contact</a>
+          <a href="#lp-demo" data-i18n="landingNav.preview">Preview</a>
+          <a href="#lp-capabilities" data-i18n="landingNav.inside">What's inside</a>
+          <a href="#lp-templates" data-i18n="landingNav.templates">Templates</a>
+          <a href="#lp-how" data-i18n="landingNav.how">How it works</a>
+          <a href="#lp-faq" data-i18n="landingNav.faq">FAQ</a>
+          <a href="#feedback" data-public-link data-i18n="landingNav.feedback">Feedback</a>
+          <a href="#support" data-public-link data-i18n="landingNav.support">Support</a>
+          <a href="#contact" data-public-link data-i18n="landingNav.contact">Contact</a>
           <div class="landing-mobile-menu-actions">
-            <button class="editor-reset" type="button" id="landing-mobile-account-btn">Account</button>
-            <button class="entry-button" type="button" data-action="create-world" data-template="love-letter">Create their world</button>
+            <button class="editor-reset" type="button" id="landing-mobile-account-btn" data-i18n="nav.account">Account</button>
+            <button class="entry-button" type="button" data-action="create-world" data-template="love-letter" data-i18n="hero.primaryCta">Create their world</button>
           </div>
         </div>
       </nav>
@@ -997,25 +1011,25 @@
       <!-- 1. HERO -->
       <header class="lp-hero" id="platform-top">
         <div class="lp-hero-copy">
-          <p class="eyebrow">The keepsake website studio</p>
-          <h1>Some feelings deserve<br>more than a message.</h1>
-          <p class="lp-hero-lead">Photos, songs and sealed letters in one private little world.</p>
+          <p class="eyebrow" data-i18n="hero.eyebrow">The keepsake website studio</p>
+          <h1 data-i18n="hero.title">Some feelings deserve more than a message.</h1>
+          <p class="lp-hero-lead" data-i18n="hero.subtitle">Photos, songs and sealed letters in one private little world.</p>
           <div class="lp-hero-ctas">
-            <button class="entry-button" type="button" data-action="create-world" data-template="love-letter">Create their world</button>
-            <button class="lp-hero-sample-link" type="button" data-action="explore-sample">Open a sample</button>
+            <button class="entry-button" type="button" data-action="create-world" data-template="love-letter" data-i18n="hero.primaryCta">Create their world</button>
+            <button class="lp-hero-sample-link" type="button" data-action="explore-sample" data-i18n="hero.secondaryCta">Open a sample</button>
           </div>
           <div class="lp-hero-meta">
-            <span>Wax-sealed keepsakes</span>
-            <span>Three curated themes</span>
+            <span data-i18n="hero.metaWax">Wax-sealed keepsakes</span>
+            <span data-i18n="hero.metaThemes">Three curated themes</span>
           </div>
         </div>
 
         <!-- Signature Interactive Hero Composition -->
         <div class="hero-stage" aria-label="Interactive preview of a romantic website">
           <div class="hero-stage-bar">
-            <span class="hero-stage-title">Inside a little world</span>
+            <span class="hero-stage-title" data-i18n="hero.stageTitle">Inside a little world</span>
             <div class="hero-stage-controls">
-              <button class="hero-stage-toggle" id="hero-demo-toggle" type="button" aria-pressed="false">Pause</button>
+              <button class="hero-stage-toggle" id="hero-demo-toggle" type="button" aria-pressed="false" data-i18n="hero.pause">Pause</button>
             </div>
           </div>
 

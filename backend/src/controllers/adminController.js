@@ -160,13 +160,22 @@ export async function triggerRetentionCleanup(req, res, next) {
     await recordAdminAudit({
       adminUserId: req.user.id,
       adminEmail: req.user.email,
-      action: 'retention_cleanup_run',
+      action: result?.aborted ? 'retention_cleanup_aborted' : 'retention_cleanup_run',
       targetType: 'media_batch',
       targetId: null,
       details: result,
       ipAddress: req.ip || null,
     }).catch(() => {});
-    res.json(result);
+    if (result?.aborted) {
+      return res.status(503).json({
+        error: 'MIGRATION_PENDING',
+        reason: result.reason || 'MIGRATION_015_REQUIRED',
+        aborted: true,
+        message: 'Retention cleanup aborted because a required database migration is pending.',
+        ...result,
+      });
+    }
+    return res.json(result);
   } catch (error) { next(error); }
 }
 

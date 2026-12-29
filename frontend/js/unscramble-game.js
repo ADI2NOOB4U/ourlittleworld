@@ -1,4 +1,5 @@
 import { playSoftChime } from "./sfx.js";
+import { t } from "./i18n.js";
 
 const states = new Map();
 
@@ -71,7 +72,9 @@ export function initUnscrambleGame({ websiteKey, config, mount }) {
     mount.replaceChildren();
     const box = document.createElement("div");
     box.className = "gallery-empty";
-    box.innerHTML = "<p>No words added yet. Add custom relationship words &amp; hints in Creator Studio → Games.</p>";
+    const p = document.createElement("p");
+    p.textContent = t("games.unscramble.empty");
+    box.append(p);
     mount.append(box);
   }
 
@@ -82,18 +85,18 @@ export function initUnscrambleGame({ websiteKey, config, mount }) {
 
     const ey = document.createElement("p");
     ey.className = "eyebrow";
-    ey.textContent = "All rounds complete";
+    ey.textContent = t("games.unscramble.complete");
 
     const h = document.createElement("h2");
-    h.textContent = `Score: ${state.score} pts`;
+    h.textContent = t("games.unscramble.scorePts", { score: state.score });
 
     const msg = document.createElement("p");
-    msg.textContent = config?.finalMessage || "Every word leads back to us.";
+    msg.textContent = config?.finalMessage || t("games.unscramble.defaultFinal");
 
     const replay = document.createElement("button");
     replay.type = "button";
     replay.className = "entry-button";
-    replay.textContent = "Play again";
+    replay.textContent = t("games.unscramble.playAgain");
     replay.addEventListener("click", () => {
       state.round = 0;
       state.score = 0;
@@ -123,15 +126,15 @@ export function initUnscrambleGame({ websiteKey, config, mount }) {
     const shell = document.createElement("div");
     shell.className = "unscramble-shell";
     shell.tabIndex = 0;
-    shell.setAttribute("aria-label", "Word scramble puzzle. Tap tiles or type letters on your keyboard.");
+    shell.setAttribute("aria-label", t("games.unscramble.aria"));
 
     const bar = document.createElement("div");
     bar.className = "memory-status";
     const roundEl = document.createElement("span");
     roundEl.className = "memory-moves";
-    roundEl.textContent = `Word ${state.round + 1} of ${words.length}`;
+    roundEl.textContent = t("games.unscramble.wordOf", { current: state.round + 1, total: words.length });
     const scoreEl = document.createElement("span");
-    scoreEl.textContent = `Score: ${state.score} · Hints: ${state.hintsLeft}`;
+    scoreEl.textContent = t("games.unscramble.scoreHints", { score: state.score, hints: state.hintsLeft });
     bar.append(roundEl, scoreEl);
 
     const card = document.createElement("div");
@@ -140,7 +143,7 @@ export function initUnscrambleGame({ websiteKey, config, mount }) {
     // Answer slots (tap or drop to remove/reorder)
     const answerRow = document.createElement("div");
     answerRow.className = "unscramble-slots";
-    answerRow.setAttribute("aria-label", "Your answer letters");
+    answerRow.setAttribute("aria-label", t("games.unscramble.slotsAria"));
 
     for (let i = 0; i < current.letters.length; i += 1) {
       const placed = state.answer[i];
@@ -149,7 +152,7 @@ export function initUnscrambleGame({ websiteKey, config, mount }) {
       slot.className = `letter-tile is-slot${placed ? " is-filled" : ""}${state.solved ? " is-solved" : ""}`;
       slot.textContent = placed ? placed.ch : "";
       slot.disabled = !placed || state.solved;
-      slot.setAttribute("aria-label", placed ? `Remove ${placed.ch}` : `Empty slot ${i + 1}`);
+      slot.setAttribute("aria-label", placed ? t("games.unscramble.removeLetter", { letter: placed.ch }) : t("games.unscramble.emptySlot", { num: i + 1 }));
 
       if (placed && !state.solved) {
         slot.draggable = true;
@@ -175,7 +178,7 @@ export function initUnscrambleGame({ websiteKey, config, mount }) {
     // Scrambled pool (tap or keyboard Enter/Space to place)
     const poolRow = document.createElement("div");
     poolRow.className = "unscramble-pool";
-    poolRow.setAttribute("aria-label", "Scrambled letters");
+    poolRow.setAttribute("aria-label", t("games.unscramble.poolAria"));
 
     state.pool.forEach((tile) => {
       const btn = document.createElement("button");
@@ -183,7 +186,7 @@ export function initUnscrambleGame({ websiteKey, config, mount }) {
       btn.className = "letter-tile";
       btn.textContent = tile.ch;
       btn.disabled = tile.used || state.solved;
-      btn.setAttribute("aria-label", `Place letter ${tile.ch}`);
+      btn.setAttribute("aria-label", t("games.unscramble.placeLetter", { letter: tile.ch }));
       btn.addEventListener("click", () => {
         if (tile.used || state.solved) return;
         tile.used = true;
@@ -197,15 +200,15 @@ export function initUnscrambleGame({ websiteKey, config, mount }) {
     const hintText = document.createElement("p");
     hintText.className = "unscramble-hint";
     hintText.textContent = state.hintRevealed
-      ? (current.hint || `Starts with "${current.letters[0]}" (${current.letters.length} letters)`)
-      : `${current.letters.length} letters`;
+      ? (current.hint || t("games.unscramble.hintFallback", { letter: current.letters[0], count: current.letters.length }))
+      : t("games.unscramble.lettersCount", { count: current.letters.length });
 
     const feedback = document.createElement("p");
     feedback.className = "quiz-feedback";
     feedback.setAttribute("aria-live", "polite");
-    if (state.solved) feedback.textContent = "Unlocked!";
+    if (state.solved) feedback.textContent = t("games.unscramble.unlocked");
     else if (state.answer.length === current.letters.length) {
-      feedback.textContent = "Not quite—tap a letter in your answer to adjust.";
+      feedback.textContent = t("games.unscramble.notQuite");
     }
 
     const actions = document.createElement("div");
@@ -214,7 +217,7 @@ export function initUnscrambleGame({ websiteKey, config, mount }) {
     const hintBtn = document.createElement("button");
     hintBtn.type = "button";
     hintBtn.className = "editor-reset";
-    hintBtn.textContent = "Hint";
+    hintBtn.textContent = t("games.unscramble.hint");
     hintBtn.disabled = state.hintRevealed || state.hintsLeft <= 0 || state.solved;
     hintBtn.addEventListener("click", () => {
       if (state.hintRevealed || state.hintsLeft <= 0) return;
@@ -226,7 +229,7 @@ export function initUnscrambleGame({ websiteKey, config, mount }) {
     const clearBtn = document.createElement("button");
     clearBtn.type = "button";
     clearBtn.className = "editor-reset";
-    clearBtn.textContent = "Clear";
+    clearBtn.textContent = t("games.unscramble.clear");
     clearBtn.disabled = !state.answer.length || state.solved;
     clearBtn.addEventListener("click", () => {
       state.pool.forEach((p) => { p.used = false; });
@@ -238,7 +241,7 @@ export function initUnscrambleGame({ websiteKey, config, mount }) {
     nextBtn.type = "button";
     nextBtn.className = "entry-button";
     nextBtn.hidden = !state.solved;
-    nextBtn.textContent = state.round === words.length - 1 ? "Finish" : "Next word";
+    nextBtn.textContent = state.round === words.length - 1 ? t("games.unscramble.finish") : t("games.unscramble.nextWord");
     nextBtn.addEventListener("click", () => {
       if (state.round >= words.length - 1) {
         state.finished = true;

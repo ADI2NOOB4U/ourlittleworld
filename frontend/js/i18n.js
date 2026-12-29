@@ -2,9 +2,11 @@
  * Central lightweight i18n engine for Our Little World (English + Hindi).
  *
  * - Zero external dependencies.
- * - Nested key lookup with English fallback.
+ * - Nested key lookup with English fallback and missing-key tracking.
  * - Interpolation ({{var}}) and simple pluralization (_one / _other).
  * - Separate persistence scopes for creator/platform UI vs published recipient sites.
+ * - Safe API error code localization (never renders raw backend strings blindly).
+ * - Dynamic SEO metadata updates (document.title, description, Open Graph, Twitter).
  * - Never translates or alters user-written content.
  */
 
@@ -17,9 +19,11 @@ const GLOBAL_STORAGE_KEY = "olw_lang";
 
 const DICTS = { en, hi };
 const listeners = new Set();
+const missingKeys = new Set();
 
 let currentLang = DEFAULT_LANGUAGE;
 let currentScope = "global";
+let activeSeoMeta = null;
 
 function storageKeyForScope(scope) {
   return scope && scope !== "global" ? `olw_lang_site:${scope}` : GLOBAL_STORAGE_KEY;
@@ -58,8 +62,34 @@ function lookup(dict, key) {
   ), dict);
 }
 
+function isDevEnvironment() {
+  if (typeof window === "undefined") return false;
+  const host = String(window.location?.hostname || "");
+  return host === "localhost" || host === "127.0.0.1";
+}
+
+function recordMissingKey(lang, key) {
+  const entry = `${lang}:${key}`;
+  missingKeys.add(entry);
+  if (isDevEnvironment() && typeof console !== "undefined" && typeof console.warn === "function") {
+    console.warn(`[i18n] Missing translation key: ${entry}`);
+  }
+}
+
+export function getMissingTranslations() {
+  return [...missingKeys].sort();
+}
+
+export function resetMissingTranslations() {
+  missingKeys.clear();
+}
+
 export function getLanguage() {
   return currentLang;
+}
+
+export function getScope() {
+  return currentScope;
 }
 
 export function getLocaleTag(lang = currentLang) {
@@ -80,13 +110,100 @@ export function t(key, vars = {}, lang = null) {
 
   let value = lookup(dict, resolvedKey);
   if (value === undefined && targetLang !== "en") {
+    recordMissingKey(targetLang, resolvedKey);
     value = lookup(DICTS.en, resolvedKey);
   }
-  if (typeof value !== "string") return key;
+  if (typeof value !== "string") {
+    recordMissingKey(targetLang, resolvedKey);
+    return key;
+  }
 
   return value.replace(/\{\{(\w+)\}\}/g, (_, token) => (
     vars && Object.prototype.hasOwnProperty.call(vars, token) ? String(vars[token]) : ""
   ));
+}
+
+/**
+ * Safely maps known API error codes or HTTP statuses to localized user-facing messages.
+ * Unknown errors always return the localized fallback message (never raw backend SQL/details).
+ */
+const ERROR_CODE_MAP = {
+  UNAUTHORIZED: "errors.unauthorized",
+  FORBIDDEN: "errors.forbidden",
+  ADMIN_REQUIRED: "errors.adminRequired",
+  CSRF_INVALID: "errors.csrfInvalid",
+  CSRF_NETWORK_ERROR: "errors.network",
+  CSRF_FETCH_FAILED: "errors.securitySession",
+  CSRF_INVALID_RESPONSE: "errors.securitySession",
+  TURNSTILE_REQUIRED: "errors.turnstileRequired",
+  TURNSTILE_FAILED: "errors.turnstileFailed",
+  TURNSTILE_EXPIRED: "errors.turnstileExpired",
+  INVALID_CREDENTIALS: "errors.invalidCredentials",
+  EMAIL_EXISTS: "errors.emailExists",
+  EMAIL_NOT_VERIFIED: "errors.emailNotVerified",
+  OTP_INVALID: "errors.otpInvalid",
+  OTP_EXPIRED: "errors.otpExpired",
+  RATE_LIMITED: "errors.rateLimited",
+  VALIDATION_ERROR: "errors.validationError",
+  MEDIA_INVALID_TYPE: "errors.mediaInvalidType",
+  MEDIA_TOO_LARGE: "errors.mediaTooLarge",
+  MEDIA_NOT_FOUND: "errors.mediaNotFound",
+  STORAGE_ERROR: "errors.storageError",
+  MIGRATION_PENDING: "admin.migrationPending",
+  POLICY_VERSION_MISMATCH: "cookie.policyUpdated",
+  NOT_FOUND: "errors.notFound",
+  NETWORK_ERROR: "errors.network",
+};
+
+export function translateError(errorOrCode, fallbackKey = "auth.genericError", lang = null) {
+  const code = typeof errorOrCode === "string"
+    ? errorOrCode
+    : String(errorOrCode?.code || errorOrCode?.error || "").trim();
+  const status = typeof errorOrCode === "object" && errorOrCode ? Number(errorOrCode.status) : 0;
+
+  if (code && ERROR_CODE_MAP[code]) {
+    return t(ERROR_CODE_MAP[code], {}, lang);
+  }
+  if (status === 401) return t("errors.unauthorized", {}, lang);
+  if (status === 403) return t("errors.forbidden", {}, lang);
+  if (status === 404) return t("errors.notFound", {}, lang);
+  if (status === 413) return t("errors.mediaTooLarge", {}, lang);
+  if (status === 429) return t("errors.rateLimited", {}, lang);
+  if (status === 503) return t("errors.serviceUnavailable", {}, lang);
+  return t(fallbackKey, {}, lang);
+}
+
+/**
+ * Updates document.title and SEO/social meta tags dynamically when the language changes.
+ * Keeps canonical URLs and routes untouched.
+ */
+export function setSeoMeta({ titleKey = null, descriptionKey = null, titleVars = {}, descriptionVars = {} } = {}) {
+  activeSeoMeta = { titleKey, descriptionKey, titleVars, descriptionVars };
+  applySeoMeta();
+}
+
+function applySeoMeta() {
+  if (typeof document === "undefined" || !activeSeoMeta) return;
+  const { titleKey, descriptionKey, titleVars, descriptionVars } = activeSeoMeta;
+
+  if (titleKey) {
+    const title = t(titleKey, titleVars);
+    document.title = title;
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) ogTitle.setAttribute("content", title);
+    const twTitle = document.querySelector('meta[name="twitter:title"]');
+    if (twTitle) twTitle.setAttribute("content", title);
+  }
+
+  if (descriptionKey) {
+    const desc = t(descriptionKey, descriptionVars);
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) metaDesc.setAttribute("content", desc);
+    const ogDesc = document.querySelector('meta[property="og:description"]');
+    if (ogDesc) ogDesc.setAttribute("content", desc);
+    const twDesc = document.querySelector('meta[name="twitter:description"]');
+    if (twDesc) twDesc.setAttribute("content", desc);
+  }
 }
 
 export function formatLocaleDate(value, options = {}, lang = null) {
@@ -139,9 +256,29 @@ export function applyTranslations(root = null) {
     if (key) node.setAttribute("placeholder", t(key));
   });
 
+  scopeRoot.querySelectorAll("[data-i18n-title]").forEach((node) => {
+    const key = node.getAttribute("data-i18n-title");
+    if (key) node.setAttribute("title", t(key));
+  });
+
+  scopeRoot.querySelectorAll("[data-i18n-alt]").forEach((node) => {
+    const key = node.getAttribute("data-i18n-alt");
+    if (key) node.setAttribute("alt", t(key));
+  });
+
   scopeRoot.querySelectorAll("[data-i18n-aria]").forEach((node) => {
     const key = node.getAttribute("data-i18n-aria");
     if (key) node.setAttribute("aria-label", t(key));
+  });
+
+  scopeRoot.querySelectorAll("[data-i18n-aria-description]").forEach((node) => {
+    const key = node.getAttribute("data-i18n-aria-description");
+    if (key) node.setAttribute("aria-description", t(key));
+  });
+
+  scopeRoot.querySelectorAll("[data-i18n-aria-valuetext]").forEach((node) => {
+    const key = node.getAttribute("data-i18n-aria-valuetext");
+    if (key) node.setAttribute("aria-valuetext", t(key));
   });
 
   scopeRoot.querySelectorAll(".olw-lang-btn").forEach((btn) => {
@@ -149,6 +286,8 @@ export function applyTranslations(root = null) {
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-pressed", active ? "true" : "false");
   });
+
+  applySeoMeta();
 }
 
 export function onLanguageChange(callback) {
@@ -179,8 +318,8 @@ export function initI18n({ scope = "global", defaultLanguage = DEFAULT_LANGUAGE 
 }
 
 /**
- * Renders an accessible segmented language switcher displaying "English" and "हिन्दी"
- * (never relying on flags as sole identifiers).
+ * Renders an accessible compact EN / HI language switcher.
+ * Displays exactly "EN" and "HI" with descriptive accessible names and active state.
  */
 export function mountLanguageSelector(container, { scope = null } = {}) {
   if (!container || typeof document === "undefined") return null;
@@ -190,14 +329,16 @@ export function mountLanguageSelector(container, { scope = null } = {}) {
   wrap.setAttribute("aria-label", t("lang.label"));
 
   [
-    { code: "en", label: "English" },
-    { code: "hi", label: "हिन्दी" },
-  ].forEach(({ code, label }) => {
+    { code: "en", label: "EN", fullName: "English" },
+    { code: "hi", label: "HI", fullName: "हिन्दी" },
+  ].forEach(({ code, label, fullName }) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `olw-lang-btn${currentLang === code ? " is-active" : ""}`;
     btn.setAttribute("data-lang", code);
     btn.setAttribute("lang", code);
+    btn.setAttribute("aria-label", fullName);
+    btn.setAttribute("title", fullName);
     btn.setAttribute("aria-pressed", currentLang === code ? "true" : "false");
     btn.textContent = label;
     btn.addEventListener("click", () => {

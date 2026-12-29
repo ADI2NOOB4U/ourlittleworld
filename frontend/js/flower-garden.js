@@ -1,5 +1,6 @@
 import { LOVE_LANGUAGES_50 } from "../data/content.js";
 import { playSoftChime, setSfxMuted, isSfxMuted } from "./sfx.js";
+import { t } from "./i18n.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const gardenStates = new Map();
@@ -164,7 +165,7 @@ function createBotanicalSvg(flowerId, palette, showLanguages, onPetalSelect) {
     class: `botanical-svg ${palette.lightTextOnPetal ? "is-rich-petal" : "is-soft-petal"}`,
     viewBox: "0 0 460 500",
     role: "group",
-    "aria-label": `Animated ${flowerId} blooming with 50 languages of I love you`,
+    "aria-label": t("games.flowerGarden.aria", { flower: flowerId }),
   });
 
   // Defs: gradients, soft petal shadow, ambient glow
@@ -461,12 +462,12 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
   // Caption
   const subtitleEl = document.createElement("p");
   subtitleEl.className = "flower-subtitle";
-  subtitleEl.textContent = config?.subtitle || "50 languages. One feeling.";
+  subtitleEl.textContent = config?.subtitle || t("games.flowerGarden.defaultSubtitle");
 
   // Flower Selector & Controls
   const selectorRow = document.createElement("div");
   selectorRow.className = "flower-selector";
-  selectorRow.setAttribute("aria-label", "Choose a flower");
+  selectorRow.setAttribute("aria-label", t("games.flowerGarden.chooseAria"));
 
   availableEntries.forEach(([id, flower]) => {
     const btn = document.createElement("button");
@@ -491,19 +492,19 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
   const replayBtn = document.createElement("button");
   replayBtn.type = "button";
   replayBtn.className = "flower-replay";
-  replayBtn.textContent = config?.autoBloom === false ? "Bloom flower" : "Replay bloom";
+  replayBtn.textContent = config?.autoBloom === false ? t("games.flowerGarden.bloom") : t("games.flowerGarden.replay");
 
   const pauseBtn = document.createElement("button");
   pauseBtn.type = "button";
   pauseBtn.className = "editor-reset";
-  pauseBtn.textContent = "Pause";
+  pauseBtn.textContent = t("games.flowerGarden.pause");
 
   const soundBtn = document.createElement("button");
   soundBtn.type = "button";
   soundBtn.className = "editor-reset";
   const syncSound = () => {
     const muted = isSfxMuted();
-    soundBtn.textContent = muted ? "Sound: Off" : "Sound: On";
+    soundBtn.textContent = muted ? t("games.flowerGarden.soundOff") : t("games.flowerGarden.soundOn");
     soundBtn.setAttribute("aria-pressed", String(!muted));
   };
   syncSound();
@@ -515,7 +516,7 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
   const listToggle = document.createElement("button");
   listToggle.type = "button";
   listToggle.className = "editor-reset";
-  listToggle.textContent = "Show all 50 languages";
+  listToggle.textContent = t("games.flowerGarden.showAll");
   listToggle.setAttribute("aria-expanded", "false");
 
   actionRow.append(replayBtn, pauseBtn, soundBtn, listToggle);
@@ -530,7 +531,7 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
     const cell = document.createElement("div");
     cell.className = "flower-lang-cell";
     const name = document.createElement("small");
-    name.textContent = `${item.id}. ${item.lang}${item.verified ? "" : " · needs review"}`;
+    name.textContent = `${item.id}. ${item.lang}${item.verified ? "" : ` · ${t("games.flowerGarden.needsReview")}`}`;
     const phrase = document.createElement("strong");
     phrase.textContent = item.phrase;
     if (item.code) phrase.lang = item.code;
@@ -544,7 +545,7 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
     const open = langDrawer.hidden;
     langDrawer.hidden = !open;
     listToggle.setAttribute("aria-expanded", String(open));
-    listToggle.textContent = open ? "Hide 50 languages" : "Show all 50 languages";
+    listToggle.textContent = open ? t("games.flowerGarden.hideAll") : t("games.flowerGarden.showAll");
   });
 
   function clearTimers() {
@@ -560,7 +561,7 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
     detailCard.replaceChildren();
     const langTag = document.createElement("span");
     langTag.className = "eyebrow";
-    langTag.textContent = `${entry.lang} · #${entry.id}${entry.verified ? "" : " · unverified"}`;
+    langTag.textContent = `${entry.lang} · #${entry.id}${entry.verified ? "" : ` · ${t("games.flowerGarden.unverified")}`}`;
     const phraseEl = document.createElement("strong");
     phraseEl.textContent = entry.phrase;
     if (entry.code) phraseEl.lang = entry.code;
@@ -701,7 +702,7 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
   function startBloom({ immediate = false, seedOnly = false } = {}) {
     clearTimers();
     state.paused = false;
-    pauseBtn.textContent = "Pause";
+    pauseBtn.textContent = t("games.flowerGarden.pause");
     stageWrap.classList.remove("is-paused");
     state.resumeParticles?.();
     detailCard.hidden = true;
@@ -712,11 +713,11 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
     if (seedOnly && !reduced) {
       svg.classList.add("is-seed-only");
       subtitleEl.classList.remove("is-visible");
-      replayBtn.textContent = "Bloom flower";
+      replayBtn.textContent = t("games.flowerGarden.bloom");
       return;
     }
 
-    replayBtn.textContent = "Replay bloom";
+    replayBtn.textContent = t("games.flowerGarden.replay");
 
     if (immediate || reduced) {
       svg.classList.add("is-bloomed-instant");
@@ -744,7 +745,7 @@ export function initFlowerGarden({ websiteKey, config, mount }) {
   pauseBtn.addEventListener("click", () => {
     state.paused = !state.paused;
     stageWrap.classList.toggle("is-paused", state.paused);
-    pauseBtn.textContent = state.paused ? "Resume" : "Pause";
+    pauseBtn.textContent = state.paused ? t("games.flowerGarden.resume") : t("games.flowerGarden.pause");
     if (!state.paused) state.resumeParticles?.();
   });
 

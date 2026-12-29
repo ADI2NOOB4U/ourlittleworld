@@ -53,7 +53,7 @@ test('listLoginActivity and listAdminAudit return safe 503 MIGRATION_PENDING wit
 test('admin.html uses Promise.allSettled and displays section-level migration-pending message', async () => {
   const adminHtml = await fs.readFile(new URL('../../frontend/admin.html', import.meta.url), 'utf8');
   assert.match(adminHtml, /Promise\.allSettled\(\[loadUsers\(\), loadActivity\(\), loadMedia\(\), loadAudit\(\)\]\)/);
-  assert.match(adminHtml, /This section requires a pending database migration\./);
+  assert.match(adminHtml, /t\('admin\.migrationPending'\)/);
   assert.match(adminHtml, /renderPanelError\('#adm-activity-body'/);
   assert.match(adminHtml, /renderPanelError\('#adm-audit-body'/);
 });

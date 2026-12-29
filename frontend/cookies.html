@@ -11,9 +11,10 @@
 </head>
 <body class="public-legal-page">
   <main style="max-width: 780px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; line-height: 1.65;">
-    <p><a href="/">← Back to Our Little World</a></p>
+    <p><a href="/" data-i18n="nav.backToSite">← Back to Our Little World</a></p>
     <div id="legal-lang-switcher" style="display:flex;justify-content:flex-end;margin-bottom:0.5rem;"></div>
     <h1 data-i18n="legal.cookies">Cookie Policy</h1>
+    <div data-legal-lang="en">
     <p><strong>Policy version:</strong> <code>2026-12-28</code> · <em>Draft prepared for professional legal review.</em></p>
 
     <h2>1. Essential First-Party Cookies</h2>
@@ -64,17 +65,67 @@
     <h2>4. Managing Preferences</h2>
     <p>You can review or reset your consent notice at any time using the <strong>Cookie Preferences</strong> link in the website footer, or clear cookies through your browser settings. Disabling essential cookies will prevent login and protected media from functioning.</p>
 
-    <section lang="hi" style="margin-top:2rem;padding-top:1.5rem;border-top:1px solid rgba(255,255,255,0.16);">
-      <h2>कुकी नीति (हिन्दी अनुवाद)</h2>
+    </div>
+
+    <section lang="hi" data-legal-lang="hi" style="margin-top:0.5rem;">
+      <p><strong>नीति संस्करण:</strong> <code>2026-12-28</code> · <em>योग्य कानूनी समीक्षा के लिए तैयार ड्राफ़्ट।</em></p>
       <p data-i18n="legal.translationNotice">यह हिन्दी संस्करण संबंधित अंग्रेज़ी नीति का अनुवाद है। दोनों संस्करण समन्वित रखे जाते हैं; किसी भी अंतर की स्थिति में, योग्य कानूनी समीक्षा तक अंग्रेज़ी पाठ मान्य होगा।</p>
-      <p>हम केवल आवश्यक फ़र्स्ट-पार्टी कुकीज़ (<code>olw_session</code>, <code>olw_csrf</code>, <code>olw_wu_&lt;id&gt;</code>, <code>olw_consent</code>) का उपयोग करते हैं। माइक्रोफ़ोन की अनुमति कुकी नहीं है और रिकॉर्डिंग सहमति से अलग है। नीचे फ़ूटर में <strong>Cookie Preferences</strong> से आप कभी भी अपनी सहमति देख सकते हैं।</p>
+
+      <h2>1. आवश्यक फ़र्स्ट-पार्टी कुकीज़</h2>
+      <p>Our Little World <strong>केवल आवश्यक फ़र्स्ट-पार्टी कुकीज़</strong> का उपयोग करता है जो लॉगिन सत्र, सुरक्षा और लॉक किए गए मीडिया की सुरक्षा के लिए ज़रूरी हैं। हम किसी वैकल्पिक विज्ञापन या तृतीय-पक्ष ट्रैकिंग कुकी का उपयोग <strong>नहीं</strong> करते।</p>
+      <table style="width:100%;border-collapse:collapse;font-size:0.9rem;margin:1rem 0;">
+        <thead>
+          <tr>
+            <th style="text-align:left;padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.2);">कुकी</th>
+            <th style="text-align:left;padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.2);">प्रकार</th>
+            <th style="text-align:left;padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.2);">अवधि</th>
+            <th style="text-align:left;padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.2);">उद्देश्य</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);"><code>olw_session</code></td>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);">आवश्यक (फ़र्स्ट-पार्टी, HttpOnly)</td>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);">14 दिन</td>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);">अपारदर्शी Redis सत्र ID द्वारा आपको साइन इन रखता है।</td>
+          </tr>
+          <tr>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);"><code>olw_csrf</code></td>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);">आवश्यक (फ़र्स्ट-पार्टी)</td>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);">2 घंटे</td>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);">अनुरोधों को CSRF हमलों से सुरक्षित रखता है।</td>
+          </tr>
+          <tr>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);"><code>olw_wu_&lt;websiteId&gt;</code></td>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);">आवश्यक (फ़र्स्ट-पार्टी, HttpOnly)</td>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);">6 घंटे</td>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);">अनलॉक के बाद लॉक वेबसाइट के मीडिया को देखने की अनुमति देता है।</td>
+          </tr>
+          <tr>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);"><code>olw_consent</code></td>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);">आवश्यक (फ़र्स्ट-पार्टी, HttpOnly)</td>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);">1 वर्ष</td>
+            <td style="padding:0.5rem;border-bottom:1px solid rgba(255,255,255,0.1);">आपकी कुकी सहमति का संस्करण और समय सहेजता है।</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>2. वैकल्पिक एनालिटिक्स</h2>
+      <p>Our Little World वैकल्पिक एनालिटिक्स कुकीज़ सेट <strong>नहीं</strong> करता। बुनियादी समग्र आँकड़े केवल आपके ब्राउज़र के <code>localStorage</code> में रहते हैं और <code>Do Not Track</code> व <code>Global Privacy Control</code> का सम्मान करते हैं।</p>
+
+      <h2>3. तृतीय-पक्ष सेवाएँ</h2>
+      <p>सुरक्षा जाँच, Google साइन-इन या एम्बेडेड YouTube/Spotify प्लेयर उपयोग करने पर वे प्रदाता अपनी गोपनीयता नीतियों के अनुसार अपनी कुकीज़ लागू कर सकते हैं।</p>
+
+      <h2>4. प्राथमिकताएँ प्रबंधित करें</h2>
+      <p>आप वेबसाइट फ़ूटर में <strong>कुकी प्राथमिकताएँ</strong> लिंक से किसी भी समय अपनी सहमति देख या रीसेट कर सकते हैं, या ब्राउज़र सेटिंग से कुकीज़ हटा सकते हैं। आवश्यक कुकीज़ बंद करने पर लॉगिन और सुरक्षित मीडिया काम नहीं करेंगे।</p>
     </section>
     <hr>
     <p><a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms &amp; Conditions</a> · <a href="/community-guidelines.html">Community Guidelines</a> · <a href="/content-rules.html">Content Removal &amp; Reporting</a> · © 2026 AMIGO</p>
   </main>
   <script type="module">
-    import { initI18n, mountLanguageSelector } from '/js/i18n.js';
+    import { initI18n, mountLanguageSelector, setSeoMeta } from '/js/i18n.js';
     initI18n({ scope: 'global' });
+    setSeoMeta({ titleKey: 'seo.cookiesTitle' });
     mountLanguageSelector(document.querySelector('#legal-lang-switcher'), { scope: 'global' });
   </script>
 </body>

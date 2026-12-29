@@ -1,4 +1,5 @@
 import { playPaperRustle, playStampThud, playPrinterFeed, playSoftChime, playPunchImpact as playPunchSfx } from "./sfx.js";
+import { t } from "./i18n.js";
 
 const states = new Map();
 
@@ -29,7 +30,7 @@ function createCertificate(config, names, dateValue) {
 
   const crest = document.createElement("p");
   crest.className = "certificate-eyebrow";
-  crest.textContent = "OUR LITTLE WORLD · OFFICIAL KEEPSAKE";
+  crest.textContent = t("games.proposal.crest");
 
   const divider = document.createElement("div");
   divider.className = "certificate-ornament";
@@ -37,20 +38,20 @@ function createCertificate(config, names, dateValue) {
   divider.innerHTML = '<span></span><svg viewBox="0 0 40 40" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21.5c-8 0-13-3.7-13-8.7C7 8.9 10 6 13.2 6c2.8 0 5 1.8 6.8 4.2C21.8 7.8 24 6 26.8 6 30 6 33 8.9 33 12.8c0 5-5 8.7-13 8.7Z"/><path d="M20 18c-4 0-7-2.4-7-5.1 0-2 1.5-3.7 3.5-3.7 1.5 0 2.6 1 3.5 2.2.9-1.2 2-2.2 3.5-2.2 2 0 3.5 1.7 3.5 3.7 0 2.7-3 5.1-7 5.1Zm0 3.5c-.4 4.5-.5 8.5 0 13.5m-.3-7c-4.2-3.2-8-3-10.6-.2 4 3 7.6 2.4 10.6.2Zm.3 3c4-3.8 8.6-4 11.2-1.2-4.2 3.2-7.5 3.3-11.2 1.2Z"/></svg><span></span>';
 
   const title = document.createElement("h2");
-  title.textContent = config.certificateTitle || "Certificate of Bond — 2027";
+  title.textContent = config.certificateTitle || t("games.proposal.defaultCertTitle");
 
   const special = document.createElement("p");
   special.className = "certificate-special";
-  special.textContent = config.certificateSpecialMessage || "You were the bestest part of my 2026.";
+  special.textContent = config.certificateSpecialMessage || t("games.proposal.defaultSpecial");
 
   const namesLine = document.createElement("p");
   namesLine.className = "certificate-names";
-  namesLine.textContent = [names.first, names.second].filter(Boolean).join(" & ") || "Two people, one little world";
+  namesLine.textContent = [names.first, names.second].filter(Boolean).join(" & ") || t("games.proposal.defaultNames");
   namesLine.dir = "auto";
 
   const dateLine = document.createElement("p");
   dateLine.className = "certificate-date";
-  dateLine.textContent = `${config.certificateDateLabel || "Chosen on"}: ${dateValue}`;
+  dateLine.textContent = `${config.certificateDateLabel || t("games.proposal.defaultDateLabel")}: ${dateValue}`;
   dateLine.dir = "auto";
 
   const acceptance = document.createElement("p");
@@ -64,28 +65,31 @@ function createCertificate(config, names, dateValue) {
   const thumbprint = document.createElement("button");
   thumbprint.type = "button";
   thumbprint.className = "simulated-thumbprint";
-  thumbprint.setAttribute("aria-label", config.thumbprintLabel || "Place your thumbprint");
+  thumbprint.setAttribute("aria-label", config.thumbprintLabel || t("games.proposal.thumbprintAria"));
 
   const thumbprintLabel = document.createElement("span");
   thumbprintLabel.className = "thumbprint-label";
-  thumbprintLabel.textContent = config.thumbprintLabel || "Place your thumbprint (press & hold)";
+  thumbprintLabel.textContent = config.thumbprintLabel || t("games.proposal.thumbprintHold");
 
   const stampSeal = document.createElement("div");
   stampSeal.className = "verified-love-seal";
   stampSeal.hidden = true;
-  stampSeal.innerHTML = '<strong>Verified by Love</strong><span></span>';
-  stampSeal.querySelector("span").textContent = config.thumbprintFunnyMessage || "Gawar saale, thumb lagate hain 😂";
+  const sealStrong = document.createElement("strong");
+  sealStrong.textContent = t("games.proposal.verifiedByLove");
+  const sealSpan = document.createElement("span");
+  sealSpan.textContent = config.thumbprintFunnyMessage || "Gawar saale, thumb lagate hain 😂";
+  stampSeal.append(sealStrong, sealSpan);
 
   let holdTimer = null;
   const startHold = () => {
     if (thumbprint.classList.contains("is-pressed")) return;
     thumbprint.classList.add("is-scanning");
-    thumbprintLabel.textContent = "Scanning thumbprint…";
+    thumbprintLabel.textContent = t("games.proposal.scanning");
     holdTimer = window.setTimeout(() => {
       thumbprint.classList.remove("is-scanning");
       thumbprint.classList.add("is-pressed");
       thumbprint.setAttribute("aria-pressed", "true");
-      thumbprintLabel.textContent = "Thumbprint stamped";
+      thumbprintLabel.textContent = t("games.proposal.stamped");
       stampSeal.hidden = false;
       playStampThud();
     }, 750);
@@ -94,7 +98,7 @@ function createCertificate(config, names, dateValue) {
     clearTimeout(holdTimer);
     if (!thumbprint.classList.contains("is-pressed")) {
       thumbprint.classList.remove("is-scanning");
-      thumbprintLabel.textContent = config.thumbprintLabel || "Place your thumbprint (press & hold)";
+      thumbprintLabel.textContent = config.thumbprintLabel || t("games.proposal.thumbprintHold");
     }
   };
 
@@ -121,7 +125,7 @@ function createCertificate(config, names, dateValue) {
 
   const signatures = document.createElement("div");
   signatures.className = "certificate-signatures";
-  signatures.setAttribute("aria-label", "A place for two signatures");
+  signatures.setAttribute("aria-label", t("games.proposal.signaturesAria"));
   [names.first || "With love", names.second || "For always"].forEach((name) => {
     const signature = document.createElement("div");
     signature.className = "certificate-signature";
@@ -137,8 +141,8 @@ function createCertificate(config, names, dateValue) {
   const actions = document.createElement("div");
   actions.className = "certificate-actions-bar";
 
-  const replay = createButton(config.replayLabel || "Replay moment", "editor-reset proposal-replay");
-  const print = createButton(config.printLabel || "Print / Save PDF", "entry-button proposal-print");
+  const replay = createButton(config.replayLabel || t("games.proposal.replay"), "editor-reset proposal-replay");
+  const print = createButton(config.printLabel || t("games.proposal.print"), "entry-button proposal-print");
 
   let printTimeout = null;
   print.addEventListener("click", () => {

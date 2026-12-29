@@ -72,7 +72,7 @@ test('handwritten letter media is exempt from 10-day retention cleanup', async (
   const mockDb = {
     async execute(sql, params) {
       if (sql.includes('SELECT id')) {
-        assert.match(sql, /media_purpose <> 'handwritten_letter'/);
+        assert.match(sql, /media_purpose NOT IN \('handwritten_letter', 'voice_note'\)/);
         return [[
           { id: 'img-old', storage_key: 'images/u1/old.jpg', media_purpose: 'general', category: 'images' },
           { id: 'hw-old', storage_key: 'images/u1/letter.jpg', media_purpose: 'handwritten_letter', category: 'images' },
@@ -94,23 +94,31 @@ test('handwritten letter media is exempt from 10-day retention cleanup', async (
   assert.deepEqual(removedKeys, ['images/u1/old.jpg']);
 });
 
-test('handwritten retention fallback stays safe on pre-migration 015 database', async () => {
+test('handwritten retention fails closed on pre-migration 015 database', async () => {
   let calls = 0;
+  let removed = 0;
   const mockDb = {
     async execute(sql) {
       calls += 1;
-      if (calls === 1 && sql.includes('media_purpose')) {
+      if (sql.includes('media_purpose')) {
         const err = new Error("Unknown column 'media_purpose' in 'field list'");
         err.code = 'ER_BAD_FIELD_ERROR';
         throw err;
       }
-      return [[]];
+      return [[{ id: 'hw-should-survive', storage_key: 'images/u1/letter.jpg', category: 'images' }]];
     },
   };
-  const res = await cleanupExpiredImages({ db: mockDb, storage: { async remove() {} }, now: new Date() });
+  const res = await cleanupExpiredImages({
+    db: mockDb,
+    storage: { async remove() { removed += 1; } },
+    now: new Date(),
+  });
+  assert.equal(res.aborted, true);
+  assert.equal(res.reason, 'MIGRATION_015_REQUIRED');
   assert.equal(res.scanned, 0);
   assert.equal(res.deleted, 0);
-  assert.equal(calls, 2);
+  assert.equal(removed, 0);
+  assert.equal(calls, 1);
 });
 
 test('handwritten letter config normalizes display modes, crop, rotation, and page ordering', () => {

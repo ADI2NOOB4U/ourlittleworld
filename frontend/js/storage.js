@@ -376,7 +376,7 @@ export async function getMediaUrl(id) {
     ? `/api/public/media/${encodeURIComponent(id)}`
     : `/api/media/${encodeURIComponent(id)}`;
   try {
-    const response = await fetch(`${API_BASE}${path}`, { credentials: publicMode ? "omit" : "include" });
+    const response = await fetch(`${API_BASE}${path}`, { credentials: "include" });
     if (!response.ok) return "";
     const url = URL.createObjectURL(await response.blob());
     objectUrlCache.set(id, url);

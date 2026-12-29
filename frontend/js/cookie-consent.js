@@ -3,8 +3,10 @@
  * - Server-verified via /api/consent/cookies (HttpOnly olw_consent cookie + DB record).
  * - Zero optional analytics cookies claimed or loaded.
  * - Zero age verification or DOB prompts.
+ * - Fully localized in English and Hindi via i18n.js.
  */
 import { getApiBase } from "./api-base.js";
+import { t, onLanguageChange } from "./i18n.js";
 
 export const CONSENT_POLICY_VERSION = "2026-12-28";
 const LOCAL_MIRROR_KEY = "olw:cookie-consent-version";
@@ -43,34 +45,33 @@ export async function initCookieConsent() {
   const serverConsented = status?.consented === true;
 
   let backdrop = null;
+  let showingExit = false;
 
   function removePopup() {
     if (backdrop) {
       backdrop.remove();
       backdrop = null;
+      showingExit = false;
     }
   }
 
   function renderExitScreen() {
     if (!backdrop) return;
+    showingExit = true;
     const dialog = backdrop.querySelector(".cc-dialog");
     if (!dialog) return;
     dialog.replaceChildren(
-      createEl("h2", { id: "cc-heading", textContent: "You’re always welcome back" }),
-      createEl("p", {
-        textContent: "Essential cookies were not accepted, so entry to Our Little World is paused. No consent was recorded.",
-      }),
-      createEl("p", {
-        textContent: "You can close this tab or review the policy below if you change your mind.",
-      }),
+      createEl("h2", { id: "cc-heading", textContent: t("cookie.exitHeading") }),
+      createEl("p", { textContent: t("cookie.exitBody1") }),
+      createEl("p", { textContent: t("cookie.exitBody2") }),
       createEl("p", {}, [
-        createEl("a", { className: "cc-link", href: "/cookies.html", textContent: "Read Cookie Policy" }),
+        createEl("a", { className: "cc-link", href: "/cookies.html", textContent: t("cookie.readPolicy") }),
       ]),
       createEl("div", { className: "cc-actions" }, [
         createEl("button", {
           type: "button",
           className: "cc-btn cc-btn-primary",
-          textContent: "Review choices",
+          textContent: t("cookie.reviewChoices"),
           onClick: () => openPopup({ force: true }),
         }),
       ]),
@@ -81,7 +82,7 @@ export async function initCookieConsent() {
     if (backdrop && !force) return;
     removePopup();
 
-    const heading = createEl("h2", { id: "cc-heading", textContent: "Welcome to Our Little World ❤️" });
+    const heading = createEl("h2", { id: "cc-heading", textContent: t("cookie.heading") });
     const statusEl = createEl("p", {
       id: "cc-status",
       className: "cc-status",
@@ -92,7 +93,7 @@ export async function initCookieConsent() {
     const allowBtn = createEl("button", {
       type: "button",
       className: "cc-btn cc-btn-primary",
-      textContent: "Allow and Continue",
+      textContent: t("cookie.allow"),
       onClick: async () => {
         allowBtn.disabled = true;
         statusEl.hidden = true;
@@ -115,8 +116,8 @@ export async function initCookieConsent() {
           removePopup();
         } catch (err) {
           statusEl.textContent = err?.code === "POLICY_VERSION_MISMATCH"
-            ? "Our cookie policy was just updated. Please review and click Allow and Continue again."
-            : (err?.message || "Could not save your choice. Please try again.");
+            ? t("cookie.policyUpdated")
+            : t("cookie.saveError");
           statusEl.hidden = false;
           allowBtn.disabled = false;
         }
@@ -126,7 +127,7 @@ export async function initCookieConsent() {
     const cancelBtn = createEl("button", {
       type: "button",
       className: "cc-btn",
-      textContent: "Cancel and Exit",
+      textContent: t("cookie.cancel"),
       onClick: () => {
         try { window.localStorage.removeItem(LOCAL_MIRROR_KEY); } catch {}
         renderExitScreen();
@@ -140,18 +141,16 @@ export async function initCookieConsent() {
       "aria-labelledby": "cc-heading",
     }, [
       heading,
-      createEl("p", {
-        textContent: "We use strictly essential first-party cookies required for login sessions, CSRF protection, and locked-media security. We do not use optional advertising or tracking cookies.",
-      }),
+      createEl("p", { textContent: t("cookie.intro") }),
       createEl("ul", { className: "cc-list" }, [
-        createEl("li", { textContent: "olw_session — keeps you signed in (opaque Redis ID, 14 days)." }),
-        createEl("li", { textContent: "olw_csrf — protects forms against CSRF attacks (2 hours)." }),
-        createEl("li", { textContent: "olw_wu_<id> — authorizes locked website media after unlock (6 hours)." }),
-        createEl("li", { textContent: "olw_consent — records this consent version and timestamp (1 year)." }),
+        createEl("li", { textContent: t("cookie.sessionDesc") }),
+        createEl("li", { textContent: t("cookie.csrfDesc") }),
+        createEl("li", { textContent: t("cookie.unlockDesc") }),
+        createEl("li", { textContent: t("cookie.consentDesc") }),
       ]),
       createEl("p", {}, [
-        "Learn more in our ",
-        createEl("a", { className: "cc-link", href: "/cookies.html", textContent: "Cookie Policy" }),
+        t("cookie.learnMorePrefix"),
+        createEl("a", { className: "cc-link", href: "/cookies.html", textContent: t("cookie.policyLink") }),
         ".",
       ]),
       statusEl,
@@ -162,6 +161,12 @@ export async function initCookieConsent() {
     document.body.append(backdrop);
     allowBtn.focus();
   }
+
+  onLanguageChange(() => {
+    if (!backdrop) return;
+    if (showingExit) renderExitScreen();
+    else openPopup({ force: true });
+  });
 
   // Footer Cookie Preferences button hook
   document.addEventListener("click", (ev) => {

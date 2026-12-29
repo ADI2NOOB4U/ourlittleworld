@@ -6,6 +6,8 @@
  * relationships without forcing romantic wording.
  */
 
+import { t } from "./i18n.js";
+
 export const RELATIONSHIP_OPTIONS = [
   { id: "girlfriend", label: "My Girlfriend", group: "romantic" },
   { id: "boyfriend", label: "My Boyfriend", group: "romantic" },
@@ -112,6 +114,35 @@ export function getRelationshipDisplayLabel(raw) {
   const cfg = normalizeRelationshipConfig(raw);
   if (cfg.type === "custom" && cfg.customLabel) return cfg.customLabel;
   return getRelationshipOption(cfg.type).label;
+}
+
+const RELATIONSHIP_I18N_KEY = {
+  girlfriend: "relationships.girlfriend",
+  boyfriend: "relationships.boyfriend",
+  partner: "relationships.partner",
+  couple: "relationships.couple",
+  "best-friend": "relationships.bestFriend",
+  bestie: "relationships.bestie",
+  friend: "relationships.friend",
+  mom: "relationships.mom",
+  dad: "relationships.dad",
+  parents: "relationships.parents",
+  grandparents: "relationships.grandparents",
+  sibling: "relationships.sibling",
+  family: "relationships.family",
+  "someone-special": "relationships.someoneSpecial",
+  custom: "relationships.custom",
+};
+
+/**
+ * Returns the localized display label for a relationship preset while never
+ * translating a creator's customLabel text.
+ */
+export function getLocalizedRelationshipLabel(raw) {
+  const cfg = normalizeRelationshipConfig(raw);
+  if (cfg.type === "custom" && cfg.customLabel) return cfg.customLabel;
+  const key = RELATIONSHIP_I18N_KEY[cfg.type] || "relationships.someoneSpecial";
+  return t(key);
 }
 
 export function normalizeRelationshipConfig(raw) {

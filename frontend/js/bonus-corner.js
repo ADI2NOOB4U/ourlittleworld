@@ -149,7 +149,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
 
   const root = el("div", { className: "bc-shell" });
   const header = el("header", { className: "bc-header" }, [
-    el("p", { className: "bc-script-kicker", textContent: "Long-Distance Bonus Corner" }),
+    el("p", { className: "bc-script-kicker", textContent: t("bonusCorner.kicker") }),
     el("h1", { className: "bc-title", textContent: cfg.title }),
     el("p", { className: "bc-subtitle", textContent: cfg.subtitle }),
   ]);
@@ -161,7 +161,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
     { id: "challenges", label: t("bonusCorner.tabs.challenges") },
   ];
 
-  const nav = el("div", { className: "bc-tabs", role: "tablist", "aria-label": "Bonus Corner sections" });
+  const nav = el("div", { className: "bc-tabs", role: "tablist", "aria-label": t("bonusCorner.tabsAria") });
   const body = el("div", { className: "bc-body", role: "tabpanel" });
 
   function renderTabs() {
@@ -211,7 +211,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
           href: safeUrl,
           target: "_blank",
           rel: "noopener noreferrer nofollow",
-          textContent: "Play Together ↗",
+          textContent: t("bonusCorner.playLink"),
         }) : null,
       ]));
     });
@@ -236,14 +236,14 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
         el("button", {
           type: "button",
           className: "bc-btn-primary",
-          textContent: "Pick a random prompt",
+          textContent: t("bonusCorner.pickRandomPrompt"),
           onClick: () => {
-            const pick = pickRandomItem(activeCat.items.map((t, i) => ({ id: i, text: t })));
+            const pick = pickRandomItem(activeCat.items.map((x, i) => ({ id: i, text: x })));
             randomPromptText = pick?.text || "";
             renderBody();
           },
         }),
-        el("span", { className: "bc-meta", textContent: `${activeCat.items.length} prompts in ${activeCat.label}` }),
+        el("span", { className: "bc-meta", textContent: t("bonusCorner.promptsCount", { count: activeCat.items.length, category: activeCat.label }) }),
       ]),
       randomPromptText ? el("p", { className: "bc-featured-prompt", textContent: randomPromptText }) : null,
     ]);
@@ -259,7 +259,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
           el("button", {
             type: "button",
             className: `bc-mini-btn${done ? " is-active" : ""}`,
-            textContent: done ? "✓ Completed" : "Mark done",
+            textContent: done ? t("bonusCorner.completed") : t("bonusCorner.markDone"),
             onClick: () => {
               state.completedPrompts = toggleInList(state.completedPrompts, key);
               persist();
@@ -269,7 +269,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
           el("button", {
             type: "button",
             className: `bc-mini-btn${fav ? " is-active" : ""}`,
-            textContent: fav ? "♥ Saved" : "Save",
+            textContent: fav ? t("bonusCorner.saved") : t("bonusCorner.save"),
             onClick: () => {
               state.favoritePrompts = toggleInList(state.favoritePrompts, key);
               persist();
@@ -281,10 +281,10 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
     });
 
     const quizBox = el("div", { className: "bc-card bc-quiz-box" }, [
-      el("h3", { textContent: "Quick Couple Quiz: This or That" }),
+      el("h3", { textContent: t("bonusCorner.quizHeading") }),
       ...RELATIONSHIP_QUIZZES.map((item) => el("div", { className: "bc-quiz-row" }, [
         el("strong", { textContent: item.q }),
-        el("span", { className: "bc-meta", textContent: `${item.a}  ·  or  ·  ${item.b}` }),
+        el("span", { className: "bc-meta", textContent: `${item.a}  ·  ${t("bonusCorner.orWord")}  ·  ${item.b}` }),
       ])),
     ]);
 
@@ -306,7 +306,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
     const pickedMovie = randomMovieId ? MOVIES.find((m) => m.id === randomMovieId) : null;
 
     const plannerDate = el("input", { type: "date", value: state.moviePlan?.date || "" });
-    const plannerSnack = el("input", { type: "text", placeholder: "Snacks, tea, blanket notes…" });
+    const plannerSnack = el("input", { type: "text", placeholder: t("bonusCorner.snackPlaceholder") });
     plannerSnack.value = state.moviePlan?.snack || "";
     plannerDate.addEventListener("change", () => { state.moviePlan.date = plannerDate.value; persist(); });
     plannerSnack.addEventListener("input", () => { state.moviePlan.snack = plannerSnack.value; persist(); });
@@ -316,7 +316,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
         el("button", {
           type: "button",
           className: "bc-btn-primary",
-          textContent: "Random Movie Picker",
+          textContent: t("bonusCorner.randomMovie"),
           onClick: () => {
             const pick = pickRandomItem(filtered, randomMovieId);
             randomMovieId = pick?.id || null;
@@ -325,16 +325,16 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
         }),
         el("span", {
           className: "bc-meta",
-          textContent: `${state.wantToWatch.length} Want to Watch · ${state.watched.length} Watched`,
+          textContent: t("bonusCorner.movieCounts", { want: state.wantToWatch.length, watched: state.watched.length }),
         }),
       ]),
       pickedMovie ? el("p", {
         className: "bc-featured-prompt",
-        textContent: `Tonight's pick: ${pickedMovie.title} (${pickedMovie.year}) — ${pickedMovie.genre}`,
+        textContent: t("bonusCorner.tonightPick", { title: pickedMovie.title, year: pickedMovie.year, genre: pickedMovie.genre }),
       }) : null,
       el("div", { className: "bc-planner-row" }, [
-        el("label", {}, ["Movie night date", plannerDate]),
-        el("label", {}, ["Snack & cozy plan", plannerSnack]),
+        el("label", {}, [t("bonusCorner.movieDateLabel"), plannerDate]),
+        el("label", {}, [t("bonusCorner.movieSnackLabel"), plannerSnack]),
       ]),
     ]);
 
@@ -344,7 +344,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
       const watched = state.watched.includes(movie.id);
       const safeSearch = sanitizeExternalHttpsUrl(movie.searchUrl);
 
-      const noteInput = el("input", { type: "text", placeholder: "Add a personal note or rating…" });
+      const noteInput = el("input", { type: "text", placeholder: t("bonusCorner.movieNotePlaceholder") });
       noteInput.value = state.movieNotes[movie.id] || "";
       noteInput.addEventListener("input", () => {
         state.movieNotes[movie.id] = noteInput.value;
@@ -364,7 +364,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
           el("button", {
             type: "button",
             className: `bc-mini-btn${want ? " is-active" : ""}`,
-            textContent: want ? "★ Want to Watch" : "Want to Watch",
+            textContent: want ? `★ ${t("bonusCorner.wantToWatch")}` : t("bonusCorner.wantToWatch"),
             onClick: () => {
               state.wantToWatch = toggleInList(state.wantToWatch, movie.id);
               persist();
@@ -374,7 +374,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
           el("button", {
             type: "button",
             className: `bc-mini-btn${watched ? " is-active" : ""}`,
-            textContent: watched ? "✓ Watched" : "Mark watched",
+            textContent: watched ? `✓ ${t("bonusCorner.watched")}` : t("bonusCorner.markWatched"),
             onClick: () => {
               state.watched = toggleInList(state.watched, movie.id);
               persist();
@@ -386,7 +386,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
             href: safeSearch,
             target: "_blank",
             rel: "noopener noreferrer nofollow",
-            textContent: "Where to watch ↗",
+            textContent: t("bonusCorner.whereToWatch"),
           }) : null,
         ]),
         noteInput,
@@ -395,7 +395,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
 
     const noteDisclaimer = el("p", {
       className: "bc-meta",
-      textContent: "Streaming availability varies by country. Links open legal availability searches—no films are hosted here.",
+      textContent: t("bonusCorner.streamingDisclaimer"),
     });
 
     return el("div", { className: "bc-section" }, [chips, topTools, grid, noteDisclaimer]);
@@ -423,7 +423,10 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
       el("p", { textContent: currentActivity.instructions }),
       el("p", {
         className: "bc-meta",
-        textContent: `Estimated: ${currentActivity.duration} · ${currentActivity.videoCall ? "Video call suggested" : "Can be done over text/voice notes"}`,
+        textContent: t("bonusCorner.estimatedDuration", {
+          duration: currentActivity.duration,
+          mode: currentActivity.videoCall ? t("bonusCorner.modeVideoCall") : t("bonusCorner.modeTextVoice"),
+        }),
       }),
       el("div", { className: "bc-prompt-actions" }, [
         el("button", {
@@ -451,7 +454,7 @@ export function initBonusCorner({ mount, config = {}, websiteKey = "default" } =
 
     const favSection = state.favoriteActivities.length
       ? el("div", { className: "bc-card" }, [
-        el("h3", { textContent: "Saved favourite activities" }),
+        el("h3", { textContent: t("bonusCorner.savedActivitiesHeading") }),
         ...state.favoriteActivities
           .map((id) => COUPLE_ACTIVITIES.find((a) => a.id === id))
           .filter(Boolean)

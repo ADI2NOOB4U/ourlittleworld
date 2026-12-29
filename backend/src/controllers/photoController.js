@@ -1,4 +1,5 @@
 import { findWebsiteByOwner, findPublishedWebsiteBySlug } from '../models/websiteModel.js';
+import { unlockCookieName, verifyPreviewUnlock } from '../services/previewUnlockService.js';
 import { findOwnedMediaForWebsite } from '../models/mediaModel.js';
 import {
   createPhoto,
@@ -132,7 +133,12 @@ export async function listPublic(req, res, next) {
       return res.status(404).json({ error: 'PUBLIC_WEBSITE_NOT_FOUND', message: 'This published website is unavailable' });
     }
     if (website.preview_password_enabled && website.preview_password_hash) {
-      return res.status(403).json({ error: 'PASSWORD_REQUIRED', message: 'Unlock this website to view its gallery' });
+      const token = req.cookies?.[unlockCookieName(website.id)];
+      const authorized = await verifyPreviewUnlock(website.id, token);
+      res.set('Cache-Control', 'private, no-store');
+      if (!authorized) {
+        return res.status(403).json({ error: 'PASSWORD_REQUIRED', message: 'Unlock this website to view its gallery' });
+      }
     }
     const photos = await listPublishedPhotosByWebsite(website.id, {
       collection: req.query.collection || null,

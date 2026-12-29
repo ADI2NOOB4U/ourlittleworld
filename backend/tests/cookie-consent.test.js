@@ -80,10 +80,10 @@ test('cookie popup and legal pages match requirements with zero 18+ or age-gate 
     fs.readFile(new URL('../../frontend/index.html', import.meta.url), 'utf8'),
   ]);
 
-  assert.match(popupJs, /Welcome to Our Little World ❤️/);
-  assert.match(popupJs, /Allow and Continue/);
-  assert.match(popupJs, /Cancel and Exit/);
-  assert.match(popupJs, /No consent was recorded/);
+  assert.match(popupJs, /t\("cookie\.heading"\)/);
+  assert.match(popupJs, /t\("cookie\.allow"\)/);
+  assert.match(popupJs, /t\("cookie\.cancel"\)/);
+  assert.match(popupJs, /t\("cookie\.exitBody1"\)/);
 
   for (const name of ['olw_session', 'olw_csrf', 'olw_wu_', 'olw_consent']) {
     assert.ok(cookiesHtml.includes(name), `cookies.html missing ${name}`);

@@ -151,7 +151,7 @@ export function renderVoiceNotesPlayer({ mount, config = {}, getMediaUrl } = {})
   mount.hidden = false;
 
   const header = el("header", { className: "vn-header" }, [
-    el("p", { className: "vn-eyebrow", textContent: "Voice keepsakes" }),
+    el("p", { className: "vn-eyebrow", textContent: t("voiceNotes.eyebrow") }),
     el("h1", { textContent: cfg.title }),
     el("p", { className: "vn-subtitle", textContent: cfg.subtitle }),
   ]);
@@ -178,7 +178,7 @@ export function renderVoiceNotesPlayer({ mount, config = {}, getMediaUrl } = {})
       min: "0",
       max: String(note.durationSec || 100),
       step: "0.1",
-      "aria-label": `Seek ${note.title}`,
+      "aria-label": t("voiceNotes.seekLabel", { title: note.title }),
     });
     progress.value = "0";
 
@@ -199,8 +199,8 @@ export function renderVoiceNotesPlayer({ mount, config = {}, getMediaUrl } = {})
       timeLabel.textContent = `${formatDuration(audio.currentTime)} / ${formatDuration(total)}`;
     });
     audio.addEventListener("ended", () => {
-      playBtn.textContent = "▶ Play";
-      playBtn.setAttribute("aria-label", `Play ${note.title}`);
+      playBtn.textContent = `▶ ${t("voiceNotes.play")}`;
+      playBtn.setAttribute("aria-label", `${t("voiceNotes.play")} ${note.title}`);
     });
     progress.addEventListener("input", () => {
       if (Number.isFinite(audio.duration)) audio.currentTime = Number(progress.value);
@@ -209,20 +209,20 @@ export function renderVoiceNotesPlayer({ mount, config = {}, getMediaUrl } = {})
     playBtn.addEventListener("click", async () => {
       if (!audio.paused) {
         audio.pause();
-        playBtn.textContent = "▶ Play";
-        playBtn.setAttribute("aria-label", `Play ${note.title}`);
+        playBtn.textContent = `▶ ${t("voiceNotes.play")}`;
+        playBtn.setAttribute("aria-label", `${t("voiceNotes.play")} ${note.title}`);
         return;
       }
       if (activeAudio && activeAudio !== audio) {
         activeAudio.pause();
-        if (activeBtn) activeBtn.textContent = "▶ Play";
+        if (activeBtn) activeBtn.textContent = `▶ ${t("voiceNotes.play")}`;
       }
       if (!loadedUrl && getMediaUrl) {
         playBtn.disabled = true;
         const url = await getMediaUrl(note.mediaId).catch(() => null);
         playBtn.disabled = false;
         if (!url) {
-          timeLabel.textContent = "Audio unavailable";
+          timeLabel.textContent = t("voiceNotes.audioUnavailable");
           return;
         }
         audio.src = url;
@@ -232,10 +232,10 @@ export function renderVoiceNotesPlayer({ mount, config = {}, getMediaUrl } = {})
         await audio.play();
         activeAudio = audio;
         activeBtn = playBtn;
-        playBtn.textContent = "⏸ Pause";
-        playBtn.setAttribute("aria-label", `Pause ${note.title}`);
+        playBtn.textContent = `⏸ ${t("voiceNotes.pausePlayback")}`;
+        playBtn.setAttribute("aria-label", `${t("voiceNotes.pausePlayback")} ${note.title}`);
       } catch {
-        timeLabel.textContent = "Playback failed";
+        timeLabel.textContent = t("voiceNotes.playbackFailed");
       }
     });
 
@@ -258,8 +258,8 @@ export function renderVoiceNotesPlayer({ mount, config = {}, getMediaUrl } = {})
   });
 
   const reportLink = el("p", { className: "vn-report-note" }, [
-    "Hearing a voice shared without permission? ",
-    el("a", { href: "/content-rules.html#report-audio", textContent: "Report this recording" }),
+    t("voiceNotes.reportPrompt"),
+    el("a", { href: "/content-rules.html#report-audio", textContent: t("voiceNotes.reportUnauthorized") }),
     ".",
   ]);
 
@@ -295,7 +295,7 @@ export function createVoiceNotesEditorSection({
   let replacingIndex = -1;
 
   const statusEl = el("p", { className: "vn-status", role: "status", "aria-live": "polite" });
-  const recBadge = el("span", { className: "vn-rec-indicator", hidden: true, textContent: "● Recording" });
+  const recBadge = el("span", { className: "vn-rec-indicator", hidden: true, textContent: t("voiceNotes.recordingBadge") });
   const timerEl = el("span", { className: "vn-timer", textContent: `00:00 / ${formatDuration(voiceNotes.maxDurationSec)}` });
   const previewWrap = el("div", { className: "vn-preview-wrap", hidden: true });
   const previewAudio = el("audio", { controls: true, preload: "metadata" });
@@ -307,7 +307,7 @@ export function createVoiceNotesEditorSection({
 
   const titleInput = el("input", { type: "text", placeholder: suggestedTitle });
   titleInput.value = suggestedTitle;
-  const captionInput = el("input", { type: "text", placeholder: "Short caption or context (optional)…" });
+  const captionInput = el("input", { type: "text", placeholder: t("voiceNotes.captionPlaceholder") });
   const dateInput = el("input", { type: "date" });
   dateInput.value = new Date().toISOString().slice(0, 10);
 
@@ -360,14 +360,14 @@ export function createVoiceNotesEditorSection({
   async function startRecording() {
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       replacingIndex = -1;
-      statusEl.textContent = "Voice recording is not supported in this browser. Try the latest Chrome, Edge, Firefox, or Safari.";
+      statusEl.textContent = t("voiceNotes.micNotSupported");
       return;
     }
     releasePendingPreview();
     chunks = [];
     elapsedSec = 0;
     timerEl.textContent = `00:00 / ${formatDuration(voiceNotes.maxDurationSec)}`;
-    statusEl.textContent = "Requesting microphone permission…";
+    statusEl.textContent = t("voiceNotes.micRequesting");
 
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -375,7 +375,7 @@ export function createVoiceNotesEditorSection({
       replacingIndex = -1;
       statusEl.textContent = err?.name === "NotAllowedError"
         ? t("voiceNotes.micDenied")
-        : "Could not access a microphone on this device.";
+        : t("voiceNotes.micUnavailable");
       return;
     }
 
@@ -398,9 +398,9 @@ export function createVoiceNotesEditorSection({
         pendingUrl = URL.createObjectURL(pendingBlob);
         previewAudio.src = pendingUrl;
         previewWrap.hidden = false;
-        statusEl.textContent = "Recording ready. Listen to your preview, then confirm permission and click Save.";
+        statusEl.textContent = t("voiceNotes.readyPreview");
       } else {
-        statusEl.textContent = "Recording was empty. Please try again.";
+        statusEl.textContent = t("voiceNotes.emptyRecording");
       }
       resetControls();
     });
@@ -414,14 +414,14 @@ export function createVoiceNotesEditorSection({
     retakeBtn.hidden = true;
     discardBtn.hidden = true;
     saveBtn.hidden = true;
-    statusEl.textContent = "Recording in progress…";
+    statusEl.textContent = t("voiceNotes.recordingProgress");
 
     timerId = window.setInterval(() => {
       if (recorder?.state !== "recording") return;
       elapsedSec += 1;
       timerEl.textContent = `${formatDuration(elapsedSec)} / ${formatDuration(voiceNotes.maxDurationSec)}`;
       if (elapsedSec >= voiceNotes.maxDurationSec) {
-        statusEl.textContent = "Maximum recording duration reached.";
+        statusEl.textContent = t("voiceNotes.maxDurationReached");
         recorder.stop();
       }
     }, 1000);
@@ -434,7 +434,7 @@ export function createVoiceNotesEditorSection({
       recBadge.hidden = true;
       pauseBtn.hidden = true;
       resumeBtn.hidden = false;
-      statusEl.textContent = "Recording paused.";
+      statusEl.textContent = t("voiceNotes.recordingPaused");
     }
   });
   resumeBtn.addEventListener("click", () => {
@@ -443,7 +443,7 @@ export function createVoiceNotesEditorSection({
       recBadge.hidden = false;
       pauseBtn.hidden = false;
       resumeBtn.hidden = true;
-      statusEl.textContent = "Recording resumed…";
+      statusEl.textContent = t("voiceNotes.recordingResumed");
     }
   });
   stopBtn.addEventListener("click", () => {
@@ -460,27 +460,27 @@ export function createVoiceNotesEditorSection({
     replacingIndex = -1;
     consentCheck.checked = false;
     timerEl.textContent = `00:00 / ${formatDuration(voiceNotes.maxDurationSec)}`;
-    statusEl.textContent = "Recording discarded. Microphone released.";
+    statusEl.textContent = t("voiceNotes.recordingDiscarded");
     resetControls();
   });
 
   saveBtn.addEventListener("click", async () => {
     if (!pendingBlob) return;
     if (!websiteId) {
-      statusEl.textContent = "Please save this website before uploading a voice note.";
+      statusEl.textContent = t("voiceNotes.saveSiteFirst");
       return;
     }
     if (!consentCheck.checked) {
-      statusEl.textContent = "Please check the permission confirmation box before saving.";
+      statusEl.textContent = t("voiceNotes.consentRequired");
       consentCheck.focus();
       return;
     }
     if (pendingBlob.size > MAX_VOICE_NOTE_BYTES) {
-      statusEl.textContent = "Recording exceeds the 25 MB upload limit.";
+      statusEl.textContent = t("voiceNotes.tooLarge");
       return;
     }
     saveBtn.disabled = true;
-    statusEl.textContent = "Uploading voice note securely…";
+    statusEl.textContent = t("voiceNotes.uploading");
     try {
       const saved = await uploadVoiceNote(websiteId, pendingBlob);
       const entry = {
@@ -505,12 +505,12 @@ export function createVoiceNotesEditorSection({
       releasePendingPreview();
       consentCheck.checked = false;
       captionInput.value = "";
-      statusEl.textContent = "Voice note saved privately to this website.";
+      statusEl.textContent = t("voiceNotes.savedPrivate");
       resetControls();
       onChange?.();
       renderList();
     } catch (err) {
-      statusEl.textContent = err?.message || "Upload failed. No duplicate record was saved.";
+      statusEl.textContent = err?.message || t("voiceNotes.uploadFailed");
     } finally {
       saveBtn.disabled = false;
     }
@@ -519,7 +519,7 @@ export function createVoiceNotesEditorSection({
   function renderList() {
     listWrap.replaceChildren();
     if (!voiceNotes.items.length) {
-      listWrap.append(el("p", { className: "field-hint", textContent: "No voice notes recorded yet." }));
+      listWrap.append(el("p", { className: "field-hint", textContent: t("voiceNotes.emptyList") }));
       return;
     }
     voiceNotes.items.forEach((note, index) => {
@@ -533,7 +533,7 @@ export function createVoiceNotesEditorSection({
 
       listWrap.append(el("div", { className: "vn-editor-item" }, [
         editTitle,
-        el("small", { className: "field-hint", textContent: `${note.recordedDate || "Undated"} · ${formatDuration(note.durationSec)}` }),
+        el("small", { className: "field-hint", textContent: `${note.recordedDate || t("voiceNotes.undated")} · ${formatDuration(note.durationSec)}` }),
         miniAudio,
         el("div", { className: "vn-editor-actions" }, [
           el("button", {
@@ -541,7 +541,7 @@ export function createVoiceNotesEditorSection({
             className: "btn-ghost",
             textContent: "↑",
             disabled: index === 0,
-            "aria-label": "Move voice note up",
+            "aria-label": t("voiceNotes.moveUpAria"),
             onClick: () => {
               voiceNotes.items = reorderVoiceNotes(voiceNotes.items, index, index - 1);
               onChange?.();
@@ -553,7 +553,7 @@ export function createVoiceNotesEditorSection({
             className: "btn-ghost",
             textContent: "↓",
             disabled: index === voiceNotes.items.length - 1,
-            "aria-label": "Move voice note down",
+            "aria-label": t("voiceNotes.moveDownAria"),
             onClick: () => {
               voiceNotes.items = reorderVoiceNotes(voiceNotes.items, index, index + 1);
               onChange?.();
@@ -563,7 +563,7 @@ export function createVoiceNotesEditorSection({
           el("button", {
             type: "button",
             className: "btn-ghost",
-            textContent: "Replace",
+            textContent: t("voiceNotes.replaceBtn"),
             onClick: () => {
               replacingIndex = index;
               titleInput.value = note.title || suggestedTitle;
@@ -574,9 +574,9 @@ export function createVoiceNotesEditorSection({
           el("button", {
             type: "button",
             className: "btn-ghost",
-            textContent: "Delete",
+            textContent: t("voiceNotes.deleteBtn"),
             onClick: async () => {
-              if (!window.confirm(`Delete voice note "${note.title}"?`)) return;
+              if (!window.confirm(t("voiceNotes.confirmDelete", { title: note.title }))) return;
               const removed = voiceNotes.items.splice(index, 1)[0];
               onChange?.();
               renderList();
@@ -601,25 +601,25 @@ export function createVoiceNotesEditorSection({
   renderList();
 
   const root = el("div", { className: "vn-editor-shell" }, [
-    el("h3", { textContent: "Voice Notes" }),
-    el("p", { className: "field-hint", textContent: "Some memories deserve to be heard, not just remembered. Microphone access is only requested when you click Start Recording." }),
+    el("h3", { textContent: t("voiceNotes.heading") }),
+    el("p", { className: "field-hint", textContent: t("voiceNotes.editorIntro") }),
     el("div", { className: "vn-privacy-notice" }, [
-      el("p", { textContent: "Audio stays locally in your browser until you click Save. Saved recordings are stored privately for this website (not subject to the 10-day image expiry) and kept until you delete the note, website, or account." }),
-      el("p", { textContent: "No voice cloning, AI generation, speaker identification, or automatic transcription is performed." }),
+      el("p", { textContent: t("voiceNotes.privacyLocal") }),
+      el("p", { textContent: t("voiceNotes.privacyNoAi") }),
     ]),
     el("div", { className: "vn-recorder-bar" }, [recBadge, timerEl]),
     el("div", { className: "vn-btn-row" }, [startBtn, pauseBtn, resumeBtn, stopBtn, retakeBtn, discardBtn, saveBtn]),
     previewWrap,
-    el("div", { className: "form-field" }, [el("label", { textContent: "Voice note title" }), titleInput]),
-    el("div", { className: "form-field" }, [el("label", { textContent: "Caption (optional)" }), captionInput]),
-    el("div", { className: "form-field" }, [el("label", { textContent: "Recording date" }), dateInput]),
+    el("div", { className: "form-field" }, [el("label", { textContent: t("voiceNotes.titleLabel") }), titleInput]),
+    el("div", { className: "form-field" }, [el("label", { textContent: t("voiceNotes.captionLabel") }), captionInput]),
+    el("div", { className: "form-field" }, [el("label", { textContent: t("voiceNotes.dateLabel") }), dateInput]),
     el("label", { className: "vn-consent-label" }, [
       consentCheck,
-      el("span", { textContent: VOICE_NOTE_CONSENT_TEXT }),
+      el("span", { textContent: t("voiceNotes.consentText") }),
     ]),
     el("small", { className: "field-hint" }, [
-      "Separate from cookie consent. ",
-      el("a", { href: "/content-rules.html#report-audio", target: "_blank", rel: "noopener noreferrer", textContent: "Report unauthorized audio" }),
+      t("voiceNotes.separateConsent"),
+      el("a", { href: "/content-rules.html#report-audio", target: "_blank", rel: "noopener noreferrer", textContent: t("voiceNotes.reportAudioLink") }),
     ]),
     statusEl,
     listWrap,

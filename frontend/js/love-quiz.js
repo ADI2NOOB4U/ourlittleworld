@@ -1,4 +1,5 @@
 import { playSoftChime } from "./sfx.js";
+import { t } from "./i18n.js";
 
 const states = new Map();
 
@@ -18,7 +19,9 @@ export function initLoveQuiz({ websiteKey, config, mount }) {
     mount.replaceChildren();
     const box = document.createElement("div");
     box.className = "gallery-empty";
-    box.innerHTML = "<p>No quiz questions added yet. Add your own questions in Creator Studio → Games.</p>";
+    const p = document.createElement("p");
+    p.textContent = t("games.loveQuiz.empty");
+    box.append(p);
     mount.append(box);
   }
 
@@ -29,18 +32,18 @@ export function initLoveQuiz({ websiteKey, config, mount }) {
 
     const eyebrow = document.createElement("p");
     eyebrow.className = "eyebrow";
-    eyebrow.textContent = "Quiz complete";
+    eyebrow.textContent = t("games.loveQuiz.complete");
 
     const scoreHeading = document.createElement("h2");
-    scoreHeading.textContent = `${state.score} out of ${questions.length}`;
+    scoreHeading.textContent = t("games.loveQuiz.outOf", { score: state.score, total: questions.length });
 
     const msg = document.createElement("p");
-    msg.textContent = config?.successMessage || "You really do notice all the little things about us.";
+    msg.textContent = config?.successMessage || t("games.loveQuiz.defaultSuccess");
 
     const replay = document.createElement("button");
     replay.type = "button";
     replay.className = "entry-button";
-    replay.textContent = "Play again";
+    replay.textContent = t("games.loveQuiz.playAgain");
     replay.addEventListener("click", () => {
       state.index = 0;
       state.score = 0;
@@ -74,9 +77,9 @@ export function initLoveQuiz({ websiteKey, config, mount }) {
     bar.className = "memory-status";
     const prog = document.createElement("span");
     prog.className = "memory-moves";
-    prog.textContent = `Question ${state.index + 1} of ${questions.length}`;
+    prog.textContent = t("games.loveQuiz.questionOf", { current: state.index + 1, total: questions.length });
     const scoreEl = document.createElement("span");
-    scoreEl.textContent = `Score: ${state.score}`;
+    scoreEl.textContent = t("games.loveQuiz.score", { score: state.score });
     bar.append(prog, scoreEl);
 
     const card = document.createElement("div");
@@ -89,7 +92,7 @@ export function initLoveQuiz({ websiteKey, config, mount }) {
     const opts = document.createElement("div");
     opts.className = "quiz-options";
     opts.setAttribute("role", "group");
-    opts.setAttribute("aria-label", "Answer choices");
+    opts.setAttribute("aria-label", t("games.loveQuiz.optionsAria"));
 
     const feedback = document.createElement("p");
     feedback.className = "quiz-feedback";
@@ -98,7 +101,7 @@ export function initLoveQuiz({ websiteKey, config, mount }) {
     const nextBtn = document.createElement("button");
     nextBtn.type = "button";
     nextBtn.className = "entry-button quiz-next";
-    nextBtn.textContent = state.index === questions.length - 1 ? "See result" : "Next question";
+    nextBtn.textContent = state.index === questions.length - 1 ? t("games.loveQuiz.seeResult") : t("games.loveQuiz.nextQuestion");
     nextBtn.hidden = !state.answered;
 
     q.options.forEach((optText, idx) => {
@@ -122,16 +125,16 @@ export function initLoveQuiz({ websiteKey, config, mount }) {
         if (isCorrect) {
           state.score += 1;
           playSoftChime();
-          feedback.textContent = "Spot on.";
+          feedback.textContent = t("games.loveQuiz.correct");
         } else {
-          feedback.textContent = `Close—the answer was "${q.options[Number(q.correctIndex)] || ""}".`;
+          feedback.textContent = t("games.loveQuiz.wrong", { answer: q.options[Number(q.correctIndex)] || "" });
         }
         opts.querySelectorAll("button").forEach((b, bIdx) => {
           b.disabled = true;
           if (bIdx === Number(q.correctIndex)) b.classList.add("is-correct");
           else if (bIdx === idx) b.classList.add("is-wrong");
         });
-        scoreEl.textContent = `Score: ${state.score}`;
+        scoreEl.textContent = t("games.loveQuiz.score", { score: state.score });
         nextBtn.hidden = false;
         nextBtn.focus();
       });

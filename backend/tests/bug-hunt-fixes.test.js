@@ -26,7 +26,7 @@ test('bug-hunt regressions: all image URLs sanitized, admin post-action refresh 
   // 4. cookie-consent updates activeVersion on POLICY_VERSION_MISMATCH and displays inline retry message
   assert.match(consentSrc, /if \(errBody\?\.policyVersion\) activeVersion = errBody\.policyVersion;/);
   assert.match(consentSrc, /err\?\.code === "POLICY_VERSION_MISMATCH"/);
-  assert.match(consentSrc, /Our cookie policy was just updated\. Please review and click Allow and Continue again\./);
+  assert.match(consentSrc, /t\("cookie\.policyUpdated"\)/);
   assert.match(consentSrc, /id: "cc-status"/);
 });
 

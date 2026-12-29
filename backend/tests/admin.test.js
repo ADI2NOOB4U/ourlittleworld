@@ -74,7 +74,7 @@ test('admin API enforces 401 unauthenticated, 403 ordinary user, and 200 admin w
       return [[{ id: 'u-norm', username: 'User', email: 'user@example.com', email_verified: 1, account_status: 'active' }]];
     }
     if (q.includes('SELECT COUNT(*) AS total FROM users')) return [[{ total: 1 }]];
-    if (q.includes('FROM users') && q.includes('LIMIT ? OFFSET ?')) {
+    if (q.includes('FROM users') && /LIMIT \d+ OFFSET \d+/.test(q)) {
       return [[{
         id: 'u-norm',
         username: 'User',

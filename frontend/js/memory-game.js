@@ -1,4 +1,5 @@
 import { getMediaUrl } from "./storage.js";
+import { t } from "./i18n.js";
 
 const states = new Map();
 
@@ -132,7 +133,7 @@ export function initMemoryGame({ websiteKey, config, mount }) {
     reveal.className = "memory-reveal";
 
     const heading = document.createElement("h2");
-    heading.textContent = state.skipped ? "A little shortcut" : "All pairs found";
+    heading.textContent = state.skipped ? t("games.memoryMatch.shortcut") : t("games.memoryMatch.allFound");
 
     const message = document.createElement("p");
     message.textContent = config.revealMessage;
@@ -140,7 +141,7 @@ export function initMemoryGame({ websiteKey, config, mount }) {
     const restart = document.createElement("button");
     restart.className = "entry-button";
     restart.type = "button";
-    restart.textContent = "Restart";
+    restart.textContent = t("games.memoryMatch.restart");
 
     restart.addEventListener("click", () => restartGame());
     reveal.append(heading, message, restart);
@@ -160,7 +161,7 @@ export function initMemoryGame({ websiteKey, config, mount }) {
 
     const moves = document.createElement("span");
     moves.className = "memory-moves";
-    moves.textContent = `${state.moves} ${state.moves === 1 ? "move" : "moves"}`;
+    moves.textContent = t("games.memoryMatch.moves", { count: state.moves });
 
     const actions = document.createElement("div");
     actions.className = "memory-actions";
@@ -168,19 +169,19 @@ export function initMemoryGame({ websiteKey, config, mount }) {
     const restart = document.createElement("button");
     restart.className = "editor-reset";
     restart.type = "button";
-    restart.textContent = "Restart";
+    restart.textContent = t("games.memoryMatch.restart");
 
     const skip = document.createElement("button");
     skip.className = "editor-reset";
     skip.type = "button";
-    skip.textContent = "Skip";
+    skip.textContent = t("games.memoryMatch.skip");
 
     actions.append(restart, skip);
     status.append(moves, actions);
 
     const board = document.createElement("div");
     board.className = "memory-board";
-    board.setAttribute("aria-label", "Memory Match card grid");
+    board.setAttribute("aria-label", t("games.memoryMatch.gridAria"));
 
     state.deck.forEach((item, index) => {
       const card = document.createElement("button");
@@ -189,7 +190,7 @@ export function initMemoryGame({ websiteKey, config, mount }) {
       card.style.setProperty("--card-index", index);
       card.dataset.cardId = item.cardId;
       card.dataset.artId = item.id;
-      card.setAttribute("aria-label", "Hidden memory card");
+      card.setAttribute("aria-label", t("games.memoryMatch.hiddenCard"));
 
       const inner = document.createElement("span");
       inner.className = "memory-card-inner";
@@ -208,7 +209,7 @@ export function initMemoryGame({ websiteKey, config, mount }) {
       if (state.matched.has(item.id)) {
         card.className += " is-matched";
         card.disabled = true;
-        card.setAttribute("aria-label", `${item.label} matched`);
+        card.setAttribute("aria-label", t("games.memoryMatch.matched", { label: item.label }));
       } else if (state.flipped.includes(item.cardId)) {
         card.className += " is-flipped";
         card.setAttribute("aria-label", item.label);
@@ -252,7 +253,7 @@ export function initMemoryGame({ websiteKey, config, mount }) {
       mount.querySelectorAll(`.memory-card[data-art-id="${item.id}"]`).forEach((matchedCard) => {
         matchedCard.classList.add("is-matched");
         matchedCard.disabled = true;
-        matchedCard.setAttribute("aria-label", `${item.label} matched`);
+        matchedCard.setAttribute("aria-label", t("games.memoryMatch.matched", { label: item.label }));
       });
 
       state.locked = false;
@@ -276,7 +277,7 @@ export function initMemoryGame({ websiteKey, config, mount }) {
 
   function renderStatusOnly() {
     const moves = mount.querySelector(".memory-moves");
-    if (moves) moves.textContent = `${state.moves} ${state.moves === 1 ? "move" : "moves"}`;
+    if (moves) moves.textContent = t("games.memoryMatch.moves", { count: state.moves });
   }
 
   function restartGame() {

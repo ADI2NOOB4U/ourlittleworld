@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/social/share-og-1200x630.png" alt="Our Little World: make a little world for someone you love" width="100%">
+<img src="frontend/assets/social/share-og-1200x630.png" alt="Our Little World: make a little world for someone you love" width="100%">
 
 # Our Little World
 
@@ -41,43 +41,31 @@ soundtracks, games and hand-built animation, written in vanilla HTML, CSS and Ja
 - [API and database](#api-and-database)
 - [Security and privacy](#security-and-privacy)
 - [Engineering highlights](#engineering-highlights)
-- [Roadmap](#roadmap)
 - [Contributing](#contributing)
+- [Technical Documentation](#technical-documentation)
 - [License and acknowledgements](#license-and-acknowledgements)
 
 ---
 
 ## Live application
 
-> [!NOTE]
-> The project is not yet deployed. Replace the placeholders below when it is.
-
 | | |
 |---|---|
-| **Live demo** | `[ LIVE DEMO — ADD DEPLOYMENT URL ]` |
-| **Production website** | `[ PRODUCTION WEBSITE URL ]` |
-| **Demo video** | `[ PROJECT DEMO VIDEO URL ]` |
-| **Screenshots** | `[ SCREENSHOTS DIRECTORY ]` (suggested: `docs/screenshots/`) |
+| **Live demo & website** | [https://ourlittleworld.adityasam2007.workers.dev](https://ourlittleworld.adityasam2007.workers.dev) |
+| **Backend API** | [https://ourlittleworld-api.onrender.com/api/health](https://ourlittleworld-api.onrender.com/api/health) |
+| **Demo video** | Not yet recorded (no video or GIF asset is bundled in this repository yet). |
+| **Screenshots** | [`frontend/assets/screenshots/`](frontend/assets/screenshots/) |
 
 ### Preview
 
-| View | Screenshot | Motion |
-|---|---|---|
-| Homepage | *coming soon* | *GIF: scroll film* |
-| Creator dashboard | *coming soon* | |
-| Website editor | *coming soon* | *GIF: live preview while typing* |
-| Recipient experience | *coming soon* | *GIF: breaking the wax seal* |
-| Mobile | *coming soon* | *GIF: heart to rose* |
-
-<!-- After adding the files, delete the table above and remove these comment markers.
 <p align="center">
-  <img src="docs/screenshots/homepage.png" alt="Homepage" width="49%">
-  <img src="docs/screenshots/dashboard.png" alt="Creator dashboard" width="49%">
-  <img src="docs/screenshots/editor.png" alt="Website editor" width="49%">
-  <img src="docs/screenshots/recipient-entry.png" alt="Recipient entry screen" width="49%">
-  <img src="docs/screenshots/mobile.png" alt="Mobile view" width="30%">
+  <img src="frontend/assets/screenshots/homepage.png" alt="Our Little World landing page" width="49%">
+  <img src="frontend/assets/screenshots/creator-dashboard.png" alt="Creator dashboard" width="49%">
+  <img src="frontend/assets/screenshots/website-editor.png" alt="Website editor" width="49%">
+  <img src="frontend/assets/screenshots/recipient-experience.png" alt="Recipient experience" width="49%">
+  <img src="frontend/assets/screenshots/recipient-entry.png" alt="Recipient entry screen" width="49%">
+  <img src="frontend/assets/screenshots/mobile-homepage.png" alt="Mobile view" width="30%">
 </p>
--->
 
 ---
 
@@ -94,7 +82,7 @@ A love letter in a chat thread gets buried. **Our Little World** gives it a plac
 3. Copy a share link. The website's content travels inside the link itself.
 
 > [!IMPORTANT]
-> **Current scope.** The backend handles **accounts and sessions only**. Website drafts and uploaded media live in the creator's browser. Text, settings and external media URLs travel in a share link; **uploaded photos and audio do not**. Server-side publishing is on the [roadmap](#roadmap).
+> **Current scope.** The platform runs with a **Render Express 5 backend**, **TiDB Cloud** database, **Redis** sessions/rate limits, and private **Backblaze B2** media storage. Ordinary uploaded images follow a 10-day retention policy; handwritten letter keepsakes and voice notes are exempt until deleted by the creator. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
@@ -696,31 +684,6 @@ erDiagram
 
 ---
 
-## Roadmap
-
-**Implemented**
-- [x] Accounts, sessions, login throttling
-- [x] Creator dashboard and studio with local autosave
-- [x] Portable share links
-- [x] Letter, timeline, gallery, games, surprises, themes and templates
-
-**Groundwork present, not wired up**
-- [ ] Server media storage (adapter and validation tested, no routes)
-- [ ] Email verification (database column only)
-
-**Planned**
-- [ ] Server-side website storage and public URLs
-- [ ] Cross-device sync and cloud media
-- [ ] Spotify playback integration
-
-**Future possibilities**
-- [ ] Server-enforced private access
-- [ ] Email invitations, QR codes, native sharing
-- [ ] More templates, custom domains, creator analytics
-- [ ] Native-speaker review of the Flower Garden translations
-
----
-
 ## Contributing
 
 - **Bugs:** [open an issue](https://github.com/ADI2NOOB4U/ourlittleworld/issues) with steps, expected and actual behaviour, browser and device.
@@ -758,7 +721,7 @@ Built with Express, Zod, ioredis, mysql2, bcryptjs and Helmet. Fonts served by G
 
 **Developer / Creator:** `[ADD YOUR NAME AND PROFILE LINK]`
 
-`[ LIVE DEMO — ADD DEPLOYMENT URL ]` · `[ PROJECT DEMO VIDEO URL ]`
+[Live Website](https://ourlittleworld.adityasam2007.workers.dev) · [Backend Health](https://ourlittleworld-api.onrender.com/api/health)
 
 *Make something they will open twice.*
 

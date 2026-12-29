@@ -207,7 +207,16 @@ export async function upload(req, res, next) {
       });
       res.status(201).json({ media: publicMediaMetadata(media) });
     } catch (error) {
-      await storage.remove(storageKey).catch(() => {});
+      await storage.remove(storageKey).catch((cleanupError) => {
+        console.error(JSON.stringify({
+          level: 'error',
+          event: 'media_upload_rollback_storage_cleanup_failed',
+          websiteId: website.id,
+          category,
+          mediaPurpose: cleanPurpose,
+          code: cleanupError?.code || cleanupError?.name || 'STORAGE_CLEANUP_FAILED',
+        }));
+      });
       throw error;
     }
   } catch (error) { next(error); }

@@ -11,9 +11,10 @@
 </head>
 <body class="public-legal-page">
   <main style="max-width: 780px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; line-height: 1.65;">
-    <p><a href="/">← Back to Our Little World</a></p>
+    <p><a href="/" data-i18n="nav.backToSite">← Back to Our Little World</a></p>
     <div id="legal-lang-switcher" style="display:flex;justify-content:flex-end;margin-bottom:0.5rem;"></div>
     <h1 data-i18n="legal.privacy">Privacy Policy</h1>
+    <div data-legal-lang="en">
     <p><strong>Last reviewed:</strong> December 29, 2026 · <em>Draft prepared for qualified Indian legal review — not a compliance certification.</em></p>
 
     <h2>1. Data We Process</h2>
@@ -51,22 +52,54 @@
     <h2>5. Contact, Grievance Officer &amp; Reporting (Release Blocker)</h2>
     <p><strong>Owner input required:</strong> Verified, monitored privacy, grievance officer, and abuse/takedown contact details must be supplied by AMIGO before broader public launch. See <a href="/content-rules.html#report-audio">Content Removal &amp; Reporting</a> for how to report unauthorized audio or media.</p>
 
-    <section lang="hi" style="margin-top:2rem;padding-top:1.5rem;border-top:1px solid rgba(255,255,255,0.16);">
-      <h2>गोपनीयता नीति (हिन्दी अनुवाद)</h2>
+    </div>
+
+    <section lang="hi" data-legal-lang="hi" style="margin-top:0.5rem;">
+      <p><strong>अंतिम समीक्षा:</strong> 29 दिसंबर 2026 · <em>योग्य भारतीय कानूनी समीक्षा के लिए तैयार ड्राफ़्ट — यह अनुपालन प्रमाणपत्र नहीं है।</em></p>
       <p data-i18n="legal.translationNotice">यह हिन्दी संस्करण संबंधित अंग्रेज़ी नीति का अनुवाद है। दोनों संस्करण समन्वित रखे जाते हैं; किसी भी अंतर की स्थिति में, योग्य कानूनी समीक्षा तक अंग्रेज़ी पाठ मान्य होगा।</p>
+
+      <h2>1. हम कौन-सा डेटा प्रोसेस करते हैं</h2>
       <ul>
-        <li><strong>डेटा संग्रह:</strong> खाता जानकारी (ईमेल, उपयोगकर्ता नाम, हैश्ड पासवर्ड, वैकल्पिक Google साइन-इन), वेबसाइट सामग्री, अपलोड की गई फ़ोटो, हाथ से लिखे पत्र, PDF और वॉइस नोट्स।</li>
-        <li><strong>वॉइस नोट्स और अनुमति:</strong> माइक्रोफ़ोन की अनुमति केवल आपके <em>रिकॉर्डिंग शुरू करें</em> दबाने पर माँगी जाती है। सेव करने से पहले ऑडियो आपके ब्राउज़र में रहता है। हम वॉइस क्लोनिंग, AI आवाज़ निर्माण, स्पीकर पहचान या बाहरी ट्रांसक्रिप्शन नहीं करते।</li>
-        <li><strong>रिटेंशन:</strong> सामान्य अपलोड की गई इमेज 10 दिनों बाद स्वतः हटती हैं। हाथ से लिखे पत्रों के पेज और वॉइस नोट्स आपके हटाने (या वेबसाइट/खाता हटाने) तक सुरक्षित रहते हैं। यह सामग्री एंड-टू-एंड एन्क्रिप्टेड नहीं है।</li>
-        <li><strong>लॉन्च ब्लॉकर:</strong> सत्यापित गोपनीयता, शिकायत अधिकारी और रिपोर्टिंग ईमेल पते सार्वजनिक लॉन्च से पहले AMIGO द्वारा जोड़े जाने आवश्यक हैं।</li>
+        <li><strong>खाता और प्रमाणीकरण डेटा:</strong> ईमेल पता, उपयोगकर्ता नाम, पासवर्ड हैश (bcrypt), और वैकल्पिक Google साइन-इन पहचानकर्ता।</li>
+        <li><strong>वेबसाइट सामग्री:</strong> शीर्षक, नाम, तारीख़ें, प्रेम पत्र, टाइमलाइन, टेम्पलेट्स और एनीमेशन सेटिंग्स।</li>
+        <li><strong>अपलोड किया गया मीडिया:</strong> सामान्य फ़ोटो (10 दिनों में स्वतः हटना), हाथ से लिखे पत्रों के कीपसेक स्कैन/PDF (क्रिएटर द्वारा हटाए जाने तक सुरक्षित), और Backblaze B2 (S3-संगत) में रैंडम सर्वर-जनित कुंजियों के साथ निजी रूप से संग्रहीत ऑडियो/संगीत फ़ाइलें।</li>
+        <li><strong>वॉइस नोट्स (वैकल्पिक):</strong> माइक्रोफ़ोन की अनुमति केवल तभी माँगी जाती है जब आप स्पष्ट रूप से <em>रिकॉर्डिंग शुरू करें</em> पर क्लिक करते हैं। जब तक आप अनुमति की पुष्टि करके <em>सहेजें</em> पर क्लिक नहीं करते, ऑडियो आपके ब्राउज़र में ही रहता है। हम वॉइस क्लोनिंग, AI आवाज़ निर्माण, स्पीकर पहचान, वॉइसप्रिंट या स्वचालित बाहरी ट्रांसक्रिप्शन <strong>नहीं</strong> करते।</li>
+        <li><strong>सत्र, सुरक्षा और कुकीज़:</strong> आवश्यक फ़र्स्ट-पार्टी कुकीज़ (<code>olw_session</code>, <code>olw_csrf</code>, <code>olw_wu_&lt;websiteId&gt;</code>, <code>olw_consent</code>), Redis सत्र, CSRF टोकन और लॉगिन गतिविधि लॉग। सटीक अवधि और फ़्लैग के लिए हमारी <a href="/cookies.html">कुकी नीति</a> देखें। कुकी सहमति वॉइस-रिकॉर्डिंग सहमति से अलग है।</li>
+        <li><strong>तकनीकी लॉग और सहायता अनुरोध:</strong> परिचालन त्रुटि लॉग (क्रेडेंशियल हटाकर) और फ़ीडबैक या हटाने के अनुरोध।</li>
       </ul>
+
+      <h2>2. सक्रिय बुनियादी ढाँचा प्रदाता</h2>
+      <ul>
+        <li><strong>Cloudflare Workers:</strong> स्टैटिक फ़्रंटएंड डिलीवरी और <code>/api/*</code> प्रॉक्सी।</li>
+        <li><strong>Cloudflare Turnstile:</strong> संवेदनशील फ़ॉर्म पर बॉट/दुरुपयोग जाँच।</li>
+        <li><strong>Render:</strong> Node.js बैकएंड होस्टिंग।</li>
+        <li><strong>TiDB Cloud (MySQL):</strong> खातों, वेबसाइटों, मीडिया मेटाडेटा और लॉगिन/ऑडिट लॉग का रिलेशनल स्टोरेज।</li>
+        <li><strong>Redis (Render Key Value):</strong> सत्र, OTP कोड, रेट लिमिट और स्कोप्ड प्रीव्यू-अनलॉक टोकन।</li>
+        <li><strong>Backblaze B2 (S3-संगत):</strong> प्रोडक्शन में अपलोड की गई फ़ोटो और ऑडियो के लिए निजी ऑब्जेक्ट स्टोरेज।</li>
+        <li><strong>Resend:</strong> सत्यापन कोड और पासवर्ड रीसेट के लिए ट्रांज़ैक्शनल ईमेल डिलीवरी।</li>
+        <li><strong>Google Sign-In (OAuth):</strong> वैकल्पिक साइन-इन सेवा।</li>
+        <li><strong>Google Fonts:</strong> ब्राउज़र टाइपोग्राफ़ी।</li>
+      </ul>
+
+      <h2>3. रिटेंशन अवधि, हाथ से लिखे पत्र, वॉइस नोट्स और खाता हटाना</h2>
+      <p><strong>सामान्य अपलोड की गई इमेज के लिए 10-दिन की अवधि:</strong> सामान्य अपलोड की गई इमेज (प्रकाशित और निजी वेबसाइटों सहित) अपलोड होने के <strong>10 दिन बाद</strong> स्वतः स्थायी रूप से हटाने के लिए निर्धारित हैं। कृपया महत्वपूर्ण फ़ोटो का अपना बैकअप सुरक्षित रखें।</p>
+      <p><strong>हाथ से लिखे पत्र और वॉइस नोट्स:</strong> हाथ से लिखे पत्रों के पेज (<code>media_purpose = 'handwritten_letter'</code>), PDF पत्र दस्तावेज़ और वॉइस नोट्स (<code>category = 'voice-notes'</code>) 10-दिन की इमेज समय-सीमा से <strong>मुक्त</strong> हैं और क्रिएटर द्वारा हटाए जाने (या वेबसाइट/खाता हटाने) तक सुरक्षित रहते हैं।</p>
+      <p><strong>सुरक्षा और एन्क्रिप्शन नोट:</strong> सामग्री HTTPS पर भेजी जाती है और निजी एक्सेस-नियंत्रित बकेट में संग्रहीत होती है; यह <strong>एंड-टू-एंड एन्क्रिप्टेड नहीं</strong> है।</p>
+      <p>साइन-इन उपयोगकर्ता <code>DELETE /api/auth/me</code> द्वारा अपना खाता स्थायी रूप से हटा सकते हैं (स्पष्ट पुष्टि के साथ), जिससे सक्रिय सत्र रद्द हो जाते हैं, वेबसाइटें और मीडिया मेटाडेटा हट जाते हैं, और उपयोगकर्ता रिकॉर्ड हटा दिया जाता है।</p>
+
+      <h2>4. भारतीय कानूनी ढाँचे की स्थिति</h2>
+      <p>29 दिसंबर 2026 को समीक्षा: भारत का DPDP Act, 2023 और DPDP Rules, 2025 चरणबद्ध रूप से लागू हो रहे हैं — चरण I (13 नवंबर 2025), चरण II (13 नवंबर 2026), और चरण III (<strong>13 मई 2027</strong> — मुख्य डेटा फ़िड्युशियरी दायित्व)। IT (Intermediary Guidelines) Amendment Rules, 2026 (20 फ़रवरी 2026 से प्रभावी) सिंथेटिक मीडिया (SGI) और कम की गई टेकडाउन समय-सीमा (न्यायालय/सरकारी आदेश: 3 घंटे; अंतरंग/प्रतिरूपण शिकायत: 2 घंटे) लागू करते हैं।</p>
+
+      <h2>5. संपर्क, शिकायत अधिकारी और रिपोर्टिंग (रिलीज़ ब्लॉकर)</h2>
+      <p><strong>स्वामी इनपुट आवश्यक:</strong> सार्वजनिक लॉन्च से पहले AMIGO द्वारा सत्यापित गोपनीयता, शिकायत अधिकारी और दुरुपयोग/टेकडाउन ईमेल पते जोड़े जाने आवश्यक हैं। अनधिकृत ऑडियो या मीडिया की रिपोर्ट करने के लिए <a href="/content-rules.html#report-audio">सामग्री हटाना और रिपोर्टिंग</a> देखें।</p>
     </section>
     <hr>
     <p><a href="/terms.html">Terms &amp; Conditions</a> · <a href="/cookies.html">Cookie Policy</a> · <a href="/community-guidelines.html">Community Guidelines</a> · <a href="/content-rules.html">Content Removal &amp; Reporting</a> · © 2026 AMIGO</p>
   </main>
   <script type="module">
-    import { initI18n, mountLanguageSelector } from '/js/i18n.js';
+    import { initI18n, mountLanguageSelector, setSeoMeta } from '/js/i18n.js';
     initI18n({ scope: 'global' });
+    setSeoMeta({ titleKey: 'seo.privacyTitle' });
     mountLanguageSelector(document.querySelector('#legal-lang-switcher'), { scope: 'global' });
   </script>
 </body>

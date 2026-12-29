@@ -3,6 +3,8 @@
  * Completely self-contained: never modifies creator drafts or user accounts.
  */
 
+import { t, onLanguageChange } from "./i18n.js";
+
 export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = {}) {
   const platformView = document.querySelector("#platform-view");
   if (!platformView) return;
@@ -75,7 +77,7 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
 
   pauseBtn?.addEventListener("click", () => {
     heroPaused = !heroPaused;
-    pauseBtn.textContent = heroPaused ? "Play preview" : "Pause";
+    pauseBtn.textContent = heroPaused ? t("hero.playPreview") : t("hero.pause");
     pauseBtn.setAttribute("aria-pressed", String(heroPaused));
   });
 
@@ -121,8 +123,8 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
     demoHeartBtn.addEventListener("click", () => {
       demoTaps += 1;
       demoHeartOut.textContent = demoTaps % 2 === 1
-        ? "Hearts burst open—tap again or open the full sample to watch the rose bloom."
-        : "Try the runaway Question, Flower Garden, and Wax-Seal Love Letter in the full sample.";
+        ? t("hero.demoTapOdd")
+        : t("hero.demoTapEven");
     });
   }
 
@@ -178,7 +180,7 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
     if (!mobileMenu || mobileMenu.hidden) return;
     mobileMenu.hidden = true;
     menuToggle?.setAttribute("aria-expanded", "false");
-    menuToggle?.setAttribute("aria-label", "Open menu");
+    menuToggle?.setAttribute("aria-label", t("hero.openMenu"));
     document.body.style.overflow = "";
     if (restoreFocus) menuToggle?.focus();
   };
@@ -188,9 +190,18 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
     const willOpen = mobileMenu.hidden;
     mobileMenu.hidden = !willOpen;
     menuToggle.setAttribute("aria-expanded", String(willOpen));
-    menuToggle.setAttribute("aria-label", willOpen ? "Close menu" : "Open menu");
+    menuToggle.setAttribute("aria-label", willOpen ? t("hero.closeMenu") : t("hero.openMenu"));
     document.body.style.overflow = willOpen ? "hidden" : "";
     if (willOpen) mobileMenu.querySelector("a, button")?.focus();
+  });
+
+  onLanguageChange(() => {
+    if (pauseBtn) {
+      pauseBtn.textContent = heroPaused ? t("hero.playPreview") : t("hero.pause");
+    }
+    if (menuToggle) {
+      menuToggle.setAttribute("aria-label", mobileMenu && !mobileMenu.hidden ? t("hero.closeMenu") : t("hero.openMenu"));
+    }
   });
 
   mobileMenu?.querySelectorAll("a, button").forEach((el) => {

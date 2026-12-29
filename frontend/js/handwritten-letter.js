@@ -138,13 +138,13 @@ export function renderHandwrittenLetterReader({
       makeEl("div", { className: "hw-env-seal", textContent: "♥" }),
     ]),
     makeEl("div", { className: "hw-envelope-copy" }, [
-      makeEl("p", { className: "hw-eyebrow", textContent: "Handwritten keepsake" }),
-      makeEl("h2", { className: "hw-title", textContent: hw.title || "A letter written by hand" }),
+      makeEl("p", { className: "hw-eyebrow", textContent: t("handwritten.eyebrow") }),
+      makeEl("h2", { className: "hw-title", textContent: hw.title || t("handwritten.defaultTitle") }),
       hw.writtenDate ? makeEl("p", { className: "hw-date", textContent: hw.writtenDate }) : null,
       hw.intro ? makeEl("p", { className: "hw-intro", textContent: hw.intro }) : null,
       makeEl("p", {
         className: "hw-meta",
-        textContent: `${hw.pages.length} ${hw.pages.length === 1 ? "page" : "pages"}`,
+        textContent: t("handwritten.pageLabel", { count: hw.pages.length }),
       }),
       makeEl("button", {
         type: "button",
@@ -204,7 +204,7 @@ export function renderHandwrittenLetterReader({
       stageEl.classList.add("is-turning");
     }
 
-    const loading = makeEl("p", { className: "hw-loading", textContent: "Unfolding page…" });
+    const loading = makeEl("p", { className: "hw-loading", textContent: t("handwritten.loadingPage") });
     stageEl.append(loading);
 
     counterEl.textContent = t("handwritten.pageCounter", {
@@ -224,7 +224,7 @@ export function renderHandwrittenLetterReader({
     if (!url) {
       stageEl.append(makeEl("p", {
         className: "hw-loading",
-        textContent: "This handwritten page could not be loaded.",
+        textContent: t("handwritten.loadError"),
       }));
       return;
     }
@@ -234,7 +234,7 @@ export function renderHandwrittenLetterReader({
       const frame = makeEl("iframe", {
         className: "hw-pdf-frame",
         src: url,
-        title: page.name || `Handwritten letter page ${activeIndex + 1}`,
+        title: page.name || t("handwritten.pageCounter", { count: hw.pages.length, current: activeIndex + 1, total: hw.pages.length }),
         loading: "lazy",
       });
       const fallback = makeEl("a", {
@@ -242,7 +242,7 @@ export function renderHandwrittenLetterReader({
         href: url,
         target: "_blank",
         rel: "noopener noreferrer",
-        textContent: "Open PDF in new tab",
+        textContent: t("handwritten.openPdfNewTab"),
       });
       stageEl.append(frame, fallback);
       return;
@@ -292,14 +292,14 @@ export function renderHandwrittenLetterReader({
 
     const toolbar = makeEl("div", { className: "hw-reader-toolbar" }, [
       makeEl("div", { className: "hw-reader-title-wrap" }, [
-        makeEl("strong", { textContent: hw.title || "Handwritten Letter" }),
+        makeEl("strong", { textContent: hw.title || t("handwritten.readerTitle") }),
         counterEl,
       ]),
       makeEl("div", { className: "hw-zoom-controls" }, [
-        makeEl("button", { type: "button", className: "hw-ctrl-btn", "aria-label": "Zoom out", textContent: "−", onClick: () => adjustZoom(-0.25) }),
+        makeEl("button", { type: "button", className: "hw-ctrl-btn", "aria-label": t("handwritten.zoomOutAria"), textContent: "−", onClick: () => adjustZoom(-0.25) }),
         zoomLabelEl,
-        makeEl("button", { type: "button", className: "hw-ctrl-btn", "aria-label": "Zoom in", textContent: "+", onClick: () => adjustZoom(0.25) }),
-        makeEl("button", { type: "button", className: "hw-ctrl-btn", textContent: "Close", onClick: closeReader }),
+        makeEl("button", { type: "button", className: "hw-ctrl-btn", "aria-label": t("handwritten.zoomInAria"), textContent: "+", onClick: () => adjustZoom(0.25) }),
+        makeEl("button", { type: "button", className: "hw-ctrl-btn", textContent: t("handwritten.close"), onClick: closeReader }),
       ]),
     ]);
 
@@ -313,7 +313,7 @@ export function renderHandwrittenLetterReader({
       className: `hw-reader-overlay${reducedMotion ? " is-reduced" : ""}`,
       role: "dialog",
       "aria-modal": "true",
-      "aria-label": hw.title || "Handwritten Love Letter",
+      "aria-label": hw.title || t("handwritten.readerAria"),
     }, [
       makeEl("div", { className: "hw-reader-paper" }, [
         toolbar,
@@ -362,10 +362,10 @@ export function createHandwrittenLetterEditorSection({
     const selected = [...(files || [])];
     if (!selected.length) return;
     if (!websiteId) {
-      statusEl.textContent = "Please save this website first before uploading letter pages.";
+      statusEl.textContent = t("handwritten.saveSiteFirst");
       return;
     }
-    statusEl.textContent = "Uploading keepsake page…";
+    statusEl.textContent = t("handwritten.uploadingPage");
     let added = 0;
     for (const file of selected) {
       try {
@@ -381,12 +381,12 @@ export function createHandwrittenLetterEditorSection({
         });
         added += 1;
       } catch (err) {
-        statusEl.textContent = err?.message || "Could not upload that page.";
+        statusEl.textContent = err?.message || t("handwritten.uploadPageFailed");
       }
     }
     if (added > 0) {
       hw.enabled = true;
-      statusEl.textContent = `Uploaded ${added} ${added === 1 ? "page" : "pages"} (kept until you delete).`;
+      statusEl.textContent = t("handwritten.uploadedPages", { count: added });
       onChange?.();
       renderPages();
     }
@@ -407,7 +407,7 @@ export function createHandwrittenLetterEditorSection({
     if (!hw.pages.length) {
       pagesList.append(makeEl("p", {
         className: "field-hint",
-        textContent: "No pages uploaded yet. You can add JPG, JPEG, PNG, WebP, or PDF pages.",
+        textContent: t("handwritten.emptyPages"),
       }));
       return;
     }
@@ -440,7 +440,7 @@ export function createHandwrittenLetterEditorSection({
           onChange?.();
         });
         cropControls.append(makeEl("label", { className: "hw-crop-label" }, [
-          makeEl("span", { textContent: `Crop ${side}: ` }),
+          makeEl("span", { textContent: t("handwritten.cropSide", { side }) }),
           val,
           slider,
         ]));
@@ -448,7 +448,7 @@ export function createHandwrittenLetterEditorSection({
 
       const captionInput = makeEl("input", {
         type: "text",
-        placeholder: "Optional page caption…",
+        placeholder: t("handwritten.pageCaptionPlaceholder"),
       });
       captionInput.value = page.caption || "";
       captionInput.addEventListener("input", () => {
@@ -462,7 +462,7 @@ export function createHandwrittenLetterEditorSection({
           className: "btn-ghost",
           textContent: "↑",
           disabled: index === 0,
-          "aria-label": "Move page up",
+          "aria-label": t("handwritten.moveUpAria"),
           onClick: () => {
             hw.pages = reorderLetterPages(hw.pages, index, index - 1);
             onChange?.();
@@ -474,7 +474,7 @@ export function createHandwrittenLetterEditorSection({
           className: "btn-ghost",
           textContent: "↓",
           disabled: index === hw.pages.length - 1,
-          "aria-label": "Move page down",
+          "aria-label": t("handwritten.moveDownAria"),
           onClick: () => {
             hw.pages = reorderLetterPages(hw.pages, index, index + 1);
             onChange?.();
@@ -484,7 +484,7 @@ export function createHandwrittenLetterEditorSection({
         !isPdf ? makeEl("button", {
           type: "button",
           className: "btn-ghost",
-          textContent: "Rotate",
+          textContent: t("handwritten.rotateBtn"),
           onClick: () => {
             page.rotation = ((page.rotation || 0) + 90) % 360;
             onChange?.();
@@ -494,13 +494,13 @@ export function createHandwrittenLetterEditorSection({
         !isPdf ? makeEl("button", {
           type: "button",
           className: "btn-ghost",
-          textContent: "Crop",
+          textContent: t("handwritten.cropBtn"),
           onClick: () => { cropControls.hidden = !cropControls.hidden; },
         }) : null,
         makeEl("button", {
           type: "button",
           className: "btn-ghost",
-          textContent: "Preview",
+          textContent: t("handwritten.previewBtn"),
           onClick: () => {
             const tempMount = makeEl("div");
             document.body.append(tempMount);
@@ -516,9 +516,9 @@ export function createHandwrittenLetterEditorSection({
         makeEl("button", {
           type: "button",
           className: "btn-ghost",
-          textContent: "Delete",
+          textContent: t("handwritten.deleteBtn"),
           onClick: async () => {
-            if (!window.confirm(`Delete page ${index + 1} from this handwritten letter?`)) return;
+            if (!window.confirm(t("handwritten.confirmDeletePage", { num: index + 1 }))) return;
             const removed = hw.pages.splice(index, 1)[0];
             onChange?.();
             renderPages();
@@ -532,7 +532,7 @@ export function createHandwrittenLetterEditorSection({
       const card = makeEl("div", { className: "hw-editor-card" }, [
         thumbWrap,
         makeEl("div", { className: "hw-editor-meta" }, [
-          makeEl("strong", { textContent: `Page ${index + 1} · ${page.name}` }),
+          makeEl("strong", { textContent: t("handwritten.pageTitle", { num: index + 1, name: page.name }) }),
           captionInput,
           actions,
           cropControls,
@@ -576,10 +576,10 @@ export function createHandwrittenLetterEditorSection({
     }),
     statusEl,
     pagesList,
-    makeSimpleInput("Handwritten letter title (optional)", hw.title, "A letter from my heart", (v) => { hw.title = v; }),
-    makeSimpleInput("Written date (optional)", hw.writtenDate, "", (v) => { hw.writtenDate = v; }, "date"),
-    makeSimpleInput("Short introduction (optional)", hw.intro, "I wrote this for you on a quiet night…", (v) => { hw.intro = v; }),
-    makeSimpleInput("Signature (optional)", hw.signature, "Always yours", (v) => { hw.signature = v; }),
-    makeSimpleInput("Closing caption (optional)", hw.caption, "Keep this safe forever.", (v) => { hw.caption = v; }),
+    makeSimpleInput(t("handwritten.fieldTitle"), hw.title, t("handwritten.fieldTitlePlaceholder"), (v) => { hw.title = v; }),
+    makeSimpleInput(t("handwritten.fieldDate"), hw.writtenDate, "", (v) => { hw.writtenDate = v; }, "date"),
+    makeSimpleInput(t("handwritten.fieldIntro"), hw.intro, t("handwritten.fieldIntroPlaceholder"), (v) => { hw.intro = v; }),
+    makeSimpleInput(t("handwritten.fieldSignature"), hw.signature, t("handwritten.fieldSignaturePlaceholder"), (v) => { hw.signature = v; }),
+    makeSimpleInput(t("handwritten.fieldCaption"), hw.caption, t("handwritten.fieldCaptionPlaceholder"), (v) => { hw.caption = v; }),
   ]);
 }

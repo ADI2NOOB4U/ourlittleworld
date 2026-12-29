@@ -20,18 +20,36 @@ export async function listAdminImages({ page = 1, limit = 25, search = '', db = 
   const [countRows] = await db.execute(`SELECT COUNT(*) AS total FROM website_media ${where}`, params);
   const total = Number(countRows[0]?.total || 0);
 
-  const [rows] = await db.execute(
-    `SELECT id, website_id, owner_id, original_name, mime_type, size_bytes, storage_key, visibility, created_at
-     FROM website_media ${where}
-     ORDER BY created_at DESC
-     LIMIT ? OFFSET ?`,
-    [...params, safeLimit, offset],
-  );
+  let rows;
+  try {
+    [rows] = await db.execute(
+      `SELECT id, website_id, owner_id, category, media_purpose, original_name, mime_type, size_bytes, storage_key, visibility, created_at
+       FROM website_media ${where}
+       ORDER BY created_at DESC
+       LIMIT ${safeLimit} OFFSET ${offset}`,
+      params,
+    );
+  } catch (err) {
+    if (err?.code !== 'ER_BAD_FIELD_ERROR') throw err;
+    [rows] = await db.execute(
+      `SELECT id, website_id, owner_id, category, original_name, mime_type, size_bytes, storage_key, visibility, created_at
+       FROM website_media ${where}
+       ORDER BY created_at DESC
+       LIMIT ${safeLimit} OFFSET ${offset}`,
+      params,
+    );
+  }
 
   const nowMs = Date.now();
   return {
     images: rows.map((r) => {
-      const expiresAt = computeImageExpiry(r.created_at);
+      const retentionExempt = Boolean(
+        r.media_purpose === 'handwritten_letter'
+        || r.media_purpose === 'voice_note'
+        || r.category === 'documents'
+        || r.category === 'voice-notes',
+      );
+      const expiresAt = retentionExempt ? null : computeImageExpiry(r.created_at);
       const remainingMs = expiresAt ? new Date(expiresAt).getTime() - nowMs : IMAGE_RETENTION_MS;
       return {
         id: r.id,
@@ -43,9 +61,11 @@ export async function listAdminImages({ page = 1, limit = 25, search = '', db = 
         storageDriver: env.storage.driver,
         storageKey: r.storage_key,
         visibility: r.visibility,
+        mediaPurpose: r.media_purpose || 'general',
+        retentionExempt,
         createdAt: r.created_at,
         expiresAt,
-        expired: remainingMs <= 0,
+        expired: retentionExempt ? false : remainingMs <= 0,
         previewUrl: `/api/admin/media/${encodeURIComponent(r.id)}/file`,
         downloadUrl: `/api/admin/media/${encodeURIComponent(r.id)}/file?download=1`,
       };
@@ -111,8 +131,7 @@ export async function listAdminAudit({ page = 1, limit = 50, db = dbPool } = {})
       `SELECT id, admin_user_id, admin_email, action, target_type, target_id, details_json, ip_address, created_at
        FROM admin_audit_log
        ORDER BY created_at DESC
-       LIMIT ? OFFSET ?`,
-      [safeLimit, offset],
+       LIMIT ${safeLimit} OFFSET ${offset}`,
     );
   } catch (err) {
     if (err?.code === 'ER_NO_SUCH_TABLE' || err?.code === 'ER_BAD_FIELD_ERROR') {

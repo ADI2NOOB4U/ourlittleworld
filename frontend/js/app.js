@@ -48,7 +48,7 @@ import {
   normalizePhotoModeConfig,
 } from "./photo-mode.js";
 import { renderVoiceNotesPlayer } from "./voice-notes.js";
-import { initI18n, mountLanguageSelector, onLanguageChange } from "./i18n.js";
+import { initI18n, mountLanguageSelector, onLanguageChange, setSeoMeta } from "./i18n.js";
 import { initGlassBreakIntro } from "./glass-intro.js";
 import { initTouchHearts } from "./touch-hearts.js";
 import { trackEvent } from "./analytics.js";
@@ -124,11 +124,12 @@ if (!savedDraft && websiteId) {
       savedDraft = result.website?.draft_config || null;
       serverDraftUpdatedAt = result.website?.updated_at || null;
       if (!savedDraft) publicUnavailable = true;
-    } else if ([401, 403, 404].includes(response.status)) {
+    } else {
       publicUnavailable = true;
     }
   } catch {
     savedDraft = null;
+    publicUnavailable = true;
   }
 }
 if (!savedDraft && !publicUnavailable) {
@@ -1117,6 +1118,8 @@ function renderWebsite() {
   const justUsCard = document.querySelector("#just-us-card");
   const bonusCornerCard = document.querySelector("#bonus-corner-card");
   if (bonusCornerCard) bonusCornerCard.hidden = !isActivityEnabled("bonus-corner");
+  const voiceNotesCard = document.querySelector("#voice-notes-card");
+  if (voiceNotesCard) voiceNotesCard.hidden = !isActivityEnabled("voice-notes");
   if (memoryCard) memoryCard.hidden = !config.features.memoryGame;
   if (quizCard) quizCard.hidden = !config.features.loveQuiz;
   if (catchCard) catchCard.hidden = !config.features.catchHearts;
@@ -1407,7 +1410,12 @@ function renderWebsite() {
 /* =========================================================
    ENTRY LOCK
    ========================================================= */
-let entered = sessionStorage.getItem(SESSION_KEY) === "true";
+let entered = false;
+try {
+  entered = sessionStorage.getItem(SESSION_KEY) === "true";
+} catch {
+  entered = false;
+}
 
 function lockEntry() {
   entered = false;
@@ -1441,7 +1449,7 @@ entryFlow.addEventListener("keydown", (event) => {
 function unlockEntry() {
   finishHeartUnlock();
   entered = true;
-  sessionStorage.setItem(SESSION_KEY, "true");
+  try { sessionStorage.setItem(SESSION_KEY, "true"); } catch {}
   appShell.classList.remove("entry-locked");
   entryFlow.classList.add("is-leaving");
   setMusicTab("home");
@@ -1513,6 +1521,9 @@ function refreshEntryState({ showPlatformClose = false } = {}) {
 initMusic(config.tracks, config.playlist);
 const i18nScope = isPublishedView && (config.id || draftKey) ? (config.id || draftKey) : "global";
 initI18n({ scope: i18nScope, defaultLanguage: config.defaultLanguage || "en" });
+if (!isPublishedView) {
+  setSeoMeta({ titleKey: "seo.homeTitle", descriptionKey: "seo.homeDescription" });
+}
 mountLanguageSelector(document.querySelector("#olw-lang-switcher"), { scope: i18nScope });
 const tabIds = renderWebsite();
 onLanguageChange(() => {

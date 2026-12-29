@@ -20,7 +20,7 @@ export function previewUnlockCookieOptions() {
     httpOnly: true,
     secure: env.nodeEnv === 'production',
     sameSite: 'lax',
-    path: '/api/public/media',
+    path: '/api/public',
     maxAge: PREVIEW_UNLOCK_TTL_SECONDS * 1000,
   };
 }
@@ -28,7 +28,7 @@ export function previewUnlockCookieOptions() {
 export async function issuePreviewUnlock(websiteId, client = redis) {
   if (!websiteId) throw new Error('websiteId is required');
   const verKey = `${VERSION_PREFIX}${websiteId}`;
-  const currentVer = (await client.get(verKey)) || '1';
+  const currentVer = (await client.get(verKey)) || '0';
   const token = crypto.randomBytes(32).toString('base64url');
   const tokKey = `${TOKEN_PREFIX}${websiteId}:${hashToken(token)}`;
   await client.set(tokKey, String(currentVer), 'EX', PREVIEW_UNLOCK_TTL_SECONDS);
@@ -44,7 +44,7 @@ export async function verifyPreviewUnlock(websiteId, token, client = redis) {
     client.get(verKey),
   ]);
   if (!storedVer) return false;
-  const expectedVer = currentVer || '1';
+  const expectedVer = currentVer || '0';
   return storedVer === String(expectedVer);
 }
 

@@ -1,14 +1,31 @@
-/* Bilingual English / Hindi typography and compact language switcher */
+/* Bilingual English / Hindi typography and compact EN / HI language switcher */
 html[lang="hi"] body {
-  font-family: "Noto Sans Devanagari", "DM Sans", system-ui, -apple-system, sans-serif;
+  font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", "DM Sans", system-ui, -apple-system, sans-serif;
   line-height: 1.68;
 }
 
 html[lang="hi"] h1,
 html[lang="hi"] h2,
 html[lang="hi"] h3 {
-  font-family: "Noto Sans Devanagari", "Cormorant Garamond", Georgia, serif;
-  line-height: 1.32;
+  font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Cormorant Garamond", Georgia, serif;
+  line-height: 1.35;
+}
+
+html[lang="hi"] button,
+html[lang="hi"] input,
+html[lang="hi"] select,
+html[lang="hi"] textarea {
+  font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", "DM Sans", system-ui, -apple-system, sans-serif;
+}
+
+html[lang="hi"] .lp-nav a,
+html[lang="hi"] .bc-tab,
+html[lang="hi"] .editor-tab,
+html[lang="hi"] .btn-ghost,
+html[lang="hi"] .entry-button {
+  white-space: normal;
+  line-height: 1.35;
+  overflow-wrap: break-word;
 }
 
 .olw-lang-switch {
@@ -26,8 +43,10 @@ html[lang="hi"] h3 {
   background: transparent;
   color: var(--text-primary, rgba(253, 246, 240, 0.9));
   font-size: 0.78rem;
-  font-weight: 600;
-  padding: 0.32rem 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0.3rem 0.62rem;
+  min-width: 2.3rem;
   border-radius: var(--radius-pill, 999px);
   cursor: pointer;
   line-height: 1.25;
@@ -55,7 +74,16 @@ html[lang="hi"] h3 {
   position: fixed;
   top: 0.75rem;
   right: 0.75rem;
-  z-index: 900;
+  z-index: 1200;
+}
+
+/* Legal page EN / HI view toggle */
+html[lang="hi"] [data-legal-lang="en"] {
+  display: none;
+}
+
+html:not([lang="hi"]) [data-legal-lang="hi"] {
+  display: none;
 }
 
 @media (max-width: 480px) {
@@ -64,10 +92,24 @@ html[lang="hi"] h3 {
     padding: 0.32rem 0.56rem;
     font-size: 0.75rem;
   }
+
   html[lang="hi"] .entry-button,
-  html[lang="hi"] .btn-ghost {
+  html[lang="hi"] .btn-ghost,
+  html[lang="hi"] .cc-btn,
+  html[lang="hi"] .gbi-btn {
     white-space: normal;
     text-align: center;
     line-height: 1.35;
+  }
+}
+
+@media (max-width: 360px) {
+  .olw-lang-corner {
+    top: 0.5rem;
+    right: 0.5rem;
+  }
+  .olw-lang-btn {
+    padding: 0.28rem 0.48rem;
+    min-width: 2rem;
   }
 }

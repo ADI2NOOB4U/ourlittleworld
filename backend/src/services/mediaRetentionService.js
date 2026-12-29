@@ -45,29 +45,40 @@ export async function cleanupExpiredImages({
     .toISOString()
     .slice(0, 23)
     .replace('T', ' ');
+  const safeBatchLimit = Math.min(500, Math.max(1, Number.parseInt(batchLimit, 10) || 100));
 
   let rows;
   try {
     [rows] = await db.execute(
-      `SELECT id, website_id, owner_id, storage_key, original_name, media_purpose, created_at
+      `SELECT id, website_id, owner_id, storage_key, original_name, media_purpose, category, created_at
        FROM website_media
        WHERE category = 'images' AND created_at <= ?
-         AND (media_purpose IS NULL OR media_purpose <> 'handwritten_letter')
+         AND (media_purpose IS NULL OR media_purpose NOT IN ('handwritten_letter', 'voice_note'))
        ORDER BY created_at ASC
-       LIMIT ?`,
-      [cutoffIso, batchLimit],
+       LIMIT ${safeBatchLimit}`,
+      [cutoffIso],
     );
   } catch (err) {
-    if (err?.code !== 'ER_BAD_FIELD_ERROR') throw err;
-    // Pre-migration 015 fallback when media_purpose column does not exist yet
-    [rows] = await db.execute(
-      `SELECT id, website_id, owner_id, storage_key, original_name, created_at
-       FROM website_media
-       WHERE category = 'images' AND created_at <= ?
-       ORDER BY created_at ASC
-       LIMIT ?`,
-      [cutoffIso, batchLimit],
-    );
+    if (err?.code === 'ER_BAD_FIELD_ERROR' || err?.code === 'ER_NO_SUCH_TABLE') {
+      // Fail closed: without media_purpose (migration 015), we cannot safely distinguish
+      // retention-exempt handwritten letters/voice notes from ordinary 10-day images.
+      console.error(JSON.stringify({
+        level: 'error',
+        event: 'image_retention_aborted_migration_015_required',
+        code: err.code,
+        message: 'Refusing to delete images because media_purpose schema column is missing (apply migration 015 first).',
+      }));
+      return {
+        scanned: 0,
+        deleted: 0,
+        failed: 0,
+        deletedIds: [],
+        aborted: true,
+        reason: 'MIGRATION_015_REQUIRED',
+        cutoff: cutoffIso,
+      };
+    }
+    throw err;
   }
 
   let deleted = 0;
@@ -108,7 +119,9 @@ export function startMediaRetentionScheduler({ intervalMs = 6 * 60 * 60 * 1000 }
     running = true;
     try {
       const result = await cleanupExpiredImages();
-      if (result.deleted > 0 || result.failed > 0) {
+      if (result.aborted) {
+        console.error(JSON.stringify({ level: 'error', event: 'image_retention_cleanup_aborted', ...result }));
+      } else if (result.deleted > 0 || result.failed > 0) {
         console.log(JSON.stringify({ level: 'info', event: 'image_retention_cleanup', ...result }));
       }
     } catch (error) {

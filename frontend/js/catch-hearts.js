@@ -1,4 +1,5 @@
 import { playCatchTick, playSoftChime } from "./sfx.js";
+import { t } from "./i18n.js";
 
 const states = new Map();
 
@@ -18,7 +19,12 @@ export function initCatchHearts({ websiteKey, config, mount }) {
   cancelCatchHearts(websiteKey);
 
   const highKey = `our-little-world:catch-high:${websiteKey}`;
-  let bestScore = Number(localStorage.getItem(highKey)) || 0;
+  let bestScore = 0;
+  try {
+    bestScore = Number(window.localStorage.getItem(highKey)) || 0;
+  } catch {
+    bestScore = 0;
+  }
 
   const durationSec = Math.min(45, Math.max(25, Number(config?.durationSeconds) || 35));
   const diff = config?.difficulty || "classic";
@@ -49,18 +55,18 @@ export function initCatchHearts({ websiteKey, config, mount }) {
   scoreEl.className = "memory-moves";
   const timeEl = document.createElement("span");
   const bestEl = document.createElement("span");
-  bestEl.textContent = `Best: ${bestScore}`;
+  bestEl.textContent = t("games.catchHearts.best", { score: bestScore });
 
   const btnGroup = document.createElement("div");
   btnGroup.className = "memory-actions";
   const pauseBtn = document.createElement("button");
   pauseBtn.type = "button";
   pauseBtn.className = "editor-reset";
-  pauseBtn.textContent = "Pause";
+  pauseBtn.textContent = t("games.catchHearts.pause");
   const restartBtn = document.createElement("button");
   restartBtn.type = "button";
   restartBtn.className = "editor-reset";
-  restartBtn.textContent = "Restart";
+  restartBtn.textContent = t("games.catchHearts.restart");
   btnGroup.append(pauseBtn, restartBtn);
 
   bar.append(scoreEl, timeEl, bestEl, btnGroup);
@@ -70,7 +76,7 @@ export function initCatchHearts({ websiteKey, config, mount }) {
 
   const canvas = document.createElement("canvas");
   canvas.className = "catch-canvas";
-  canvas.setAttribute("aria-label", "Catch My Heart game area. Move with mouse, touch, or Left and Right arrow keys.");
+  canvas.setAttribute("aria-label", t("games.catchHearts.aria"));
   canvas.tabIndex = 0;
 
   const overlay = document.createElement("div");
@@ -80,24 +86,24 @@ export function initCatchHearts({ websiteKey, config, mount }) {
   mount.append(bar, arena);
 
   function updateHud() {
-    scoreEl.textContent = `Score: ${state.score}`;
+    scoreEl.textContent = t("games.catchHearts.score", { score: state.score });
     timeEl.textContent = `${state.timeLeft}s`;
-    bestEl.textContent = `Best: ${bestScore}`;
+    bestEl.textContent = t("games.catchHearts.best", { score: bestScore });
   }
 
   function showStartOverlay() {
     overlay.hidden = false;
     overlay.replaceChildren();
     const h = document.createElement("h2");
-    h.textContent = "Catch My Heart";
+    h.textContent = t("games.catchHearts.title");
     const p = document.createElement("p");
     p.textContent = reduced
-      ? "Tap falling hearts directly, or slide the catcher with pointer, touch, or arrow keys."
-      : "Catch the falling hearts and dodge the grey stones. Move with touch, mouse, or arrow keys—or tap hearts directly.";
+      ? t("games.catchHearts.instructionsReduced")
+      : t("games.catchHearts.instructions");
     const start = document.createElement("button");
     start.type = "button";
     start.className = "entry-button";
-    start.textContent = "Start game";
+    start.textContent = t("games.catchHearts.start");
     start.addEventListener("click", startGame);
     overlay.append(h, p, start);
   }
@@ -113,13 +119,13 @@ export function initCatchHearts({ websiteKey, config, mount }) {
     playSoftChime();
 
     const h = document.createElement("h2");
-    h.textContent = `Final score: ${state.score}`;
+    h.textContent = t("games.catchHearts.finalScore", { score: state.score });
     const p = document.createElement("p");
-    p.textContent = config?.endMessage || "You caught so many—and somehow still kept mine too.";
+    p.textContent = config?.endMessage || t("games.catchHearts.defaultEnd");
     const again = document.createElement("button");
     again.type = "button";
     again.className = "entry-button";
-    again.textContent = "Play again";
+    again.textContent = t("games.catchHearts.playAgain");
     again.addEventListener("click", startGame);
     overlay.append(h, p, again);
   }
@@ -241,7 +247,7 @@ export function initCatchHearts({ websiteKey, config, mount }) {
     state.lastTs = 0;
     state.spawnAccum = 0;
     overlay.hidden = true;
-    pauseBtn.textContent = "Pause";
+    pauseBtn.textContent = t("games.catchHearts.pause");
     updateHud();
     attachControls();
 
@@ -333,7 +339,7 @@ export function initCatchHearts({ websiteKey, config, mount }) {
   pauseBtn.addEventListener("click", () => {
     if (!state.running || state.ended) return;
     state.paused = !state.paused;
-    pauseBtn.textContent = state.paused ? "Resume" : "Pause";
+    pauseBtn.textContent = state.paused ? t("games.catchHearts.resume") : t("games.catchHearts.pause");
     if (!state.paused) {
       state.lastTs = 0;
       state.raf = requestAnimationFrame(step);

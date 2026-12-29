@@ -112,6 +112,52 @@ function createWebsiteId() {
   return `site-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+let inMemorySession = null;
+
+function safeSessionGet(key) {
+  try {
+    return typeof sessionStorage !== "undefined" ? sessionStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeSessionSet(key, value) {
+  try {
+    if (typeof sessionStorage === "undefined") return false;
+    sessionStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function safeSessionRemove(key) {
+  try {
+    if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function safeLocalSet(key, value) {
+  try {
+    if (typeof localStorage === "undefined") {
+      return { ok: false, error: "Browser storage is unavailable on this device." };
+    }
+    localStorage.setItem(key, value);
+    return { ok: true, error: "" };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err?.name === "QuotaExceededError"
+        ? "Browser storage is full. Try removing unused drafts or media."
+        : "Browser storage is unavailable on this device.",
+    };
+  }
+}
+
 function createCreatorDraft(session, templateId = "our-little-world", initialConfig = null, themePresetId = null) {
   const websiteId = createWebsiteId();
   const draftKey = `our-little-world:draft:creator:${session.id}:${websiteId}`;
@@ -133,7 +179,8 @@ function createCreatorDraft(session, templateId = "our-little-world", initialCon
     status: "draft",
     slug: `${templateId}-${websiteId.slice(0, 8)}`,
   };
-  localStorage.setItem(draftKey, JSON.stringify(draft));
+  const saved = safeLocalSet(draftKey, JSON.stringify(draft));
+  if (!saved.ok) throw new Error(saved.error);
   return { websiteId, draftKey, draft };
 }
 
@@ -179,10 +226,12 @@ function trapFocus(event, container) {
 
 export function getCreatorSession() {
   try {
-    return JSON.parse(sessionStorage.getItem(SESSION_KEY));
+    const raw = safeSessionGet(SESSION_KEY);
+    if (raw) return JSON.parse(raw);
   } catch {
-    return null;
+    // Fall back to in-memory server-verified session if sessionStorage is unavailable/corrupt
   }
+  return inMemorySession;
 }
 
 export function initCreatorAuth() {
@@ -220,7 +269,7 @@ export function initCreatorAuth() {
   }
 
   function openAuth(pending = null) {
-    if (pending) sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+    if (pending) safeSessionSet(PENDING_KEY, JSON.stringify(pending));
     lastAuthFocus = document.activeElement;
     authView.hidden = false;
     const initialMode = pending?.intent === "create" ? "signup" : "login";
@@ -250,7 +299,8 @@ export function initCreatorAuth() {
   }
 
   function setSession(session) {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    inMemorySession = session;
+    safeSessionSet(SESSION_KEY, JSON.stringify(session));
     updateAccountLabel(session.name || "Account");
   }
 
@@ -289,7 +339,8 @@ export function initCreatorAuth() {
   async function continueAfterAuth() {
     let pending = null;
     try {
-      pending = JSON.parse(sessionStorage.getItem(PENDING_KEY));
+      const raw = safeSessionGet(PENDING_KEY);
+      pending = raw ? JSON.parse(raw) : null;
     } catch {
       pending = null;
     }
@@ -299,7 +350,7 @@ export function initCreatorAuth() {
     if (pending?.intent === "dashboard") {
       openDashboard();
     } else if (pending?.intent === "resume-editor") {
-      sessionStorage.removeItem(PENDING_KEY);
+      safeSessionRemove(PENDING_KEY);
       window.location.reload();
       return;
     } else if (pending?.intent === "edit-draft") {
@@ -321,7 +372,7 @@ export function initCreatorAuth() {
       }
     }
 
-    sessionStorage.removeItem(PENDING_KEY);
+    safeSessionRemove(PENDING_KEY);
   }
 
   async function requireAuth(pending) {
@@ -383,14 +434,20 @@ export function initCreatorAuth() {
     const prefix = `our-little-world:draft:creator:${session.id}:`;
     const items = [];
 
-    for (let index = 0; index < localStorage.length; index += 1) {
-      const key = localStorage.key(index);
-      if (!key?.startsWith(prefix)) continue;
-      try {
-        items.push({ key, config: JSON.parse(localStorage.getItem(key)) });
-      } catch {
-        // Ignore malformed local drafts.
+    try {
+      if (typeof localStorage === "undefined") return items;
+      for (let index = 0; index < localStorage.length; index += 1) {
+        const key = localStorage.key(index);
+        if (!key?.startsWith(prefix)) continue;
+        try {
+          const parsed = JSON.parse(localStorage.getItem(key));
+          if (parsed && typeof parsed === "object") items.push({ key, config: parsed });
+        } catch {
+          // Ignore malformed local drafts.
+        }
       }
+    } catch {
+      // Storage unavailable (SecurityError / private browsing)
     }
 
     return items;
@@ -746,7 +803,11 @@ export function initCreatorAuth() {
         config.title = nextName.trim();
         if (config.identity) config.identity.browserTitle = nextName.trim();
         config.metadata = { ...(config.metadata || {}), updatedAt: new Date().toISOString(), schemaVersion: 2 };
-        localStorage.setItem(key, JSON.stringify(config));
+        const saved = safeLocalSet(key, JSON.stringify(config));
+        if (!saved.ok) {
+          setDashboardMessage(saved.error);
+          return;
+        }
         openDashboard();
       });
 
@@ -759,15 +820,26 @@ export function initCreatorAuth() {
         const copySource = clone(config);
         copySource.title = `${config.title || "Untitled website"} (Copy)`;
         copySource.publishing = { ...(copySource.publishing || {}), status: "draft", publishedUrl: null };
-        const { websiteId, draftKey: newKey, draft } = createCreatorDraft(
-          session,
-          copySource.publishing?.templateId || "our-little-world",
-          copySource,
-        );
+        let createdDraft;
+        try {
+          createdDraft = createCreatorDraft(
+            session,
+            copySource.publishing?.templateId || "our-little-world",
+            copySource,
+          );
+        } catch (err) {
+          setDashboardMessage(err?.message || "Could not duplicate draft in browser storage.");
+          return;
+        }
+        const { websiteId, draftKey: newKey, draft } = createdDraft;
         if (sourceId) {
           const idMap = await duplicateWebsiteMedia(sourceId, websiteId);
           remapDuplicatedMedia(draft, idMap);
-          localStorage.setItem(newKey, JSON.stringify(draft));
+          const updated = safeLocalSet(newKey, JSON.stringify(draft));
+          if (!updated.ok) {
+            setDashboardMessage(updated.error);
+            return;
+          }
         }
         openDashboard();
       });
@@ -1374,7 +1446,8 @@ export function initCreatorAuth() {
       setDashboardMessage(error.message || "Could not sign out. Please try again.");
       return;
     }
-    sessionStorage.removeItem(SESSION_KEY);
+    inMemorySession = null;
+    safeSessionRemove(SESSION_KEY);
     updateAccountLabel("Account");
     closeDashboard();
   });
@@ -1387,16 +1460,14 @@ export function initCreatorAuth() {
     });
   });
 
-  const session = getCreatorSession();
-  if (session) updateAccountLabel(session.name || "Account");
-
   apiRequest("/api/auth/me")
     .then((result) => {
       setSession({ id: result.user.id, name: result.user.username || result.user.email.split("@")[0] || "Creator" });
     })
     .catch((error) => {
       if (error.status === 401) {
-        sessionStorage.removeItem(SESSION_KEY);
+        inMemorySession = null;
+        safeSessionRemove(SESSION_KEY);
         updateAccountLabel("Account");
       } else if (error.status === 503) {
         if (authStatus) authStatus.textContent = "Account server is temporarily unavailable.";

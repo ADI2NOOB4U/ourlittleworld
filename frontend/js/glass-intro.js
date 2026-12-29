@@ -7,6 +7,8 @@
  * - Never blocks editor or admin dashboard; degrades gracefully on errors
  */
 
+import { t } from "./i18n.js";
+
 export const DEFAULT_GLASS_INTRO_CONFIG = {
   enabled: true,
   tapsRequired: 5,
@@ -202,20 +204,20 @@ export function initGlassBreakIntro({ config = {}, onComplete = null } = {}) {
   const muteBtn = document.createElement("button");
   muteBtn.type = "button";
   muteBtn.className = "gbi-btn";
-  muteBtn.textContent = "Sound: On";
+  muteBtn.textContent = t("glassIntro.soundOn");
   muteBtn.setAttribute("aria-pressed", "false");
   muteBtn.addEventListener("click", (ev) => {
     ev.stopPropagation();
     const nextMuted = !audio.isMuted();
     audio.setMuted(nextMuted);
-    muteBtn.textContent = nextMuted ? "Sound: Off" : "Sound: On";
+    muteBtn.textContent = nextMuted ? t("glassIntro.soundOff") : t("glassIntro.soundOn");
     muteBtn.setAttribute("aria-pressed", String(nextMuted));
   });
 
   const skipBtn = document.createElement("button");
   skipBtn.type = "button";
   skipBtn.className = "gbi-btn";
-  skipBtn.textContent = "Skip intro";
+  skipBtn.textContent = t("glassIntro.skip");
   skipBtn.addEventListener("click", (ev) => {
     ev.stopPropagation();
     finishIntro();
@@ -431,7 +433,9 @@ export function initGlassBreakIntro({ config = {}, onComplete = null } = {}) {
     drawGlassAndCracks();
 
     const remaining = cfg.tapsRequired - taps;
-    hintEl.textContent = remaining === 1 ? "One last touch to reveal…" : `Tap ${remaining} more times`;
+    hintEl.textContent = remaining === 1
+      ? t("glassIntro.lastTap")
+      : t("glassIntro.tapsRemaining", { count: remaining });
     overlay.classList.remove("is-shaking");
     // Re-trigger micro-shake cleanly via rAF
     window.requestAnimationFrame(() => overlay.classList.add("is-shaking"));

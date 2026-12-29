@@ -29,8 +29,8 @@ test('glass-intro integrates on published/preview sites, never on editor/admin, 
     fs.readFile(new URL('../../frontend/index.html', import.meta.url), 'utf8'),
   ]);
 
-  assert.match(introJs, /Skip intro/);
-  assert.match(introJs, /Sound: Off/);
+  assert.match(introJs, /t\("glassIntro\.skip"\)/);
+  assert.match(introJs, /t\("glassIntro\.soundOff"\)/);
   assert.match(introJs, /prefers-reduced-motion:\s*reduce/);
   assert.match(introJs, /audio\.dispose\(\)/);
   assert.match(introCss, /prefers-reduced-motion:\s*reduce/);
