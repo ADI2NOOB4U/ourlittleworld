@@ -127,6 +127,8 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
   let loadFailures = 0;
   let activeFetches = 0;
   let queueTimer = null;
+  let idleTimer = null;
+  let idleCallbackId = null;
 
   const blobCache = new Map(); // frameIdx -> Blob
   const bitmapCache = new Map(); // frameIdx -> ImageBitmap
@@ -289,14 +291,28 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
     loadStarted = true;
     section.classList.add("is-film-ready");
 
-    // Frame 1 immediately
+    // The poster is already painted before network frames begin.
     enqueue(1, true);
-    // Keyframes spaced evenly across 1..180 for instant scrubbing coverage
-    for (let i = 1 + KEYFRAME_STRIDE; i < TOTAL_FRAMES; i += KEYFRAME_STRIDE) {
+    const mobileStride = isMobile ? 36 : KEYFRAME_STRIDE;
+    for (let i = 1 + mobileStride; i < TOTAL_FRAMES; i += mobileStride) {
       enqueue(i, false);
     }
     enqueue(TOTAL_FRAMES, false);
     pumpQueue();
+  }
+
+  function scheduleIdleStart() {
+    if (loadStarted || destroyed || shouldUseStillFallback()) return;
+    const begin = () => {
+      idleCallbackId = null;
+      idleTimer = null;
+      startProgressiveLoad();
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      idleCallbackId = window.requestIdleCallback(begin, { timeout: 2500 });
+    } else {
+      idleTimer = window.setTimeout(begin, 1400);
+    }
   }
 
   function updateCaption(progress) {
@@ -368,6 +384,7 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
     updateCaption(getProgress());
+    scheduleIdleStart();
     if (window.scrollY > 0) onScroll();
   }
 
@@ -378,6 +395,10 @@ export function initScrollFilm(containerSelector = "#scroll-film-background") {
     section.hidden = true;
     if (rafId) cancelAnimationFrame(rafId);
     if (queueTimer) clearTimeout(queueTimer);
+    if (idleTimer) clearTimeout(idleTimer);
+    if (idleCallbackId && typeof window.cancelIdleCallback === "function") {
+      window.cancelIdleCallback(idleCallbackId);
+    }
     window.removeEventListener("scroll", onScroll);
     window.removeEventListener("resize", onResize);
     skipLink?.removeEventListener("click", onSkip);

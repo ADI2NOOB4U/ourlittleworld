@@ -14,7 +14,6 @@ import {
   restoreMusic,
   pauseMusicForEmbed,
 } from "./music.js";
-import { initEditor } from "./editor.js";
 import { createCinematicEngine, normalizeCinematicConfig } from "./cinematic-effects.js";
 import { initCreatorAuth } from "./auth.js";
 import { initLanding } from "./landing.js?v=2";
@@ -1890,7 +1889,9 @@ if (backToEditorBtn && params.get("mode") === "preview" && websiteId) {
   });
 }
 
-initEditor({
+async function bootEditor() {
+  const { initEditor } = await import("./editor.js");
+  initEditor({
   config,
   freshTemplate: demoWebsite,
   draftKey,
@@ -1959,7 +1960,16 @@ initEditor({
     url.hash = "#home";
     window.location.href = url.toString();
   },
-});
+  });
+}
+
+if (editorMode || requestedDraftKey || websiteId) {
+  void bootEditor();
+} else if (typeof window.requestIdleCallback === "function") {
+  window.requestIdleCallback(() => { void bootEditor(); }, { timeout: 3500 });
+} else {
+  window.setTimeout(() => { void bootEditor(); }, 2200);
+}
 
 const isSampleDemoBoot = !isPublishedView && !websiteId && !editorMode && !previewMode && !requestedDraftKey;
 const requiresEntry = !isSampleDemoBoot && config.features.entryLock && config.password.enabled;

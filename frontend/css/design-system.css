@@ -1,0 +1,192 @@
+/* Shared editorial UI system. Keep existing theme palettes; normalize structure and rhythm. */
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("../assets/fonts/cormorant-subset.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("../assets/fonts/dm-sans-subset.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Caveat";
+  src: url("../assets/fonts/caveat-subset.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500 600;
+  font-display: swap;
+}
+:root {
+  --space-inline: 1rem;
+  --space-section: clamp(3rem, 7vw, 5rem);
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+  --radius-panel: 1rem;
+  --text-caption: 0.875rem;
+  --shadow-card: var(--shadow-sm);
+  --shadow-panel: var(--shadow-md);
+  --border-card: 1px solid var(--border-subtle);
+}
+
+.template-card,
+.demo-sandbox,
+.dashboard-item,
+.theme-card-option,
+.entry-card,
+.activity-card,
+.mini-card,
+.soundtrack-card,
+.memory-card,
+.special-date-card,
+.timeline-card,
+.studio-item-card,
+.museum-room-card,
+.jukebox-card,
+.optional-card,
+.scratch-card-wrap,
+.unscramble-card,
+.petal-detail-card,
+.bc-card,
+.bc-prompt-card,
+.bc-generator-card,
+.pm-card,
+.auth-card {
+  border-radius: var(--radius-card) !important;
+  box-shadow: var(--shadow-card);
+}
+
+.template-card,
+.demo-sandbox,
+.dashboard-item,
+.theme-card-option,
+.entry-card,
+.activity-card,
+.mini-card,
+.soundtrack-card,
+.special-date-card,
+.timeline-card,
+.studio-item-card,
+.museum-room-card,
+.jukebox-card,
+.optional-card,
+.scratch-card-wrap,
+.unscramble-card,
+.petal-detail-card,
+.bc-card,
+.bc-prompt-card,
+.bc-generator-card,
+.pm-card,
+.auth-card {
+  border: var(--border-card);
+}
+
+.demo-sandbox-top,
+.template-card-body,
+.dashboard-item-meta,
+.bc-card-tags,
+.pm-card-body,
+.auth-card-body {
+  border-radius: 0;
+  border-inline: 0;
+  box-shadow: none;
+}
+
+.template-card,
+.demo-sandbox,
+.dashboard-item,
+.theme-card-option,
+.entry-card,
+.activity-card,
+.mini-card,
+.soundtrack-card,
+.special-date-card,
+.timeline-card,
+.studio-item-card,
+.museum-room-card,
+.jukebox-card,
+.optional-card,
+.unscramble-card,
+.petal-detail-card,
+.bc-card,
+.bc-prompt-card,
+.bc-generator-card,
+.pm-card,
+.auth-card {
+  min-height: 44px;
+}
+
+.lp-template-card-body,
+.template-card-body,
+.dashboard-item-meta,
+.bc-card,
+.bc-prompt-card,
+.bc-generator-card,
+.pm-card-body,
+.auth-card {
+  font-size: var(--text-base);
+}
+
+[data-i18n].is-small,
+.desk-step-label,
+.hero-stage-toggle,
+.template-card-actions,
+.dashboard-count,
+.bc-card-tags,
+.pm-demo-note,
+.pm-range-field {
+  font-size: var(--text-caption);
+}
+
+button,
+[role="button"] {
+  min-height: 44px;
+}
+
+.hero-step-dot {
+  width: 44px !important;
+  min-width: 44px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+}
+
+.app-header,
+.entry-card,
+.bottom-nav,
+.inspiration-card,
+.faq-list,
+.lp-hero-ctas .editor-reset,
+.scroll-film-vignette,
+.scroll-film-background {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (max-width: 48rem) {
+  :root {
+    --space-inline: 0.75rem;
+  }
+
+  .lp-header,
+  .landing-nav,
+  .mobile-menu,
+  .landing-mobile-menu,
+  .demo-sandbox-top,
+  .scroll-film-vignette {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-film-vignette,
+  .lp-header,
+  .landing-nav,
+  .demo-sandbox-top {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
