@@ -32,27 +32,24 @@
   <meta name="twitter:description" content="Create a personal romantic website with memories, songs, love letters, and interactive surprises.">
   <meta name="twitter:image" content="https://ourlittleworld.adityasam2007.workers.dev/assets/social/share-og-1200x630.png">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" data-async-stylesheet>
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="css/base.css?v=5">
   <link rel="stylesheet" href="css/layout.css?v=11">
   <link rel="stylesheet" href="css/animations.css?v=10">
   <link rel="stylesheet" href="css/cinematic-effects.css?v=1">
   <link rel="stylesheet" href="css/platform.css?v=8">
-  <link rel="stylesheet" href="css/public-pages.css?v=4">
-  <link rel="stylesheet" href="css/just-us.css?v=1">
-  <link rel="stylesheet" href="css/handwritten-letter.css?v=1">
-  <link rel="stylesheet" href="css/bonus-corner.css?v=1">
-  <link rel="stylesheet" href="css/photo-mode.css?v=1">
-  <link rel="stylesheet" href="css/voice-notes.css?v=1">
+  <link rel="stylesheet" href="css/public-pages.css?v=4" media="print" data-async-stylesheet>
+  <link rel="stylesheet" href="css/just-us.css?v=1" media="print" data-async-stylesheet>
+  <link rel="stylesheet" href="css/handwritten-letter.css?v=1" media="print" data-async-stylesheet>
+  <link rel="stylesheet" href="css/bonus-corner.css?v=1" media="print" data-async-stylesheet>
+  <link rel="stylesheet" href="css/photo-mode.css?v=1" media="print" data-async-stylesheet>
+  <link rel="stylesheet" href="css/voice-notes.css?v=1" media="print" data-async-stylesheet>
   <link rel="stylesheet" href="css/i18n.css?v=1">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" media="print" data-async-stylesheet>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap"></noscript>
-  <link rel="stylesheet" href="css/cookie-consent.css?v=1">
-  <link rel="stylesheet" href="css/glass-intro.css?v=1">
-  <link rel="stylesheet" href="css/dashboard.css?v=1">
+  <link rel="stylesheet" href="css/cookie-consent.css?v=1" media="print" data-async-stylesheet>
+  <link rel="stylesheet" href="css/glass-intro.css?v=1" media="print" data-async-stylesheet>
+  <link rel="stylesheet" href="css/dashboard.css?v=1" media="print" data-async-stylesheet>
+  <link rel="stylesheet" href="css/design-system.css?v=1">
 
   <script type="application/ld+json">
   {
@@ -119,7 +116,7 @@
     <picture>
       <source media="(max-width: 47.999rem)" srcset="assets/images/scroll-film/mobile/ezgif-frame-001.webp" type="image/webp">
       <source media="(max-width: 60rem)" srcset="assets/images/scroll-film/compact/ezgif-frame-001.webp" type="image/webp">
-      <img id="scroll-film-poster" class="scroll-film-poster" src="assets/images/scroll-film/compact/ezgif-frame-001.webp" width="960" height="540" alt="" loading="eager" decoding="async">
+      <img id="scroll-film-poster" class="scroll-film-poster" src="assets/images/scroll-film/compact/ezgif-frame-001.webp" width="960" height="540" alt="" loading="eager" fetchpriority="high" decoding="async">
     </picture>
     <canvas id="scroll-film-canvas"></canvas>
     <div class="scroll-film-vignette"></div>
@@ -1040,7 +1037,7 @@
           </div>
 
           <div class="hero-desk" id="hero-desk">
-            <div class="desk-piece desk-welcome is-active" data-step="0">
+            <div class="desk-piece desk-welcome is-active" data-step="0" data-step-label="landingPage.preview.entry">
               <span class="desk-entry-seal" aria-hidden="true">OW</span>
               <div class="desk-entry-copy">
                 <strong data-i18n="landingPage.preview.forUs">For the two of us</strong>
@@ -1050,18 +1047,16 @@
                 <span data-i18n="recipient.entryPrompt">Enter our secret word</span>
                 <span class="desk-secret-action" data-i18n="recipient.unlock">Unlock</span>
               </div>
-              <small class="desk-step-label" data-i18n="landingPage.preview.entry">01 · Entry</small>
             </div>
 
-            <div class="desk-piece desk-letter" data-step="1">
+            <div class="desk-piece desk-letter" data-step="1" data-step-label="landingPage.preview.letterStep">
               <div class="desk-env" aria-hidden="true">
                 <div class="desk-env-flap"></div>
                 <div class="desk-env-note" data-i18n="landingPage.preview.sampleQuote">"You made every ordinary day worth keeping."</div>
               </div>
-              <small class="desk-step-label" data-i18n="landingPage.preview.letterStep">02 · Wax-seal Love Letter</small>
             </div>
 
-            <div class="desk-piece desk-memory" data-step="2">
+            <div class="desk-piece desk-memory" data-step="2" data-step-label="landingPage.preview.memoryStep">
               <div class="desk-memory-art">
                 <span class="desk-polaroid desk-polaroid-back" aria-hidden="true"></span>
                 <span class="desk-polaroid desk-polaroid-mid" aria-hidden="true"></span>
@@ -1073,19 +1068,17 @@
                   <figcaption data-i18n="landingPage.preview.memoryDate">Autumn walk · Oct 14</figcaption>
                 </figure>
               </div>
-              <small class="desk-step-label" data-i18n="landingPage.preview.memoryStep">03 · Polaroid &amp; Timeline</small>
             </div>
 
-            <div class="desk-piece desk-music" data-step="3">
+            <div class="desk-piece desk-music" data-step="3" data-step-label="landingPage.preview.musicStep">
               <div class="desk-vinyl" aria-hidden="true"></div>
               <div class="desk-track">
                 <strong data-i18n="landingPage.preview.ourSong">Our Song</strong>
                 <span class="desk-track-progress" aria-hidden="true"><span></span></span>
               </div>
-              <small class="desk-step-label" data-i18n="landingPage.preview.musicStep">04 · Section soundtrack</small>
             </div>
 
-            <div class="desk-piece desk-surprise" data-step="4">
+            <div class="desk-piece desk-surprise" data-step="4" data-step-label="landingPage.preview.surpriseStep">
               <picture class="desk-surprise-image" aria-hidden="true">
                 <source media="(max-width: 47.999rem)" srcset="assets/images/scroll-film/mobile/ezgif-frame-180.webp" type="image/webp">
                 <img src="assets/images/scroll-film/compact/ezgif-frame-180.webp" width="960" height="540" alt="" loading="eager" decoding="async">
@@ -1097,9 +1090,10 @@
                   <span data-i18n="games.proposal.defaultNo">No</span>
                 </div>
               </div>
-              <small class="desk-step-label" data-i18n="landingPage.preview.surpriseStep">05 · Rose, games &amp; keepsake</small>
             </div>
           </div>
+
+          <small class="desk-step-label" id="hero-step-label" data-i18n="landingPage.preview.entry">01 · Entry</small>
 
           <div class="hero-stage-steps" aria-label="Preview sequence steps" data-i18n-aria="landingPage.chrome.sequence">
             <button class="hero-step-dot is-active" type="button" data-step="0" aria-label="Step 1: Welcome" data-i18n-aria="landingPage.chrome.stepWelcome"></button>

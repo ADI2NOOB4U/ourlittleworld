@@ -400,17 +400,18 @@
 
 .desk-piece {
   position: absolute;
-  inset: 0;
+  inset: 0 0 3rem;
   min-width: 0;
   min-height: 0;
-  padding: 0.25rem 1rem 2.5rem;
+  padding: 0.25rem 1rem;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transform: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
   justify-content: center;
   gap: 0.75rem;
   transition: opacity 420ms var(--ease-cinematic), visibility 420ms var(--ease-cinematic);
@@ -427,7 +428,7 @@
   justify-items: center;
   align-content: center;
   text-align: center;
-  gap: 0.65rem;
+  gap: 0.6rem;
 }
 
 .desk-entry-seal {
@@ -492,22 +493,30 @@
 
 .desk-env {
   position: relative;
-  width: min(82%, 25rem);
-  aspect-ratio: 1.7;
+  width: min(76%, 23rem);
+  aspect-ratio: 1.55;
   border-radius: 2px;
-  background:
-    linear-gradient(28deg, transparent 49%, rgba(232, 196, 162, 0.24) 49.6%, transparent 50.4%),
-    linear-gradient(-28deg, transparent 49%, rgba(232, 196, 162, 0.24) 49.6%, transparent 50.4%),
-    #e6d5c4;
+  border: 1px solid rgba(245, 216, 177, 0.54);
+  background: #d8bfaa;
   box-shadow: 0 12px 24px rgba(0, 0, 0, 0.38);
   overflow: hidden;
 }
 
-.desk-env::after {
+.desk-env::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(32deg, transparent 49.4%, rgba(112, 63, 62, 0.34) 50%, transparent 50.6%),
+    linear-gradient(-32deg, transparent 49.4%, rgba(112, 63, 62, 0.28) 50%, transparent 50.6%);
+  pointer-events: none;
+}
+
+.desk-env-flap::after {
   content: "";
   position: absolute;
   left: 50%;
-  top: 60%;
+  top: 74%;
   width: 1.2rem;
   height: 1.2rem;
   transform: translate(-50%, -50%);
@@ -516,16 +525,12 @@
   border: 1px solid rgba(232, 196, 162, 0.55);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
   pointer-events: none;
-  transition: opacity 280ms ease;
-}
-
-.desk-letter.is-active .desk-env::after {
-  opacity: 0;
 }
 
 .desk-env-flap {
   position: absolute;
   inset: 0 0 auto;
+  z-index: 2;
   height: 64%;
   background: #d4bfae;
   border-bottom: 1px solid rgba(82, 42, 45, 0.42);
@@ -540,15 +545,16 @@
 
 .desk-env-note {
   position: absolute;
+  z-index: 1;
   inset: 0.55rem 0.65rem auto;
-  min-height: 50%;
+  min-height: 62%;
   display: grid;
   place-items: center;
   padding: 0.4rem 0.55rem;
   border-radius: 2px;
   background: #f5eadd;
   font-family: var(--font-script);
-  font-size: 1rem;
+  font-size: clamp(1rem, 2vw, 1.25rem);
   line-height: 1.3;
   text-align: center;
   color: #4c2932;
@@ -558,7 +564,7 @@
 }
 
 .desk-letter.is-active .desk-env-note {
-  transform: translateY(0);
+  transform: translateY(-0.35rem);
   opacity: 1;
 }
 
@@ -683,6 +689,7 @@
 .desk-surprise {
   overflow: hidden;
   padding-inline: 0;
+  align-content: center;
 }
 
 .desk-surprise-image,
@@ -692,6 +699,15 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.desk-surprise-image {
+  transform: scale(0.96);
+  transition: transform 760ms var(--ease-cinematic);
+}
+
+.desk-surprise.is-active .desk-surprise-image {
+  transform: scale(1);
 }
 
 .desk-surprise-image img {
@@ -746,12 +762,15 @@
 
 .desk-step-label {
   position: absolute;
-  inset: auto 0 2rem;
+  inset: auto 0 2.25rem;
+  z-index: 2;
+  padding-inline: 1rem;
   color: #f5d8bd;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.25;
   text-align: center;
   text-shadow: 0 1px 5px rgba(0, 0, 0, 0.84);
+  pointer-events: none;
 }
 
 .hero-stage-steps {
@@ -1588,19 +1607,15 @@
     transition: none;
   }
   .desk-env-flap,
-  .desk-env-note,
-  .desk-env::after {
+  .desk-env-note {
     transition: none;
   }
   .desk-letter.is-active .desk-env-flap {
     transform: perspective(360px) rotateX(155deg);
   }
   .desk-letter.is-active .desk-env-note {
-    transform: translateY(0);
+    transform: translateY(-0.35rem);
     opacity: 1;
-  }
-  .desk-letter.is-active .desk-env::after {
-    opacity: 0;
   }
   .desk-music.is-active .desk-vinyl {
     animation: none;
@@ -1617,7 +1632,8 @@
     font-size: 0.875rem;
   }
   .desk-piece {
-    padding: 0.2rem 0.5rem 3rem;
+    inset-block-end: 2.9rem;
+    padding: 0.2rem 0.5rem;
     gap: 0.5rem;
   }
   .desk-entry-seal {
@@ -1646,8 +1662,8 @@
     font-size: 1.25rem;
   }
   .desk-step-label {
-    bottom: 1.8rem;
-    font-size: 0.7rem;
+    bottom: 2.15rem;
+    font-size: 0.75rem;
   }
   .lp-hero {
     padding-block: var(--space-6) var(--space-8);

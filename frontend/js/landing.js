@@ -14,6 +14,7 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
   const stepDots = [...platformView.querySelectorAll(".hero-step-dot[data-step]")];
   const pauseBtn = platformView.querySelector("#hero-demo-toggle");
   const heroStage = platformView.querySelector(".hero-stage");
+  const heroStepLabel = platformView.querySelector("#hero-step-label");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let currentStep = 0;
   let heroPaused = reducedMotion;
@@ -22,14 +23,19 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
   let heroTimer = null;
 
   function setHeroStep(step) {
+    const activePiece = deskPieces.find((piece) => Number(piece.dataset.step) === step);
+    if (!activePiece) return;
     currentStep = step;
     deskPieces.forEach((piece) => {
-      const s = Number(piece.dataset.step);
-      piece.classList.toggle("is-active", s === step);
+      piece.classList.toggle("is-active", piece === activePiece);
     });
     stepDots.forEach((dot) => {
       dot.classList.toggle("is-active", Number(dot.dataset.step) === step);
     });
+    if (heroStepLabel && activePiece.dataset.stepLabel) {
+      heroStepLabel.dataset.i18n = activePiece.dataset.stepLabel;
+      heroStepLabel.textContent = t(activePiece.dataset.stepLabel);
+    }
   }
 
   function isOverlayOpen() {
@@ -39,7 +45,7 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
   }
 
   function advanceHero() {
-    if (heroPaused || heroInteracting || !heroInView || platformView.hidden || isOverlayOpen()) return;
+    if (heroPaused || heroInteracting || !heroInView || document.hidden || platformView.hidden || isOverlayOpen()) return;
     setHeroStep((currentStep + 1) % deskPieces.length);
   }
 
