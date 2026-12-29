@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { app } from '../src/server.js';
@@ -275,17 +276,24 @@ test('Express middleware order, valid JPEG/PNG/MP3 uploads, retrieval, deletion,
 });
 
 test('CSP headers allow external HTTPS images while preserving script/frame protections and safe URL checks', async () => {
-  const [headersTxt, serverSrc] = await Promise.all([
+  const [headersTxt, serverSrc, adminHtml] = await Promise.all([
     fs.readFile(new URL('../../frontend/_headers', import.meta.url), 'utf8'),
     fs.readFile(new URL('../src/server.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/admin.html', import.meta.url), 'utf8'),
   ]);
 
   assert.match(headersTxt, /img-src 'self' data: blob: https:;/);
-  assert.doesNotMatch(headersTxt, /script-src[^;]*\shttps:(?!\/\/)/);
+  assert.match(headersTxt, /Strict-Transport-Security:\s*max-age=31536000/);
+  assert.match(headersTxt, /script-src 'self'/);
+  assert.doesNotMatch(headersTxt, /script-src[^;]*'unsafe-inline'/);
   assert.match(headersTxt, /frame-ancestors 'none'/);
   assert.match(headersTxt, /X-Frame-Options:\s*DENY/);
   assert.match(headersTxt, /challenges\.cloudflare\.com/);
   assert.match(headersTxt, /accounts\.google\.com/);
+  const adminScript = adminHtml.match(/<script type="module">([\s\S]*?)<\/script>/);
+  assert.ok(adminScript, 'admin inline module must be pinned in CSP');
+  const adminScriptHash = crypto.createHash('sha256').update(adminScript[1]).digest('base64');
+  assert.ok(headersTxt.includes(`'sha256-${adminScriptHash}'`), 'admin script hash must match exactly');
   assert.match(serverSrc, /imgSrc:\s*\["'self'",\s*'data:',\s*'blob:',\s*'https:'\]/);
 
   assert.equal(sanitizeSafeImageUrl('https://images.example.com/couple.jpg'), 'https://images.example.com/couple.jpg');

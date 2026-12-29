@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/public-pages.css">
   <link rel="stylesheet" href="/css/i18n.css?v=1">
-  <script>try{if(localStorage.getItem('olw_lang')==='hi')document.documentElement.lang='hi';}catch(e){}</script>
+  <script src="/js/language-init.js"></script>
 </head>
 <body class="public-legal-page">
   <main style="max-width: 780px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; line-height: 1.65;">
@@ -66,11 +66,6 @@
     <p><a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms &amp; Conditions</a> · <a href="/cookies.html">Cookie Policy</a> · <a href="/community-guidelines.html">Community Guidelines</a> · © 2026 AMIGO</p>
   </main>
   <script type="module" src="/js/legal-contacts.js"></script>
-  <script type="module">
-    import { initI18n, mountLanguageSelector, setSeoMeta } from '/js/i18n.js';
-    initI18n({ scope: 'global' });
-    setSeoMeta({ titleKey: 'seo.contentRulesTitle' });
-    mountLanguageSelector(document.querySelector('#legal-lang-switcher'), { scope: 'global' });
-  </script>
+  <script type="module" src="/js/legal-page.js?title=seo.contentRulesTitle"></script>
 </body>
 </html>
