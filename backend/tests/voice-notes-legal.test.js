@@ -78,7 +78,7 @@ test('voice notes config normalizes metadata, filters invalid items, and reorder
 });
 
 test('voice notes UI enforces unchecked consent, no autoplay, no innerHTML, and legal policy alignment', async () => {
-  const [vnSrc, privacyHtml, termsHtml, guidelinesHtml, rulesHtml, auditMd, indexHtml, editorSrc, appSrc] = await Promise.all([
+  const [vnSrc, privacyHtml, termsHtml, guidelinesHtml, rulesHtml, auditMd, indexHtml, editorSrc, appSrc, contactConfig, contactScript] = await Promise.all([
     fs.readFile(new URL('../../frontend/js/voice-notes.js', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/privacy.html', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/terms.html', import.meta.url), 'utf8'),
@@ -88,6 +88,8 @@ test('voice notes UI enforces unchecked consent, no autoplay, no innerHTML, and 
     fs.readFile(new URL('../../frontend/index.html', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/js/editor.js', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/js/app.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/data/support-config.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/js/legal-contacts.js', import.meta.url), 'utf8'),
   ]);
 
   assert.doesNotMatch(vnSrc, /\.innerHTML\s*=/);
@@ -109,6 +111,15 @@ test('voice notes UI enforces unchecked consent, no autoplay, no innerHTML, and 
   assert.match(rulesHtml, /id="report-audio"/);
   assert.match(rulesHtml, /2 hours/);
   assert.match(rulesHtml, /3 hours/);
+  assert.match(contactConfig, /privacyEmail: "adityasam2007@gmail\.com"/);
+  assert.match(contactConfig, /supportEmail: "adityasam2007@gmail\.com"/);
+  assert.match(contactConfig, /grievanceOfficerName: ""/);
+  assert.match(contactConfig, /grievanceOfficerRole: ""/);
+  assert.match(contactConfig, /takedownEmail: "adityasam2007@gmail\.com"/);
+  assert.match(contactScript, /data-legal-contact/);
+  for (const legalPage of [privacyHtml, termsHtml, rulesHtml]) {
+    assert.match(legalPage, /data-legal-contact=/);
+  }
   assert.match(auditMd, /CERT-In/);
   assert.match(auditMd, /DPDP/);
   assert.match(auditMd, /not<\/strong>|is \*\*not\*\*/);
