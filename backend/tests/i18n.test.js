@@ -146,6 +146,7 @@ test('EN/HI switcher, SEO meta, legal page toggling, admin console, and feature 
     cookiesHtml,
     guidelinesHtml,
     rulesHtml,
+    legalPageSrc,
   ] = await Promise.all([
     fs.readFile(new URL('../../frontend/js/i18n.js', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/css/i18n.css', import.meta.url), 'utf8'),
@@ -163,6 +164,7 @@ test('EN/HI switcher, SEO meta, legal page toggling, admin console, and feature 
     fs.readFile(new URL('../../frontend/cookies.html', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/community-guidelines.html', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/content-rules.html', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/js/legal-page.js', import.meta.url), 'utf8'),
   ]);
 
   // Switcher displays exact EN / HI labels with descriptive aria-labels
@@ -193,6 +195,7 @@ test('EN/HI switcher, SEO meta, legal page toggling, admin console, and feature 
   assert.match(adminHtml, /translateError/);
   assert.match(adminHtml, /onLanguageChange/);
   assert.match(adminHtml, /data-i18n="admin\.cols\.userId"/);
+  assert.match(legalPageSrc, /setSeoMeta/);
 
   // Specialized modules wired to t()
   assert.match(cookieSrc, /onLanguageChange/);
@@ -207,7 +210,7 @@ test('EN/HI switcher, SEO meta, legal page toggling, admin console, and feature 
     assert.match(html, /lang="hi"/);
     assert.match(html, /data-legal-lang="en"/);
     assert.match(html, /data-legal-lang="hi"/);
-    assert.match(html, /setSeoMeta/);
+    assert.match(html, /src="\/js\/legal-page\.js\?title=seo\.[^"]+"/);
     assert.match(html, /legal-lang-switcher/);
     assert.match(html, /legal\.translationNotice/);
   });

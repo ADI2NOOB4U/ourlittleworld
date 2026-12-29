@@ -4,9 +4,10 @@ import fs from 'node:fs/promises';
 import { cleanupExpiredImages } from '../src/services/mediaRetentionService.js';
 
 test('audit fixes: embeds wired, 10-day warning visible, admin CSRF ensured, Helmet frameSrc synced, backfill SQL present', async () => {
-  const [appSrc, editorSrc, adminHtml, serverSrc, mig013, mediaModelSrc, retentionSrc] = await Promise.all([
+  const [appSrc, editorSrc, enSrc, adminHtml, serverSrc, mig013, mediaModelSrc, retentionSrc] = await Promise.all([
     fs.readFile(new URL('../../frontend/js/app.js', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/js/editor.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/data/i18n/en.js', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/admin.html', import.meta.url), 'utf8'),
     fs.readFile(new URL('../src/server.js', import.meta.url), 'utf8'),
     fs.readFile(new URL('../database/migrations/013_admin_audit_and_retention.up.sql', import.meta.url), 'utf8'),
@@ -20,7 +21,8 @@ test('audit fixes: embeds wired, 10-day warning visible, admin CSRF ensured, Hel
   assert.match(editorSrc, /import\s*\{\s*parseMediaEmbed,\s*renderMediaEmbed\s*\}\s*from\s*"\.\/embeds\.js"/);
 
   // 2. 10-day retention warning in editor + backfill in migration 013 + insert update in mediaModel
-  assert.match(editorSrc, /permanently deleted 10 days after upload/i);
+  assert.match(editorSrc, /data-i18n": "editor\.imageExpiryWarning"/);
+  assert.match(enSrc, /imageExpiryWarning:\s*"Important: Uploaded images are permanently deleted 10 days after each upload/i);
   assert.match(mig013, /UPDATE website_media\s+SET retention_expires_at = DATE_ADD\(created_at, INTERVAL 10 DAY\)/i);
   assert.match(mediaModelSrc, /UPDATE website_media SET retention_expires_at = \? WHERE id = \?/);
 
