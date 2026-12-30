@@ -3821,6 +3821,169 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
   min-width: 0;
 }
 
+/* Smooth slow animated sticky dropdown for Music section assignment */
+.assign-dropdown {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+
+.assign-dropdown-trigger {
+  width: 100%;
+  min-height: 46px;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-strong, rgba(232, 196, 162, 0.24));
+  background: var(--surface-input, rgba(255, 255, 255, 0.05));
+  color: var(--text-primary, #f5ebe6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.25s ease, background 0.25s ease, border-radius 0.3s ease;
+}
+
+.assign-dropdown.is-open .assign-dropdown-trigger {
+  border-bottom-left-radius: 0.2rem;
+  border-bottom-right-radius: 0.2rem;
+  border-color: var(--accent-primary, #c93a56);
+  background: rgba(201, 58, 86, 0.08);
+}
+
+.assign-dropdown-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assign-dropdown-chevron {
+  flex: 0 0 auto;
+  color: var(--accent-secondary, #e8c4a2);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.assign-dropdown.is-open .assign-dropdown-chevron {
+  transform: rotate(180deg);
+}
+
+.assign-dropdown-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.46s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.38s ease,
+    transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.assign-dropdown.is-open .assign-dropdown-panel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.assign-dropdown-inner {
+  overflow: hidden;
+  border: 1px solid var(--border-strong, rgba(232, 196, 162, 0.24));
+  border-top: 0;
+  border-radius: 0 0 0.75rem 0.75rem;
+  background: var(--bg-elevated, #1d131b);
+  max-height: 260px;
+  display: flex;
+  flex-direction: column;
+}
+
+.assign-dropdown-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  background: var(--bg-elevated, #1d131b);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.assign-dropdown-head-count {
+  font-size: 0.8rem;
+  color: var(--accent-secondary, #e8c4a2);
+}
+
+.assign-dropdown-done {
+  min-height: 32px;
+  padding-inline: 0.75rem;
+}
+
+.assign-dropdown-list {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.35rem;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.assign-dropdown-option {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.55rem;
+  cursor: pointer;
+  color: var(--text-primary, #f5ebe6);
+  transition: background 0.18s ease;
+}
+
+.assign-dropdown-option:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.assign-dropdown-option.is-active {
+  background: rgba(201, 58, 86, 0.16);
+}
+
+.assign-dropdown-option.is-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.assign-dropdown-option input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--accent-primary, #c93a56);
+  flex: 0 0 auto;
+}
+
+.assign-option-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.88rem;
+}
+
+.assign-option-count {
+  flex: 0 0 auto;
+  font-size: 0.78rem;
+  color: var(--text-secondary, #b9a8ae);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assign-dropdown-panel,
+  .assign-dropdown-chevron,
+  .assign-dropdown-trigger {
+    transition: none;
+  }
+}
+
 @media (max-width: 47.999rem) {
   .studio-header {
     padding: var(--space-3);

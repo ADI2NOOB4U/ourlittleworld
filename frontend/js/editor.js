@@ -1218,30 +1218,96 @@ export function initEditor({
           }
         });
 
-        const sectionChecks = el("div", { className: "section-chip-grid" });
-        MUSIC_SECTIONS.forEach((sec) => {
-          const active = Array.isArray(track.sectionAssignments) && track.sectionAssignments.includes(sec.id);
-          const countOnSec = pl.tracks.filter((t) => Array.isArray(t.sectionAssignments) && t.sectionAssignments.includes(sec.id)).length;
-          sectionChecks.append(el("button", {
-            type: "button",
-            className: `chip-toggle${active ? " is-active" : ""}`,
-            "aria-pressed": String(active),
-            disabled: (!active && countOnSec >= 5) ? "disabled" : undefined,
-            title: !active && countOnSec >= 5 ? "You've reached the 5-song limit for this page." : `${sec.label}: ${countOnSec}/5`,
-            textContent: `${sec.label} (${countOnSec}/5)`,
-            onClick: () => {
+        const sectionChecks = el("div", { className: "assign-dropdown" });
+        const summaryText = () => {
+          const assigned = MUSIC_SECTIONS.filter((sec) => Array.isArray(track.sectionAssignments) && track.sectionAssignments.includes(sec.id));
+          if (!assigned.length) return t("editor.musicUi.selectPage");
+          if (assigned.length <= 2) return `${assigned.map((s) => s.label).join(", ")} (${assigned.length})`;
+          return `${assigned[0].label}, ${assigned[1].label} +${assigned.length - 2}`;
+        };
+        const dropdownTriggerText = el("span", { className: "assign-dropdown-label", textContent: summaryText() });
+        const dropdownChevron = el("span", { className: "assign-dropdown-chevron", "aria-hidden": "true", textContent: "▾" });
+        const dropdownTrigger = el("button", {
+          type: "button",
+          className: "assign-dropdown-trigger",
+          "aria-expanded": "false",
+          "aria-haspopup": "listbox",
+        }, [dropdownTriggerText, dropdownChevron]);
+
+        const dropdownList = el("div", { className: "assign-dropdown-list", role: "listbox", "aria-multiselectable": "true" });
+        const dropdownHeadCount = el("strong", { className: "assign-dropdown-head-count" });
+        const syncDropdownMeta = () => {
+          const assignedCount = MUSIC_SECTIONS.filter((sec) => Array.isArray(track.sectionAssignments) && track.sectionAssignments.includes(sec.id)).length;
+          dropdownTriggerText.textContent = summaryText();
+          dropdownHeadCount.textContent = `${assignedCount} selected`;
+        };
+
+        const renderSectionOptions = () => {
+          dropdownList.replaceChildren();
+          MUSIC_SECTIONS.forEach((sec) => {
+            const active = Array.isArray(track.sectionAssignments) && track.sectionAssignments.includes(sec.id);
+            const countOnSec = pl.tracks.filter((tr) => Array.isArray(tr.sectionAssignments) && tr.sectionAssignments.includes(sec.id)).length;
+            const disabled = !active && countOnSec >= 5;
+            const cb = el("input", {
+              type: "checkbox",
+              disabled: disabled ? "disabled" : undefined,
+            });
+            cb.checked = active;
+            const row = el("label", {
+              className: `assign-dropdown-option${active ? " is-active" : ""}${disabled ? " is-disabled" : ""}`,
+              title: disabled ? "You've reached the 5-song limit for this page." : `${sec.label}: ${countOnSec}/5`,
+            }, [
+              cb,
+              el("span", { className: "assign-option-name", textContent: sec.label }),
+              el("small", { className: "assign-option-count", textContent: `(${countOnSec}/5)` }),
+            ]);
+            cb.addEventListener("change", () => {
               if (!Array.isArray(track.sectionAssignments)) track.sectionAssignments = [];
-              if (active) {
-                track.sectionAssignments = track.sectionAssignments.filter((s) => s !== sec.id);
+              if (cb.checked) {
+                if (countOnSec >= 5) {
+                  cb.checked = false;
+                  return;
+                }
+                if (!track.sectionAssignments.includes(sec.id)) track.sectionAssignments.push(sec.id);
               } else {
-                if (countOnSec >= 5) return;
-                track.sectionAssignments.push(sec.id);
+                track.sectionAssignments = track.sectionAssignments.filter((s) => s !== sec.id);
               }
               scheduleUpdate({ immediateSave: true });
-              renderStudio();
-            },
-          }));
+              syncDropdownMeta();
+              renderSectionOptions();
+            });
+            dropdownList.append(row);
+          });
+          syncDropdownMeta();
+        };
+
+        const closeDropdown = () => {
+          sectionChecks.classList.remove("is-open");
+          dropdownTrigger.setAttribute("aria-expanded", "false");
+        };
+        const dropdownDoneBtn = el("button", {
+          type: "button",
+          className: "mini-btn assign-dropdown-done",
+          textContent: "Done",
+          onClick: closeDropdown,
         });
+        const dropdownPanel = el("div", { className: "assign-dropdown-panel" }, [
+          el("div", { className: "assign-dropdown-inner" }, [
+            el("div", { className: "assign-dropdown-head" }, [
+              dropdownHeadCount,
+              dropdownDoneBtn,
+            ]),
+            dropdownList,
+          ]),
+        ]);
+        dropdownTrigger.addEventListener("click", () => {
+          const opening = !sectionChecks.classList.contains("is-open");
+          sectionChecks.classList.toggle("is-open", opening);
+          dropdownTrigger.setAttribute("aria-expanded", String(opening));
+          if (opening) renderSectionOptions();
+        });
+        renderSectionOptions();
+        sectionChecks.append(dropdownTrigger, dropdownPanel);
 
         const isDefault = pl.defaultTrackId === track.id;
         const embedMeta = track.src ? parseMediaEmbed(track.src) : null;
