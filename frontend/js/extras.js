@@ -14,6 +14,7 @@ import {
   playRoseBloom,
 } from "./sfx.js";
 import { t } from "./i18n.js";
+import { hapticHeart, hapticCelebration } from "./haptics.js";
 import { ROMANTIC_CATEGORIES, pickRandomLine } from "../data/romantic-library.js";
 import { demoWebsite } from "../data/content.js";
 
@@ -151,6 +152,7 @@ export function initHeartRose({ mount, config }) {
 
   heartBtn.addEventListener("click", () => {
     taps += 1;
+    hapticHeart();
     const liquidLevel = Math.min(100, 22 + taps * 26);
     heartBtn.style.setProperty("--liquid-level", `${liquidLevel}%`);
     spawnHearts(Math.min(taps, 5));
@@ -497,6 +499,7 @@ export function initOptionalSurprises({ mount, config }) {
       completed = true;
       updateBar();
       playHugWarmth();
+      hapticCelebration();
       hugBtn.disabled = true;
       hugBtn.textContent = progress >= 100
         ? t("extras.hugSentBtn")

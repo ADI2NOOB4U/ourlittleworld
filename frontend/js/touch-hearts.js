@@ -6,6 +6,8 @@
  * - Respects prefers-reduced-motion
  */
 
+import { hapticTap } from "./haptics.js";
+
 const MAX_ACTIVE_HEARTS = 14;
 const HEART_COLORS = ["#d64560", "#e8c4a2", "#d99aa8", "#c8526e"];
 const IGNORE_SELECTOR = "input, textarea, select, option, canvas, video, [contenteditable='true']";
@@ -39,6 +41,7 @@ export function initTouchHearts() {
     if (now - lastSpawnAt < 75) return;
     if (activeCount >= MAX_ACTIVE_HEARTS) return;
     lastSpawnAt = now;
+    hapticTap();
 
     const count = event.pointerType === "touch" ? 2 : 1;
     for (let i = 0; i < count; i += 1) {

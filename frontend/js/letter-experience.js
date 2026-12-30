@@ -20,11 +20,12 @@ import {
   isSfxMuted,
 } from "./sfx.js";
 import { t } from "./i18n.js";
+import { hapticWaxCrack } from "./haptics.js";
 
 let newYearModulePromise = null;
 function loadNewYearModule() {
   if (!newYearModulePromise) {
-    newYearModulePromise = import("./new-year-3d.js?v=2").catch((err) => {
+    newYearModulePromise = import("./new-year-3d.js?v=3").catch((err) => {
       newYearModulePromise = null;
       throw err;
     });
@@ -139,6 +140,7 @@ export function initLetterExperience({ skipStage = false } = {}) {
     // cracked -> opening -> withdrawing -> unfolding -> reading
     setState("cracked", "Breaking the wax seal…");
     playWaxCrack();
+    hapticWaxCrack();
 
     schedule(() => {
       setState("opening", "Opening the envelope…");

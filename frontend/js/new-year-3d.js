@@ -2,14 +2,24 @@
  * Real-Time 3D New Year Surprise Graphics Simulator
  * Zero external dependencies — perspective-projected 3D HTML5 Canvas engine:
  * - Rotating 3D starfield nebula with parallax depth
+ * - Floating warm 3D sky lanterns / glowing embers
  * - Dual tilted 3D orbital golden halos
  * - 3D firework shells bursting into tilted 3D hearts, Fibonacci spheres, and willow cascades
+ * - Expanding 3D shockwave flash rings + 4-point starburst sparkle flares
  * - Real 3D tumbling metallic confetti quads
- * - Interactive tap/pointer 3D firework launches + camera parallax
- * - Full reduced-motion support, keyboard Escape dismissal, and clean teardown
+ * - Interactive tap/pointer 3D firework launches, camera parallax & tactile haptic vibrations
+ * - Safe fallback labels, low-power mobile tuning, reduced-motion support & clean teardown
  */
 import { playSoftChime, playHeartPop } from "./sfx.js";
 import { t } from "./i18n.js";
+import {
+  isHapticsSupported,
+  isHapticsEnabled,
+  setHapticsEnabled,
+  hapticBurst,
+  hapticCelebration,
+  hapticTap,
+} from "./haptics.js";
 
 const PALETTE = [
   "#f4d4a8", // champagne gold
@@ -19,6 +29,14 @@ const PALETTE = [
   "#fff5ea", // soft ivory sparkle
   "#ffd9a0", // amber starlight
 ];
+
+function label(key, vars, fallback) {
+  const val = t(key, vars);
+  if (!val || val === key || val.startsWith("recipient.newYear")) {
+    return fallback.replace(/\{\{(\w+)\}\}/g, (_, k) => (vars?.[k] != null ? String(vars[k]) : ""));
+  }
+  return val;
+}
 
 function detectLowPower() {
   if (typeof window === "undefined") return false;
@@ -35,10 +53,8 @@ export function getNewYearNumber() {
 }
 
 function project3D(x, y, z, cx, cy, focal, sinY, cosY, sinX, cosX) {
-  // Rotate around Y axis
   const rx1 = x * cosY - z * sinY;
   const rz1 = x * sinY + z * cosY;
-  // Rotate around X axis
   const ry2 = y * cosX - rz1 * sinX;
   const rz2 = y * sinX + rz1 * cosX;
   const depth = focal + rz2;
@@ -52,10 +68,21 @@ function createStar(spread = 900) {
     x: (Math.random() - 0.5) * spread * 2,
     y: (Math.random() - 0.5) * spread * 1.4,
     z: Math.random() * 1400 - 300,
-    size: 0.9 + Math.random() * 1.9,
+    size: 0.9 + Math.random() * 2.0,
     phase: Math.random() * Math.PI * 2,
-    speed: 14 + Math.random() * 26,
+    speed: 14 + Math.random() * 28,
     color: Math.random() > 0.35 ? "#fff6ec" : PALETTE[Math.floor(Math.random() * 3)],
+  };
+}
+
+function createLantern(width, height) {
+  return {
+    x: (Math.random() - 0.5) * Math.max(460, width * 0.92) * 1.8,
+    y: height * 0.55 - Math.random() * height * 1.15,
+    z: 60 + Math.random() * 680,
+    vy: 14 + Math.random() * 20,
+    sway: Math.random() * Math.PI * 2,
+    size: 4.5 + Math.random() * 4.5,
   };
 }
 
@@ -79,8 +106,22 @@ function createConfettiPiece(width) {
   };
 }
 
+function drawSparkleFlare(ctx, x, y, r, color, alpha) {
+  const arm = r * 3.1;
+  ctx.save();
+  ctx.globalAlpha = alpha * 0.85;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(0.8, r * 0.35);
+  ctx.beginPath();
+  ctx.moveTo(x - arm, y);
+  ctx.lineTo(x + arm, y);
+  ctx.moveTo(x, y - arm);
+  ctx.lineTo(x, y + arm);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
-  // Prevent duplicate overlays
   document.querySelector(".ny3d-overlay")?.remove();
 
   const year = getNewYearNumber();
@@ -98,18 +139,44 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
   canvas.className = "ny3d-canvas";
   canvas.setAttribute("aria-hidden", "true");
 
+  const topControls = document.createElement("div");
+  topControls.className = "ny3d-top-controls";
+
+  let hapticsBtn = null;
+  if (isHapticsSupported()) {
+    hapticsBtn = document.createElement("button");
+    hapticsBtn.type = "button";
+    hapticsBtn.className = "ny3d-haptics-toggle";
+    const syncHapticsLabel = () => {
+      const on = isHapticsEnabled();
+      hapticsBtn.setAttribute("aria-pressed", String(on));
+      hapticsBtn.textContent = on
+        ? label("recipient.newYearVibrateOn", {}, "Vibrate: On")
+        : label("recipient.newYearVibrateOff", {}, "Vibrate: Off");
+    };
+    syncHapticsLabel();
+    hapticsBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const next = setHapticsEnabled(!isHapticsEnabled());
+      syncHapticsLabel();
+      if (next) hapticTap();
+    });
+    topControls.append(hapticsBtn);
+  }
+
   const closeBtn = document.createElement("button");
   closeBtn.type = "button";
   closeBtn.className = "ny3d-close";
-  closeBtn.setAttribute("aria-label", t("recipient.newYearClose"));
+  closeBtn.setAttribute("aria-label", label("recipient.newYearClose", {}, "Close New Year surprise"));
   closeBtn.textContent = "×";
+  topControls.append(closeBtn);
 
   const card = document.createElement("div");
   card.className = "ny3d-card";
 
   const eyebrow = document.createElement("p");
   eyebrow.className = "ny3d-eyebrow";
-  eyebrow.textContent = t("recipient.newYearEyebrow");
+  eyebrow.textContent = label("recipient.newYearEyebrow", {}, "A Special Surprise for You");
 
   const yearEl = document.createElement("div");
   yearEl.className = "ny3d-year";
@@ -120,16 +187,24 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
   title.id = "ny3d-title";
   title.className = "ny3d-title";
   title.textContent = recipientName
-    ? t("recipient.newYearTitleNamed", { year, name: recipientName })
-    : t("recipient.newYearTitle", { year });
+    ? label("recipient.newYearTitleNamed", { year, name: recipientName }, "Happy New Year {{year}}, {{name}}")
+    : label("recipient.newYearTitle", { year }, "Happy New Year {{year}}");
 
   const message = document.createElement("p");
   message.className = "ny3d-message";
-  message.textContent = t("recipient.newYearMessage");
+  message.textContent = label(
+    "recipient.newYearMessage",
+    {},
+    "May every single moment of this year feel warm, bright, and full of love — right beside me.",
+  );
 
   const hint = document.createElement("p");
   hint.className = "ny3d-hint";
-  hint.textContent = t("recipient.newYearTapHint");
+  hint.textContent = label(
+    "recipient.newYearTapHint",
+    {},
+    "Tap anywhere in the sky for 3D fireworks & gentle vibrations",
+  );
 
   const actions = document.createElement("div");
   actions.className = "ny3d-actions";
@@ -137,28 +212,28 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
   const openBtn = document.createElement("button");
   openBtn.type = "button";
   openBtn.className = "ny3d-btn-primary";
-  openBtn.textContent = t("recipient.newYearOpenLetter");
+  openBtn.textContent = label("recipient.newYearOpenLetter", {}, "Open Love Letter");
 
   const launchBtn = document.createElement("button");
   launchBtn.type = "button";
   launchBtn.className = "ny3d-btn-ghost";
-  launchBtn.textContent = t("recipient.newYearLaunchBtn");
+  launchBtn.textContent = label("recipient.newYearLaunchBtn", {}, "Launch firework");
 
   actions.append(openBtn, launchBtn);
   card.append(eyebrow, yearEl, title, message, actions, hint);
-  overlay.append(canvas, closeBtn, card);
+  overlay.append(canvas, topControls, card);
   document.body.append(overlay);
 
-  // Trigger enter animation
   requestAnimationFrame(() => overlay.classList.add("is-visible"));
   openBtn.focus({ preventScroll: true });
 
   const ctx = canvas.getContext("2d", { alpha: true });
   const lowPower = detectLowPower();
-  const maxParticles = lowPower ? 380 : 820;
+  const maxParticles = lowPower ? 400 : 860;
+  const maxShockwaves = lowPower ? 6 : 12;
   const maxDpr = lowPower ? 1.5 : 2;
-  const orbitalCount = lowPower ? 14 : 24;
-  const burstScale = lowPower ? 0.62 : 1;
+  const orbitalCount = lowPower ? 14 : 26;
+  const burstScale = lowPower ? 0.65 : 1;
   let width = window.innerWidth;
   let height = window.innerHeight;
   let dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
@@ -169,19 +244,20 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
   let pausedForHidden = false;
   let lastTime = performance.now();
   let elapsed = 0;
-  let nextAutoBurst = 0.25;
+  let nextAutoBurst = 0.7;
   let burstCounter = 0;
 
-  // Smooth camera parallax
   let targetRotY = 0;
   let targetRotX = 0;
   let camRotY = 0;
   let camRotX = 0;
 
-  const stars = Array.from({ length: lowPower ? 90 : 200 }, () => createStar(lowPower ? 620 : 920));
-  const confetti = Array.from({ length: lowPower ? 26 : 64 }, () => createConfettiPiece(width));
+  const stars = Array.from({ length: lowPower ? 95 : 210 }, () => createStar(lowPower ? 620 : 940));
+  const lanterns = Array.from({ length: lowPower ? 8 : 16 }, () => createLantern(width, height));
+  const confetti = Array.from({ length: lowPower ? 28 : 66 }, () => createConfettiPiece(width));
   const rockets = [];
   const particles = [];
+  const shockwaves = [];
 
   function resize() {
     width = window.innerWidth;
@@ -189,23 +265,27 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
     dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     canvas.width = Math.max(1, Math.floor(width * dpr));
     canvas.height = Math.max(1, Math.floor(height * dpr));
-    if (ctx) {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
+    if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   resize();
+
+  function spawnShockwave(x, y, z, color) {
+    if (shockwaves.length >= maxShockwaves) shockwaves.shift();
+    shockwaves.push({ x, y, z, color, life: 0, maxLife: 0.72, radius: 18 });
+  }
 
   function spawnBurst3D(ox, oy, oz, forcedMode = null) {
     const mode = forcedMode || (burstCounter % 3 === 1 ? "heart" : burstCounter % 3 === 2 ? "willow" : "sphere");
     burstCounter += 1;
     const baseColor = PALETTE[Math.floor(Math.random() * PALETTE.length)];
     const secondary = PALETTE[Math.floor(Math.random() * PALETTE.length)];
-    const rawCount = mode === "heart" ? 72 : mode === "willow" ? 56 : 78;
-    const count = Math.max(28, Math.round(rawCount * burstScale));
+    const rawCount = mode === "heart" ? 76 : mode === "willow" ? 60 : 84;
+    const count = Math.max(30, Math.round(rawCount * burstScale));
 
-    // Random 3D tilt for heart bursts so each heart faces a slightly different angle
-    const tiltY = (Math.random() - 0.5) * 0.9;
-    const tiltX = (Math.random() - 0.5) * 0.5;
+    spawnShockwave(ox, oy, oz, baseColor);
+
+    const tiltY = (Math.random() - 0.5) * 0.85;
+    const tiltX = (Math.random() - 0.5) * 0.45;
     const cTY = Math.cos(tiltY);
     const sTY = Math.sin(tiltY);
     const cTX = Math.cos(tiltX);
@@ -222,8 +302,8 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
         const u = (i / count) * Math.PI * 2;
         const hx = 16 * Math.sin(u) ** 3;
         const hy = -(13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u));
-        const hz = (Math.random() - 0.5) * 2.4;
-        const spd = 8.2 + Math.random() * 1.4;
+        const hz = (Math.random() - 0.5) * 2.6;
+        const spd = 8.4 + Math.random() * 1.4;
         const rx = hx * cTY - hz * sTY;
         const rz1 = hx * sTY + hz * cTY;
         const ry = hy * cTX - rz1 * sTX;
@@ -232,19 +312,18 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
         vy = ry * spd;
         vz = rz * spd;
       } else if (mode === "sphere") {
-        // Fibonacci golden-angle 3D sphere
         const phi = Math.acos(1 - (2 * (i + 0.5)) / count);
         const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-        const spd = 115 + Math.random() * 95;
+        const spd = 120 + Math.random() * 98;
         vx = Math.sin(phi) * Math.cos(theta) * spd;
         vy = Math.sin(phi) * Math.sin(theta) * spd;
         vz = Math.cos(phi) * spd;
       } else {
         const phi = Math.random() * Math.PI;
         const theta = Math.random() * Math.PI * 2;
-        const spd = 75 + Math.random() * 95;
+        const spd = 80 + Math.random() * 96;
         vx = Math.sin(phi) * Math.cos(theta) * spd;
-        vy = -Math.abs(Math.cos(phi)) * spd * 0.7 - 30;
+        vy = -Math.abs(Math.cos(phi)) * spd * 0.72 - 34;
         vz = Math.sin(phi) * Math.sin(theta) * spd;
       }
 
@@ -259,12 +338,13 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
         prevY: oy,
         prevZ: oz,
         life: 0,
-        maxLife: mode === "willow" ? 2.1 + Math.random() * 0.8 : 1.45 + Math.random() * 0.65,
-        size: mode === "heart" ? 2.9 : 2.3 + Math.random() * 1.6,
+        maxLife: mode === "willow" ? 2.15 + Math.random() * 0.85 : 1.5 + Math.random() * 0.7,
+        size: mode === "heart" ? 3.1 : 2.4 + Math.random() * 1.7,
         color: i % 3 === 0 ? secondary : baseColor,
-        gravity: mode === "willow" ? 135 : mode === "heart" ? 36 : 74,
+        gravity: mode === "willow" ? 132 : mode === "heart" ? 32 : 70,
         drag: mode === "willow" ? 0.962 : 0.974,
         twinkle: Math.random() * Math.PI * 2,
+        sparkle: i % 9 === 0,
       });
     }
   }
@@ -272,15 +352,15 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
   function launchRocket(targetScreenX = null, targetScreenY = null) {
     const spreadX = Math.max(200, Math.min(460, width * 0.42));
     const tx = targetScreenX != null ? (targetScreenX - width / 2) * 1.08 : (Math.random() - 0.5) * spreadX * 2;
-    const ty = targetScreenY != null ? (targetScreenY - height / 2) * 0.95 : -height * (0.08 + Math.random() * 0.28);
+    const ty = targetScreenY != null ? (targetScreenY - height / 2) * 0.95 : -height * (0.1 + Math.random() * 0.28);
     const tz = (Math.random() - 0.5) * 320;
-    const startY = height * 0.56;
+    const startY = height * 0.58;
     rockets.push({
       x: tx * 0.88,
       y: startY,
       z: tz,
-      vx: (tx - tx * 0.88) * 1.1,
-      vy: -(Math.abs(startY - ty) * 1.55 + 150),
+      vx: (tx - tx * 0.88) * 1.15,
+      vy: -(Math.abs(startY - ty) * 1.62 + 155),
       vz: 0,
       targetY: ty,
       trail: [],
@@ -289,24 +369,51 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
   }
 
   function drawBackground(cx, cy, tSec) {
-    const grad = ctx.createRadialGradient(cx, cy * 0.88, 20, cx, cy, Math.max(width, height) * 0.78);
-    const pulse = 0.06 + Math.sin(tSec * 1.1) * 0.025;
-    grad.addColorStop(0, `rgba(116, 40, 68, ${0.48 + pulse})`);
-    grad.addColorStop(0.45, "rgba(28, 12, 24, 0.92)");
-    grad.addColorStop(1, "rgba(8, 4, 10, 0.98)");
+    const grad = ctx.createRadialGradient(cx, cy * 0.86, 18, cx, cy, Math.max(width, height) * 0.8);
+    const pulse = 0.08 + Math.sin(tSec * 1.15) * 0.03;
+    grad.addColorStop(0, `rgba(128, 44, 74, ${0.52 + pulse})`);
+    grad.addColorStop(0.42, "rgba(28, 12, 24, 0.92)");
+    grad.addColorStop(1, "rgba(7, 3, 9, 0.99)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
   }
 
+  function drawLanterns(cx, cy, dt, tSec, sinY, cosY, sinX, cosX) {
+    for (let i = 0; i < lanterns.length; i += 1) {
+      const lt = lanterns[i];
+      lt.y -= lt.vy * dt;
+      lt.x += Math.sin(tSec * 0.7 + lt.sway) * 10 * dt;
+      if (lt.y < -height * 0.68) {
+        lt.y = height * 0.66;
+        lt.x = (Math.random() - 0.5) * Math.max(460, width * 0.92) * 1.8;
+      }
+      const p = project3D(lt.x, lt.y, lt.z, cx, cy, focal, sinY, cosY, sinX, cosX);
+      if (!p) continue;
+      const r = Math.max(1.8, lt.size * p.scale);
+      const glow = r * 4.2;
+      const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, glow);
+      grad.addColorStop(0, "rgba(255, 224, 178, 0.68)");
+      grad.addColorStop(0.35, "rgba(244, 168, 122, 0.24)");
+      grad.addColorStop(1, "rgba(244, 168, 122, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, glow, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 245, 226, 0.9)";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   function drawOrbitalRings(cx, cy, tSec, sinY, cosY, sinX, cosX) {
     const radius = Math.min(width, height) * 0.46;
-    const orbCount = orbitalCount;
     for (let ring = 0; ring < 2; ring += 1) {
       const tilt = ring === 0 ? 0.42 : -0.36;
       const speed = ring === 0 ? 0.34 : -0.26;
       const rScale = ring === 0 ? 1 : 0.78;
-      for (let i = 0; i < orbCount; i += 1) {
-        const a = (i / orbCount) * Math.PI * 2 + tSec * speed;
+      for (let i = 0; i < orbitalCount; i += 1) {
+        const a = (i / orbitalCount) * Math.PI * 2 + tSec * speed;
         const x = Math.cos(a) * radius * rScale;
         const y0 = Math.sin(a) * radius * rScale * 0.28;
         const z0 = Math.sin(a) * radius * rScale;
@@ -314,9 +421,9 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
         const z = y0 * Math.sin(tilt) + z0 * Math.cos(tilt) + 120;
         const p = project3D(x, y, z, cx, cy, focal, sinY, cosY, sinX, cosX);
         if (!p) continue;
-        const alpha = Math.max(0.08, Math.min(0.62, p.scale * 0.42));
-        const rad = Math.max(1.1, p.scale * (ring === 0 ? 2.6 : 1.9));
-        ctx.fillStyle = ring === 0 ? `rgba(244, 212, 168, ${alpha})` : `rgba(243, 154, 176, ${alpha * 0.9})`;
+        const alpha = Math.max(0.08, Math.min(0.65, p.scale * 0.44));
+        const rad = Math.max(1.2, p.scale * (ring === 0 ? 2.7 : 2.0));
+        ctx.fillStyle = ring === 0 ? `rgba(244, 212, 168, ${alpha})` : `rgba(243, 154, 176, ${alpha * 0.92})`;
         ctx.beginPath();
         ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
         ctx.fill();
@@ -332,7 +439,7 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
 
     camRotY += (targetRotY - camRotY) * 0.06;
     camRotX += (targetRotX - camRotX) * 0.06;
-    const autoYaw = Math.sin(elapsed * 0.28) * 0.11;
+    const autoYaw = Math.sin(elapsed * 0.28) * 0.12;
     const sinY = Math.sin(camRotY + autoYaw);
     const cosY = Math.cos(camRotY + autoYaw);
     const sinX = Math.sin(camRotX);
@@ -353,9 +460,9 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
       }
       const p = project3D(s.x, s.y, s.z, cx, cy, focal, sinY, cosY, sinX, cosX);
       if (!p) continue;
-      const tw = 0.45 + 0.55 * Math.sin(elapsed * 2.4 + s.phase);
-      const alpha = Math.max(0.08, Math.min(0.9, tw * p.scale * 0.85));
-      const r = Math.max(0.6, s.size * p.scale * 1.1);
+      const tw = 0.45 + 0.55 * Math.sin(elapsed * 2.6 + s.phase);
+      const alpha = Math.max(0.08, Math.min(0.92, tw * p.scale * 0.88));
+      const r = Math.max(0.6, s.size * p.scale * 1.15);
       ctx.globalAlpha = alpha;
       ctx.fillStyle = s.color;
       ctx.beginPath();
@@ -364,22 +471,60 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
     }
     ctx.globalAlpha = 1;
 
-    // 2. 3D Orbital Golden Halos
+    // 2. Floating warm 3D sky lanterns
+    drawLanterns(cx, cy, dt, elapsed, sinY, cosY, sinX, cosX);
+
+    // 3. 3D Orbital Golden Halos
     drawOrbitalRings(cx, cy, elapsed, sinY, cosY, sinX, cosX);
 
-    // 3. Auto-launch 3D fireworks
+    // 4. Auto-launch 3D fireworks (occasional dual volley!)
     if (elapsed >= nextAutoBurst) {
       launchRocket();
-      nextAutoBurst = elapsed + (lowPower ? 1.55 : 1.05) + Math.random() * (lowPower ? 0.65 : 0.85);
+      if (!lowPower && Math.random() > 0.62) launchRocket();
+      nextAutoBurst = elapsed + (lowPower ? 1.4 : 0.95) + Math.random() * (lowPower ? 0.6 : 0.78);
     }
 
-    // 4. Rockets ascending with trails
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
+
+    // 5. Shockwave flash rings
+    for (let i = shockwaves.length - 1; i >= 0; i -= 1) {
+      const sw = shockwaves[i];
+      sw.life += dt;
+      if (sw.life >= sw.maxLife) {
+        shockwaves.splice(i, 1);
+        continue;
+      }
+      const frac = sw.life / sw.maxLife;
+      const p = project3D(sw.x, sw.y, sw.z, cx, cy, focal, sinY, cosY, sinX, cosX);
+      if (!p) continue;
+      const rad = (sw.radius + frac * 145) * p.scale;
+      const alpha = (1 - frac) * 0.55;
+      ctx.strokeStyle = sw.color;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = Math.max(1, (1 - frac) * 3.2);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (frac < 0.35) {
+        const flashR = rad * 0.45;
+        const fGrad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, flashR);
+        fGrad.addColorStop(0, "rgba(255, 248, 232, 0.52)");
+        fGrad.addColorStop(1, "rgba(255, 248, 232, 0)");
+        ctx.globalAlpha = (1 - frac / 0.35) * 0.75;
+        ctx.fillStyle = fGrad;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, flashR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 6. Rockets ascending with trails & bright white-hot heads
     for (let i = rockets.length - 1; i >= 0; i -= 1) {
       const rk = rockets[i];
       rk.trail.push({ x: rk.x, y: rk.y, z: rk.z });
-      if (rk.trail.length > 9) rk.trail.shift();
+      if (rk.trail.length > 10) rk.trail.shift();
       rk.x += rk.vx * dt;
       rk.y += rk.vy * dt;
       rk.vy += 170 * dt;
@@ -390,12 +535,20 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
         if (!a || !b) continue;
         const frac = j / rk.trail.length;
         ctx.strokeStyle = rk.color;
-        ctx.globalAlpha = frac * 0.72;
-        ctx.lineWidth = Math.max(1, b.scale * 2.4 * frac);
+        ctx.globalAlpha = frac * 0.8;
+        ctx.lineWidth = Math.max(1, b.scale * 2.8 * frac);
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
+      }
+      const head = project3D(rk.x, rk.y, rk.z, cx, cy, focal, sinY, cosY, sinX, cosX);
+      if (head) {
+        ctx.globalAlpha = 0.95;
+        ctx.fillStyle = "#fffaf2";
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, Math.max(1.8, head.scale * 3.1), 0, Math.PI * 2);
+        ctx.fill();
       }
 
       if (rk.y <= rk.targetY || rk.vy >= -24) {
@@ -404,7 +557,7 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
       }
     }
 
-    // 5. 3D Firework Particles (trails + bokeh core)
+    // 7. 3D Firework Particles (trails + bokeh core + starburst flares)
     for (let i = particles.length - 1; i >= 0; i -= 1) {
       const pt = particles[i];
       pt.life += dt;
@@ -429,13 +582,13 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
       if (!p1 || !p2) continue;
 
       const lifeLeft = 1 - pt.life / pt.maxLife;
-      const flicker = 0.75 + 0.25 * Math.sin(elapsed * 18 + pt.twinkle);
+      const flicker = 0.72 + 0.28 * Math.sin(elapsed * 20 + pt.twinkle);
       const alpha = Math.max(0, lifeLeft * flicker);
-      const r = Math.max(0.8, pt.size * p2.scale * (0.4 + lifeLeft * 0.7));
+      const r = Math.max(0.9, pt.size * p2.scale * (0.4 + lifeLeft * 0.72));
 
       ctx.strokeStyle = pt.color;
-      ctx.globalAlpha = alpha * 0.55;
-      ctx.lineWidth = Math.max(0.8, r * 0.9);
+      ctx.globalAlpha = alpha * 0.58;
+      ctx.lineWidth = Math.max(0.9, r * 0.92);
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
@@ -446,11 +599,15 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
       ctx.beginPath();
       ctx.arc(p2.x, p2.y, r, 0, Math.PI * 2);
       ctx.fill();
+
+      if (pt.sparkle && lifeLeft > 0.35 && flicker > 0.86) {
+        drawSparkleFlare(ctx, p2.x, p2.y, r, "#fff9ee", alpha);
+      }
     }
     ctx.restore();
     ctx.globalAlpha = 1;
 
-    // 6. Real 3D tumbling metallic confetti quads
+    // 8. Real 3D tumbling metallic confetti quads
     for (let i = 0; i < confetti.length; i += 1) {
       const c = confetti[i];
       c.rx += c.vrx * dt;
@@ -470,7 +627,7 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(c.rx * 0.55);
-      ctx.globalAlpha = Math.max(0.2, Math.min(0.85, p.scale * 0.68));
+      ctx.globalAlpha = Math.max(0.22, Math.min(0.88, p.scale * 0.7));
       ctx.fillStyle = c.color;
       ctx.fillRect(-cw / 2, -ch / 2, cw, ch);
       ctx.restore();
@@ -515,16 +672,17 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
   function handlePointerMove(e) {
     const nx = (e.clientX / Math.max(1, width) - 0.5) * 2;
     const ny = (e.clientY / Math.max(1, height) - 0.5) * 2;
-    targetRotY = nx * 0.22;
-    targetRotX = ny * 0.14;
+    targetRotY = nx * 0.24;
+    targetRotX = ny * 0.16;
     if (!reducedMotion) {
-      card.style.setProperty("--tilt-x", `${(-ny * 6).toFixed(2)}deg`);
-      card.style.setProperty("--tilt-y", `${(nx * 7).toFixed(2)}deg`);
+      card.style.setProperty("--tilt-x", `${(-ny * 6.5).toFixed(2)}deg`);
+      card.style.setProperty("--tilt-y", `${(nx * 7.5).toFixed(2)}deg`);
     }
   }
 
   function handleSkyClick(e) {
     if (e.target.closest("button")) return;
+    hapticBurst();
     if (reducedMotion) return;
     const bx = (e.clientX - width / 2) * 1.05;
     const by = (e.clientY - height / 2) * 0.92;
@@ -573,10 +731,14 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
   }
 
   closeBtn.addEventListener("click", close);
-  openBtn.addEventListener("click", close);
+  openBtn.addEventListener("click", () => {
+    hapticTap();
+    close();
+  });
   launchBtn.addEventListener("click", () => {
+    hapticBurst();
     if (!reducedMotion) {
-      spawnBurst3D((Math.random() - 0.5) * 260, -height * 0.14, (Math.random() - 0.5) * 160, "heart");
+      spawnBurst3D((Math.random() - 0.5) * 260, -height * 0.16, (Math.random() - 0.5) * 160, "heart");
       launchRocket();
       playSoftChime();
     }
@@ -589,13 +751,15 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
   overlay.addEventListener("pointerdown", handleSkyClick);
 
   playSoftChime();
+  hapticCelebration();
 
   if (reducedMotion) {
     renderReducedMotionSnapshot();
   } else {
-    // Immediate celebratory opening pair: a heart + golden sphere
-    spawnBurst3D(-Math.min(180, width * 0.22), -height * 0.18, 40, "heart");
-    spawnBurst3D(Math.min(180, width * 0.22), -height * 0.14, 90, "sphere");
+    // Opening triple finale: left rose heart + center champagne sphere + right warm willow
+    spawnBurst3D(-Math.min(200, width * 0.25), -height * 0.18, 40, "heart");
+    spawnBurst3D(0, -height * 0.24, 140, "sphere");
+    spawnBurst3D(Math.min(200, width * 0.25), -height * 0.16, 90, "willow");
     lastTime = performance.now();
     rafId = requestAnimationFrame(renderFrame);
   }
