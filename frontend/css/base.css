@@ -295,6 +295,64 @@ button, a, input, textarea, select {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Prevent accidental blue text selection on tap, spam-click, and hold controls */
+button,
+[role="button"],
+[role="tab"],
+[role="menuitem"],
+summary,
+.tab-link,
+.studio-nav-btn,
+.studio-folder-summary,
+.assign-dropdown-trigger,
+.assign-dropdown-option,
+.activity-card,
+.template-folder-summary,
+.chip-toggle,
+.mini-btn,
+.hold-confirm-btn,
+.hug-card,
+.hug-card *,
+.hug-hold-btn,
+.optional-card-actions,
+.heart-tap-btn,
+.heart-rose-stage,
+.heart-rose-hint,
+.letter-envelope,
+.envelope-trigger,
+.wax-seal,
+.letter-stage-controls,
+.hw-envelope,
+.hw-reader-controls,
+.hw-reader-stage,
+.scratch-card,
+.memory-grid,
+.memory-card,
+.catch-hearts-stage,
+.unscramble-letters,
+.quiz-option,
+.flower-option,
+.flower-action-row,
+.proposal-actions,
+.ld-filter,
+.ld-td-mode,
+.ld-btn-primary,
+.ld-btn-ghost,
+.ld-lang-btn {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
+  -moz-user-select: text;
+}
+
 button, input, textarea, select {
   font: inherit;
 }
