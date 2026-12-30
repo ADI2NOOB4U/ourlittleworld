@@ -2191,7 +2191,6 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
   display: none !important;
 }
 @media (max-width: 768px) {
-  .app-shell,
   .page-section,
   .section-inner,
   .platform-view,
@@ -2205,6 +2204,12 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
     max-width: 100%;
     left: 0;
     right: 0;
+    z-index: 65;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transform: none;
+    isolation: isolate;
+    background: var(--bg-elevated, #1d131b);
   }
   .studio-shell,
   .studio-body,
@@ -2516,7 +2521,7 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 55;
+  z-index: 65;
   max-height: calc(100svh - var(--header-height));
   overflow-y: auto;
   border-top: 1px solid var(--border-strong);
