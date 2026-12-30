@@ -23,6 +23,7 @@ let statusLabel;
 let currentSrc = "";
 let activeTrackId = "";
 let currentTrackTitle = "";
+let activeEmbedInfo = null;
 let userVolume = 1;
 let musicInitialized = false;
 let activeTab = "home";
@@ -53,6 +54,24 @@ function setStatus(message, nextState = playbackState) {
 
 function updateControls() {
   if (!playButton || !audio) return;
+
+  const isEmbedOnly = Boolean(activeEmbedInfo && !currentSrc);
+  playButton.hidden = isEmbedOnly;
+  if (muteButton) muteButton.hidden = isEmbedOnly;
+
+  if (statusLabel) {
+    if (isEmbedOnly) {
+      statusLabel.setAttribute("role", "button");
+      statusLabel.setAttribute("tabindex", "0");
+      statusLabel.title = `Open ${activeEmbedInfo.provider === "spotify" ? "Spotify" : "YouTube"} player`;
+      statusLabel.style.cursor = "pointer";
+    } else {
+      statusLabel.removeAttribute("role");
+      statusLabel.removeAttribute("tabindex");
+      statusLabel.removeAttribute("title");
+      statusLabel.style.cursor = "";
+    }
+  }
 
   const isPlaying = !audio.paused && !audio.ended;
   playButton.textContent = isPlaying ? t("recipient.pause") : t("recipient.play");
@@ -163,11 +182,12 @@ async function startPlayback(trackTitle = "") {
   updateControls();
 }
 
-function stopForMissingTrack(message = t("recipient.soundtrack")) {
+function stopForMissingTrack(message = t("recipient.soundtrack"), embedInfo = null) {
   ++transitionId;
   shouldPlay = false;
   currentSrc = "";
-  activeTrackId = "";
+  activeTrackId = embedInfo?.trackId || "";
+  activeEmbedInfo = embedInfo;
   if (audio) {
     audio.pause();
     audio.removeAttribute("src");
@@ -181,9 +201,11 @@ function stopForMissingTrack(message = t("recipient.soundtrack")) {
 async function loadAndCrossfade(track, { forcePlay = false } = {}) {
   if (!audio) return;
   if (isEmbedTrack(track)) {
-    stopForMissingTrack(embedLabel(track));
+    const info = parseMediaEmbed(track.src);
+    stopForMissingTrack(embedLabel(track), { provider: info?.provider || "spotify", trackId: track.id || "" });
     return;
   }
+  activeEmbedInfo = null;
   const destinationSrc = await resolveTrackSource(track);
   if (!destinationSrc) {
     stopForMissingTrack();
@@ -265,15 +287,26 @@ export function setPlaylistConfig(nextPlaylist, nextTracks = tracks) {
   tracks = nextTracks || tracks;
   if (playlistConfig?.enabled === false) {
     stopForMissingTrack(t("recipient.musicDisabled"));
+    return;
+  }
+  const current = findTrackForRoute(activeTab);
+  if (current && isEmbedTrack(current)) {
+    const info = parseMediaEmbed(current.src);
+    stopForMissingTrack(embedLabel(current), { provider: info?.provider || "spotify", trackId: current.id || "" });
+  } else if (activeEmbedInfo) {
+    activeEmbedInfo = null;
+    updateControls();
   }
 }
 
 export async function previewTrack(track) {
   if (!audio || !track) return;
   if (isEmbedTrack(track)) {
-    stopForMissingTrack(embedLabel(track));
+    const info = parseMediaEmbed(track.src);
+    stopForMissingTrack(embedLabel(track), { provider: info?.provider || "spotify", trackId: track.id || "" });
     return;
   }
+  activeEmbedInfo = null;
   const resolved = await resolveTrackSource(track);
   if (!resolved) {
     setStatus(t("recipient.noAudioSource"), "error");
@@ -465,6 +498,24 @@ export function initMusic(trackConfig = defaultTracks, initialPlaylist = null) {
   muteButton?.addEventListener("click", () => {
     audio.muted = !audio.muted;
     updateControls();
+  });
+
+  const openEmbeddedPlayer = () => {
+    if (!activeEmbedInfo) return;
+    const target = document.querySelector(".olw-embed");
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    const musicTabBtn = document.querySelector('.tab-link[href="#music"], [data-tab="music"]');
+    musicTabBtn?.click?.();
+  };
+  statusLabel?.addEventListener("click", openEmbeddedPlayer);
+  statusLabel?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openEmbeddedPlayer();
+    }
   });
 
   const handleFirstInteraction = (event) => {

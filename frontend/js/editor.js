@@ -1310,16 +1310,22 @@ export function initEditor({
         sectionChecks.append(dropdownTrigger, dropdownPanel);
 
         const isDefault = pl.defaultTrackId === track.id;
-        const embedMeta = track.src ? parseMediaEmbed(track.src) : null;
-        const trackBadge = track.mediaId
-          ? "Audio"
-          : (embedMeta?.provider === "spotify"
-            ? "Spotify"
-            : (embedMeta?.provider === "youtube" ? "YouTube" : (track.src ? "Link" : "Upload / link")));
+        const computeTrackBadge = () => {
+          if (track.mediaId) return "Audio";
+          const em = track.src ? parseMediaEmbed(track.src) : null;
+          if (em?.provider === "spotify") return "Spotify";
+          if (em?.provider === "youtube") return "YouTube";
+          if (track.src) return "Link";
+          return "Upload / link";
+        };
+        const computeTrackSubtitle = () => {
+          const badge = computeTrackBadge();
+          return track.artist ? `${track.artist} · ${badge}` : badge;
+        };
         const trackTitleLabel = track.title || `${t("editor.musicUi.track")} ${index + 1}`;
-        listWrap.append(makeEditorFolder(
+        const trackFolderEl = makeEditorFolder(
           trackTitleLabel,
-          track.artist ? `${track.artist} · ${trackBadge}` : trackBadge,
+          computeTrackSubtitle(),
           [
             el("div", { className: "studio-item-actions" }, [
               el("button", { type: "button", className: "mini-btn", textContent: t("editor.musicUi.preview"), onClick: () => previewTrack(track) }),
@@ -1329,7 +1335,12 @@ export function initEditor({
             ]),
             el("div", { className: "editor-grid" }, [
               makeField(t("editor.musicUi.trackTitle"), makeTextInput(`st-tr-t-${track.id}`, track.title, t("editor.musicUi.songTitle"), (v) => { track.title = v; scheduleUpdate(); })),
-              makeField(t("editor.musicUi.artist"), makeTextInput(`st-tr-a-${track.id}`, track.artist, t("editor.musicUi.artistName"), (v) => { track.artist = v; scheduleUpdate(); })),
+              makeField(t("editor.musicUi.artist"), makeTextInput(`st-tr-a-${track.id}`, track.artist, t("editor.musicUi.artistName"), (v) => {
+                track.artist = v;
+                const sub = trackFolderEl.querySelector(".studio-folder-meta small");
+                if (sub) sub.textContent = computeTrackSubtitle();
+                scheduleUpdate();
+              })),
             ]),
             makeField(t("editor.musicUi.audioUrl"), makeTextInput(`st-tr-u-${track.id}`, track.src, "Spotify, YouTube, or HTTPS audio link", (v) => {
               track.src = v;
@@ -1343,6 +1354,8 @@ export function initEditor({
               } else {
                 embedPreview.replaceChildren();
               }
+              const sub = trackFolderEl.querySelector(".studio-folder-meta small");
+              if (sub) sub.textContent = computeTrackSubtitle();
               scheduleUpdate();
             })),
             el("div", { className: "inline-upload-row" }, [
@@ -1368,7 +1381,8 @@ export function initEditor({
             ]),
           ],
           { open: index === 0 || pl.tracks.length === 1 },
-        ));
+        );
+        listWrap.append(trackFolderEl);
       });
     }
 
