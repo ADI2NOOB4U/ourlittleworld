@@ -455,6 +455,10 @@ export function initOptionalSurprises({ mount, config }) {
     hugStatus.textContent = t("extras.hugPressHint");
     const hugBar = document.createElement("div");
     hugBar.className = "hug-progress";
+    hugBar.setAttribute("role", "progressbar");
+    hugBar.setAttribute("aria-valuemin", "0");
+    hugBar.setAttribute("aria-valuemax", "100");
+    hugBar.setAttribute("aria-valuenow", "0");
     const hugFill = document.createElement("span");
     hugBar.append(hugFill);
     const hugActions = document.createElement("div");
@@ -476,11 +480,27 @@ export function initOptionalSurprises({ mount, config }) {
     const updateBar = () => {
       const tier = getTier(progress);
       hugFill.style.width = `${progress}%`;
+      hugBar.setAttribute("aria-valuenow", String(progress));
       hugLevel.textContent = `${tier.label()} · ${progress}%`;
       if (tier.id !== lastTierId && progress > 0) {
         lastTierId = tier.id;
         hugStatus.textContent = pickFrom(tier.lines());
       }
+    };
+
+    const lockMark = () => {
+      if (holdInterval) {
+        clearInterval(holdInterval);
+        holdInterval = null;
+      }
+      if (completed || progress <= 0) return;
+      completed = true;
+      updateBar();
+      playHugWarmth();
+      hugBtn.disabled = true;
+      hugBtn.textContent = progress >= 100
+        ? t("extras.hugSentBtn")
+        : t("extras.hugMarkedBtn", { pct: progress });
     };
 
     const startHold = (ev) => {
@@ -489,23 +509,23 @@ export function initOptionalSurprises({ mount, config }) {
         window.getSelection?.()?.removeAllRanges?.();
       }
       if (completed) return;
+      if (ev?.pointerId != null) {
+        try {
+          hugBtn.setPointerCapture(ev.pointerId);
+        } catch {
+          // Ignore if pointer capture is unsupported
+        }
+      }
       clearInterval(holdInterval);
       if (progress === 0) {
         lastTierId = 1;
         hugStatus.textContent = pickFrom(HUG_TIERS[0].lines());
       }
-      hugFill.classList.add("is-filling");
       holdInterval = window.setInterval(() => {
         progress = Math.min(100, progress + 2);
         updateBar();
         if (progress >= 100) {
-          clearInterval(holdInterval);
-          holdInterval = null;
-          completed = true;
-          hugFill.classList.remove("is-filling");
-          playHugWarmth();
-          hugStatus.textContent = pickFrom(HUG_TIERS[4].lines());
-          hugBtn.textContent = t("extras.hugSentBtn");
+          lockMark();
         }
       }, 60);
     };
@@ -514,10 +534,8 @@ export function initOptionalSurprises({ mount, config }) {
         clearInterval(holdInterval);
         holdInterval = null;
       }
-      hugFill.classList.remove("is-filling");
-      if (!completed && progress > 0 && progress < 100) {
-        const tier = getTier(progress);
-        hugStatus.textContent = `${pickFrom(tier.lines())} (${t("extras.hugKeepHolding")})`;
+      if (!completed && progress > 0) {
+        lockMark();
       }
     };
     const resetHug = () => {
@@ -528,7 +546,7 @@ export function initOptionalSurprises({ mount, config }) {
       progress = 0;
       completed = false;
       lastTierId = 0;
-      hugFill.classList.remove("is-filling");
+      hugBtn.disabled = false;
       updateBar();
       hugBtn.textContent = t("extras.hugHoldBtn");
       hugStatus.textContent = t("extras.hugPressHint");

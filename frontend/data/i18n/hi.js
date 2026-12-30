@@ -1966,6 +1966,7 @@ export const hi = {
     hugResetBtn: "रीसेट करें",
     hugHolding: "कसकर थामे हुए…",
     hugSentBtn: "झप्पी भेज दी गई",
+    hugMarkedBtn: "{{pct}}% पर रोका गया",
     hugKeepHolding: "थोड़ी देर और दबाए रखें…",
     scratchTitle: "सीक्रेट स्क्रैच कार्ड",
     scratchAria: "गुप्त संदेश देखने के लिए स्क्रैच करें",

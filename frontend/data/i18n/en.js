@@ -1966,6 +1966,7 @@ export const en = {
     hugResetBtn: "Reset",
     hugHolding: "Holding tight…",
     hugSentBtn: "Hug sent",
+    hugMarkedBtn: "Marked at {{pct}}%",
     hugKeepHolding: "Keep holding a little longer…",
     scratchTitle: "Secret Scratch Card",
     scratchAria: "Scratch to reveal secret message",

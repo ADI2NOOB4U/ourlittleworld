@@ -38,7 +38,7 @@ import { initUnscrambleGame } from "./unscramble-game.js";
 import { initLetterExperience } from "./letter-experience.js";
 import { initProposal, cancelProposal } from "./proposal.js";
 import { initFlowerGarden, cancelFlowerGarden } from "./flower-garden.js?v=2";
-import { initHeartRose, initOptionalSurprises } from "./extras.js";
+import { initHeartRose, initOptionalSurprises } from "./extras.js?v=2";
 import { initJustUs } from "./just-us.js";
 import { renderHandwrittenLetterReader, normalizeLoveLetterMode } from "./handwritten-letter.js";
 import { initBonusCorner } from "./bonus-corner.js";
