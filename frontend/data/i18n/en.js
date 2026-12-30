@@ -1208,6 +1208,7 @@ export const en = {
     folderTitle: "Photo Mode Studio & Templates",
     folderSubtitle: "4 website starters and 12 photo layouts tucked into one folder",
     folderAction: "Open folder",
+    folderCloseAction: "Close folder",
     exploreTemplates: "Explore different templates",
     backToHome: "← Back",
     previewKicker: "Template preview · Demo data only",

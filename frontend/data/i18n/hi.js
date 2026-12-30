@@ -1208,6 +1208,7 @@ export const hi = {
     folderTitle: "फ़ोटो मोड स्टूडियो और टेम्पलेट",
     folderSubtitle: "4 वेबसाइट स्टार्टर और 12 फ़ोटो लेआउट एक ही फ़ोल्डर में",
     folderAction: "फ़ोल्डर खोलें",
+    folderCloseAction: "फ़ोल्डर बंद करें",
     exploreTemplates: "अलग-अलग टेम्पलेट देखें",
     backToHome: "← वापस",
     previewKicker: "टेम्पलेट प्रीव्यू · केवल डेमो सामग्री",

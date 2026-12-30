@@ -140,6 +140,19 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
     });
   });
 
+  const templateFolder = platformView.querySelector("#photo-mode-studio-folder");
+  const templateFolderToggle = templateFolder?.querySelector(".template-folder-toggle");
+  const templateFolderSummary = templateFolder?.querySelector(".template-folder-summary");
+  const syncTemplateFolderState = () => {
+    if (!templateFolder || !templateFolderToggle) return;
+    templateFolderToggle.textContent = t(
+      templateFolder.open ? "photoMode.folderCloseAction" : "photoMode.folderAction",
+    );
+    templateFolderSummary?.setAttribute("aria-expanded", String(templateFolder.open));
+  };
+  templateFolder?.addEventListener("toggle", syncTemplateFolderState);
+  syncTemplateFolderState();
+
   // 4. Scroll-triggered reveals
   const revealEls = [...platformView.querySelectorAll(".reveal-on-scroll")];
   if (!reducedMotion && "IntersectionObserver" in window && revealEls.length) {
@@ -196,6 +209,7 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
   });
 
   onLanguageChange(() => {
+    syncTemplateFolderState();
     if (pauseBtn) {
       pauseBtn.textContent = heroPaused ? t("hero.playPreview") : t("hero.pause");
     }

@@ -14,10 +14,10 @@ import {
   restoreMusic,
   pauseMusicForEmbed,
 } from "./music.js";
-import { initEditor } from "./editor.js";
+import { initEditor } from "./editor.js?v=2";
 import { createCinematicEngine, normalizeCinematicConfig } from "./cinematic-effects.js";
 import { initCreatorAuth } from "./auth.js";
-import { initLanding } from "./landing.js?v=2";
+import { initLanding } from "./landing.js?v=3";
 import { initScrollFilm, destroyScrollFilm } from "./scroll-film.js?v=2";
 import { initAppLoader, initNetworkStatus } from "./loader.js";
 import { initPublicPages } from "./public-pages.js?v=3";

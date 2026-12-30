@@ -215,6 +215,7 @@ export function initEditor({
   let completedSeq = 0;
   let isDirty = false;
   let activeUploads = 0;
+  let memoryUploadStatus = "";
   let knownServerUpdatedAt = serverUpdatedAt || null;
   let pendingRecoveryDraft = null;
   let conflictServerWebsite = null;
@@ -904,7 +905,7 @@ export function initEditor({
     const uploadMsg = el("small", {
       className: "field-hint",
       "data-i18n": "editor.imageExpiryHint",
-      textContent: t("editor.imageExpiryHint"),
+      textContent: memoryUploadStatus || t("editor.imageExpiryHint"),
     });
     const fileInput = el("input", {
       type: "file",
@@ -919,6 +920,8 @@ export function initEditor({
       if (!files.length) return;
       let added = 0;
       const errors = [];
+      memoryUploadStatus = `Uploading ${files.length} photo${files.length === 1 ? "" : "s"}…`;
+      uploadMsg.textContent = memoryUploadStatus;
       activeUploads += 1;
       try {
         for (let i = 0; i < files.length; i += 1) {
@@ -930,7 +933,8 @@ export function initEditor({
           }
           try {
             const saved = await putImageWithVariants(config.id, file, (step) => {
-              uploadMsg.textContent = `(${i + 1}/${files.length}) ${file.name}: ${step}`;
+              memoryUploadStatus = `(${i + 1}/${files.length}) ${file.name}: ${step}`;
+              uploadMsg.textContent = memoryUploadStatus;
             });
             memories.items.push({
               id: makeId("mem"),
@@ -954,9 +958,10 @@ export function initEditor({
       }
       fileInput.value = "";
       if (added) scheduleUpdate({ immediateSave: true });
-      uploadMsg.textContent = errors.length
+      memoryUploadStatus = errors.length
         ? `Added ${added}. Errors: ${errors.join(" ")}`
         : `Uploaded and optimised ${added} image${added === 1 ? "" : "s"}.`;
+      uploadMsg.textContent = memoryUploadStatus;
       if (added) renderStudio();
     });
 
@@ -992,7 +997,8 @@ export function initEditor({
           if (!file) return;
           const check = isValidImageFile(file);
           if (!check.valid) {
-            uploadMsg.textContent = `${file.name}: ${check.error}`;
+            memoryUploadStatus = `${file.name}: ${check.error}`;
+            uploadMsg.textContent = memoryUploadStatus;
             replaceInput.value = "";
             return;
           }
@@ -1006,7 +1012,8 @@ export function initEditor({
               item.variants?.desktop,
             ].filter(Boolean));
             const saved = await putImageWithVariants(config.id, file, (step) => {
-              uploadMsg.textContent = `Replacing "${item.title || `Memory ${index + 1}`}": ${step}`;
+              memoryUploadStatus = `Replacing "${item.title || `Memory ${index + 1}`}": ${step}`;
+              uploadMsg.textContent = memoryUploadStatus;
             });
             item.mediaId = saved.id;
             item.originalMediaId = saved.originalMediaId;
@@ -1019,10 +1026,12 @@ export function initEditor({
             for (const oldId of oldIds) {
               if (!newIds.has(oldId)) await deleteMedia(oldId);
             }
-            uploadMsg.textContent = `Replaced and optimised: ${saved.name}`;
+            memoryUploadStatus = `Replaced and optimised: ${saved.name}`;
+            uploadMsg.textContent = memoryUploadStatus;
             renderStudio();
           } catch (err) {
-            uploadMsg.textContent = err.message || "Could not replace photo.";
+            memoryUploadStatus = err.message || "Could not replace photo.";
+            uploadMsg.textContent = memoryUploadStatus;
           } finally {
             activeUploads = Math.max(0, activeUploads - 1);
             replaceInput.value = "";
@@ -1111,8 +1120,10 @@ export function initEditor({
           const check = isValidAudioFile(file);
           if (!check.valid) {
             audioHint.textContent = check.error;
+            audioInput.value = "";
             return;
           }
+          activeUploads += 1;
           try {
             audioHint.textContent = t("editor.uploadingAudio");
             const oldAudioId = track.mediaId;
@@ -1129,6 +1140,7 @@ export function initEditor({
           } catch (err) {
             audioHint.textContent = err.message || "Audio upload failed.";
           } finally {
+            activeUploads = Math.max(0, activeUploads - 1);
             audioInput.value = "";
           }
         });
@@ -1150,6 +1162,7 @@ export function initEditor({
             coverInput.value = "";
             return;
           }
+          activeUploads += 1;
           try {
             audioHint.textContent = t("editor.uploadingCover");
             const oldCoverId = track.coverMediaId;
@@ -1162,6 +1175,7 @@ export function initEditor({
           } catch (err) {
             audioHint.textContent = err.message || "Cover upload failed.";
           } finally {
+            activeUploads = Math.max(0, activeUploads - 1);
             coverInput.value = "";
           }
         });
