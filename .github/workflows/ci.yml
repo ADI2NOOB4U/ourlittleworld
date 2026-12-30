@@ -24,6 +24,10 @@ jobs:
         working-directory: backend
         run: npm ci
 
+      - name: Install Playwright Chromium for browser tests
+        working-directory: backend
+        run: npx playwright install --with-deps chromium
+
       - name: Run unit & security tests
         working-directory: backend
         run: npm test
