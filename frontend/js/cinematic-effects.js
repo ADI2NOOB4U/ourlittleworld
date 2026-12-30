@@ -216,6 +216,179 @@ export function setPageEffect(config, pageId, effectType, patch = {}) {
   return norm;
 }
 
+export function attachHoldToConfirm(button, { durationMs = 1200, onConfirm, onProgress, onCancel } = {}) {
+  if (!button || typeof window === "undefined") return () => {};
+  let rafId = 0;
+  let startedAt = 0;
+  let holding = false;
+  let confirmed = false;
+
+  const setProgress = (value) => {
+    const clamped = Math.min(1, Math.max(0, value));
+    button.style.setProperty("--hold-progress", clamped.toFixed(3));
+    button.classList.toggle("is-holding", holding && clamped > 0 && clamped < 1);
+    onProgress?.(clamped);
+  };
+
+  const stopHold = (didCancel = true) => {
+    if (!holding && !rafId) return;
+    holding = false;
+    if (rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    if (!confirmed) {
+      setProgress(0);
+      if (didCancel) onCancel?.();
+    }
+  };
+
+  const tick = (now) => {
+    if (!holding || confirmed) return;
+    const progress = (now - startedAt) / durationMs;
+    if (progress >= 1) {
+      confirmed = true;
+      holding = false;
+      rafId = 0;
+      setProgress(1);
+      button.classList.add("is-confirmed");
+      onConfirm?.();
+      return;
+    }
+    setProgress(progress);
+    rafId = window.requestAnimationFrame(tick);
+  };
+
+  const startHold = (event) => {
+    if (button.disabled || confirmed || holding) return;
+    if (event.type === "pointerdown" && event.button !== 0 && event.pointerType === "mouse") return;
+    if (event.type === "keydown") {
+      if (event.repeat || (event.key !== " " && event.key !== "Enter")) return;
+      event.preventDefault();
+    }
+    holding = true;
+    startedAt = performance.now();
+    if (event.type === "pointerdown" && typeof button.setPointerCapture === "function") {
+      try { button.setPointerCapture(event.pointerId); } catch {}
+    }
+    setProgress(0.02);
+    rafId = window.requestAnimationFrame(tick);
+  };
+
+  const onEnd = () => stopHold(true);
+  const onKeyUp = (event) => {
+    if (event.key === " " || event.key === "Enter") stopHold(true);
+  };
+  const onContext = (event) => event.preventDefault();
+
+  button.classList.add("hold-confirm-btn");
+  setProgress(0);
+  button.addEventListener("pointerdown", startHold);
+  button.addEventListener("pointerup", onEnd);
+  button.addEventListener("pointercancel", onEnd);
+  button.addEventListener("pointerleave", onEnd);
+  button.addEventListener("keydown", startHold);
+  button.addEventListener("keyup", onKeyUp);
+  button.addEventListener("blur", onEnd);
+  button.addEventListener("contextmenu", onContext);
+
+  return () => {
+    stopHold(false);
+    button.removeEventListener("pointerdown", startHold);
+    button.removeEventListener("pointerup", onEnd);
+    button.removeEventListener("pointercancel", onEnd);
+    button.removeEventListener("pointerleave", onEnd);
+    button.removeEventListener("keydown", startHold);
+    button.removeEventListener("keyup", onKeyUp);
+    button.removeEventListener("blur", onEnd);
+    button.removeEventListener("contextmenu", onContext);
+  };
+}
+
+export async function withButtonProgress(button, task, { workingLabel = "", doneLabel = "", resetMs = 950 } = {}) {
+  if (!button) return task(() => {});
+  const originalText = button.textContent;
+  const originalDisabled = button.disabled;
+  let timer = 0;
+  const setProgress = (ratio, label) => {
+    const pct = Math.min(100, Math.max(0, Math.round(ratio * 100)));
+    button.style.setProperty("--fx-btn-progress", `${pct}%`);
+    if (label) button.textContent = label;
+  };
+  button.disabled = true;
+  button.classList.add("fx-btn-progress-active");
+  button.classList.remove("is-done");
+  setProgress(0.18, workingLabel || originalText);
+  try {
+    const result = await task(setProgress);
+    setProgress(1, doneLabel || originalText);
+    button.classList.add("is-done");
+    timer = window.setTimeout(() => {
+      button.classList.remove("fx-btn-progress-active", "is-done");
+      button.style.removeProperty("--fx-btn-progress");
+      if (button.isConnected) {
+        button.textContent = originalText;
+        button.disabled = originalDisabled;
+      }
+    }, resetMs);
+    return result;
+  } catch (err) {
+    if (timer) window.clearTimeout(timer);
+    button.classList.remove("fx-btn-progress-active", "is-done");
+    button.style.removeProperty("--fx-btn-progress");
+    if (button.isConnected) {
+      button.textContent = originalText;
+      button.disabled = originalDisabled;
+    }
+    throw err;
+  }
+}
+
+export function attachTabPillGlide(container, activeSelector = '[aria-current="page"], .is-active') {
+  if (!container || typeof window === "undefined") return { update() {}, destroy() {} };
+  let pill = container.querySelector(".fx-tab-glide-pill");
+  if (!pill) {
+    pill = document.createElement("span");
+    pill.className = "fx-tab-glide-pill";
+    pill.setAttribute("aria-hidden", "true");
+    container.prepend(pill);
+  }
+  container.classList.add("has-tab-glide");
+
+  const update = () => {
+    const active = container.querySelector(activeSelector);
+    if (!active || active.offsetParent === null) {
+      pill.style.opacity = "0";
+      return;
+    }
+    const cRect = container.getBoundingClientRect();
+    const aRect = active.getBoundingClientRect();
+    const x = aRect.left - cRect.left + container.scrollLeft;
+    const y = aRect.top - cRect.top + container.scrollTop;
+    pill.style.opacity = "1";
+    pill.style.width = `${Math.max(0, aRect.width)}px`;
+    pill.style.height = `${Math.max(0, aRect.height)}px`;
+    pill.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+  };
+
+  const onResize = () => window.requestAnimationFrame(update);
+  container.addEventListener("click", onResize, { passive: true });
+  container.addEventListener("scroll", onResize, { passive: true });
+  window.addEventListener("resize", onResize, { passive: true });
+  window.requestAnimationFrame(update);
+
+  return {
+    update,
+    destroy() {
+      container.removeEventListener("click", onResize);
+      container.removeEventListener("scroll", onResize);
+      window.removeEventListener("resize", onResize);
+      pill?.remove();
+      container.classList.remove("has-tab-glide");
+    },
+  };
+}
+
 export function createCinematicEngine({ getConfig } = {}) {
   if (typeof window === "undefined" || typeof document === "undefined") {
     return { applyPage() {}, updateConfig() {}, previewEffect() {}, destroy() {} };
@@ -232,6 +405,8 @@ export function createCinematicEngine({ getConfig } = {}) {
   let lastRippleAt = 0;
   let lastScrollY = window.scrollY || 0;
   let rafScroll = 0;
+  let velTiltTimer = 0;
+  let tabGlideController = null;
   let revealObserver = null;
   const ripplePool = [];
   const MAX_RIPPLES = 4;
@@ -324,6 +499,12 @@ export function createCinematicEngine({ getConfig } = {}) {
       document.querySelectorAll(`[id="${activePage}"] [data-fx-velocity-tilt="true"]`).forEach((node) => {
         node.style.setProperty("--vel-skew", `${skew}deg`);
       });
+      if (velTiltTimer) window.clearTimeout(velTiltTimer);
+      velTiltTimer = window.setTimeout(() => {
+        document.querySelectorAll("[data-fx-velocity-tilt='true']").forEach((node) => {
+          node.style.setProperty("--vel-skew", "0deg");
+        });
+      }, 140);
     }
   }
 
@@ -517,12 +698,14 @@ export function createCinematicEngine({ getConfig } = {}) {
 
   function enhanceMagneticButton(btn, intensity = 0.55) {
     if (!btn || btn.dataset.fxMagnetic === "true" || reducedMotion() || config.profile === "low") return;
+    if (window.matchMedia && !window.matchMedia("(pointer: fine)").matches) return;
     btn.dataset.fxMagnetic = "true";
     const onMove = (ev) => {
+      if (btn.disabled || btn.classList.contains("fx-btn-progress-active")) return;
       const r = btn.getBoundingClientRect();
-      const dx = (ev.clientX - (r.left + r.width / 2)) * (0.18 + intensity * 0.22);
-      const dy = (ev.clientY - (r.top + r.height / 2)) * (0.18 + intensity * 0.22);
-      btn.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      const dx = (ev.clientX - (r.left + r.width / 2)) * (0.14 + intensity * 0.18);
+      const dy = (ev.clientY - (r.top + r.height / 2)) * (0.14 + intensity * 0.18);
+      btn.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
     };
     const onLeave = () => { btn.style.transform = ""; };
     btn.addEventListener("pointermove", onMove);
@@ -581,6 +764,15 @@ export function createCinematicEngine({ getConfig } = {}) {
     document.body.classList.toggle("fx-toggle-squash", fxMap.has("toggle-squash"));
     document.body.classList.toggle("fx-tab-pill-glide", fxMap.has("tab-pill-glide"));
     document.body.classList.toggle("fx-origin-menu", fxMap.has("origin-aware-menu"));
+
+    const tabNav = document.querySelector(".tab-navigation");
+    if (fxMap.has("tab-pill-glide") && tabNav && !reducedMotion() && config.profile !== "low") {
+      if (!tabGlideController) tabGlideController = attachTabPillGlide(tabNav);
+      else tabGlideController.update();
+    } else if (tabGlideController) {
+      tabGlideController.destroy();
+      tabGlideController = null;
+    }
 
     if (fxMap.has("film-grain") && config.profile !== "low" && !reducedMotion()) {
       ensureFilmGrain(fxMap.get("film-grain").intensity);
@@ -720,6 +912,9 @@ export function createCinematicEngine({ getConfig } = {}) {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
       if (rafScroll) window.cancelAnimationFrame(rafScroll);
+      if (velTiltTimer) window.clearTimeout(velTiltTimer);
+      tabGlideController?.destroy();
+      tabGlideController = null;
       revealObserver?.disconnect();
       disableFlashlight();
       sunsetLayer?.remove();

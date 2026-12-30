@@ -132,15 +132,29 @@ test('account dashboard visibly renders Delete for each active website on deskto
   await draft.getByRole('button', { name: 'Delete' }).click();
   const dialog = page.locator('.website-delete-dialog');
   await dialog.getByRole('button', { name: 'Continue' }).click();
-  await dialog.getByRole('textbox').fill('My Draft World');
-  await dialog.getByRole('button', { name: 'Permanently delete website' }).click();
+  const holdDeleteBtn = dialog.getByRole('button', { name: 'Hold to permanently delete' });
+  const holdBox = await holdDeleteBtn.boundingBox();
+  // Short release must NOT delete
+  await page.mouse.move(holdBox.x + holdBox.width / 2, holdBox.y + holdBox.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(250);
+  await page.mouse.up();
+  assert.equal(await page.locator('.dashboard-item').count(), 65, 'early release must cancel deletion');
+  // Full 1.2s hold confirms deletion
+  await page.mouse.down();
+  await page.waitForTimeout(1400);
+  await page.mouse.up();
   await page.waitForFunction(() => document.querySelectorAll('.dashboard-item').length === 64);
   assert.equal(await page.locator('.dashboard-item').count(), 64);
   const published = page.locator('.dashboard-item').filter({ has: page.getByRole('heading', { name: 'My Published World' }) });
   await published.getByRole('button', { name: 'Delete' }).click();
   await dialog.getByRole('button', { name: 'Continue' }).click();
-  await dialog.getByRole('textbox').fill('My Published World');
-  await dialog.getByRole('button', { name: 'Permanently delete website' }).click();
+  const holdDeletePubBtn = dialog.getByRole('button', { name: 'Hold to permanently delete' });
+  const pubBox = await holdDeletePubBtn.boundingBox();
+  await page.mouse.move(pubBox.x + pubBox.width / 2, pubBox.y + pubBox.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1400);
+  await page.mouse.up();
   await page.locator('#dashboard-list [data-dashboard-message]').waitFor();
   assert.equal(await page.locator('.dashboard-item').count(), 64, 'failed deletion must leave its card visible');
   assert.deepEqual(deleteRequests, [

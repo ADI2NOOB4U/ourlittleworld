@@ -418,7 +418,36 @@ body.fx-toggle-squash button:active {
   will-change: transform;
 }
 
+/* 33. Magnetic Button */
+[data-fx-magnetic="true"] {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
 /* 34. Tab Pill Glide */
+.has-tab-glide {
+  position: relative;
+}
+.fx-tab-glide-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+  background: rgba(232, 196, 162, 0.16);
+  border: 1px solid rgba(232, 196, 162, 0.32);
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
+}
+.has-tab-glide > :not(.fx-tab-glide-pill) {
+  position: relative;
+  z-index: 1;
+}
 body.fx-tab-pill-glide .tab-link {
   transition: background-color 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease;
 }
@@ -428,17 +457,105 @@ body.fx-tab-pill-glide .tab-link[aria-current="page"] {
 
 /* 35. Skeleton Handoff */
 [data-fx-skeleton="true"] {
-  animation: fx-skeleton-fade 0.55s ease both;
+  animation: fx-skeleton-fade 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes fx-skeleton-fade {
-  0% { opacity: 0.4; transform: scale(0.99); }
-  100% { opacity: 1; transform: scale(1); }
+  0% { opacity: 0.35; transform: translateY(6px) scale(0.99); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fx-skeleton-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md, 0.9rem);
+  border: 1px solid rgba(232, 196, 162, 0.12);
+  background: var(--surface-paper, #191017);
+}
+.fx-skeleton-thumb,
+.fx-skeleton-line {
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0.04) 20%,
+    rgba(232, 196, 162, 0.13) 45%,
+    rgba(255, 255, 255, 0.04) 70%
+  );
+  background-size: 220% 100%;
+  animation: fx-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+.fx-skeleton-thumb {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+}
+.fx-skeleton-body {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.2rem 1.1rem 1.1rem;
+}
+.fx-skeleton-line {
+  height: 0.85rem;
+  border-radius: 999px;
+}
+.fx-skeleton-line.is-title {
+  height: 1.15rem;
+  width: 68%;
+}
+.fx-skeleton-line.is-short {
+  width: 42%;
+}
+@keyframes fx-skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -20% 0; }
 }
 
 /* 36. Button to Progress */
 .fx-btn-progress-active {
-  opacity: 0.85;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  opacity: 0.92;
+  transform: scale(0.985);
+  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease;
+}
+.fx-btn-progress-active::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: var(--fx-btn-progress, 0%);
+  background: linear-gradient(90deg, rgba(232, 196, 162, 0.28), rgba(201, 58, 86, 0.55));
+  transition: width 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fx-btn-progress-active.is-done::before {
+  background: linear-gradient(90deg, rgba(88, 180, 128, 0.38), rgba(114, 210, 152, 0.5));
+}
+
+/* 32. Hold to Confirm */
+.hold-confirm-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 44px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.16s ease, border-color 0.18s ease;
+}
+.hold-confirm-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform-origin: left center;
+  transform: scaleX(var(--hold-progress, 0));
+  background: linear-gradient(90deg, rgba(201, 58, 86, 0.65), rgba(226, 72, 92, 0.92));
+  transition: transform 0.08s linear;
+}
+.hold-confirm-btn.is-holding {
   transform: scale(0.98);
+}
+.hold-confirm-btn.is-confirmed::before {
+  transform: scaleX(1);
 }
 
 /* 37. Origin-Aware Menu */
@@ -473,10 +590,22 @@ body.fx-origin-menu .studio-panel {
 /* 39. Velocity Tilt */
 [data-fx-velocity-tilt="true"] {
   transform: skewY(var(--vel-skew, 0deg));
-  transition: transform 0.25s ease-out;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 /* 40. Liquid Heart */
+.heart-tap-btn .liquid-heart-group {
+  transform: translateY(calc(100% - var(--liquid-level, 18%)));
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.heart-tap-btn .liquid-heart-wave {
+  animation: fx-liquid-wave 3.4s ease-in-out infinite;
+}
+@keyframes fx-liquid-wave {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-18px); }
+}
 .fx-liquid-heart-pulse {
   display: inline-block;
   animation: fx-heart-beat 0.65s cubic-bezier(0.22, 1, 0.36, 1);
@@ -486,6 +615,19 @@ body.fx-origin-menu .studio-panel {
   35% { transform: scale(1.28); }
   70% { transform: scale(0.94); }
   100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-tab-glide-pill,
+  .fx-skeleton-thumb,
+  .fx-skeleton-line,
+  .fx-btn-progress-active::before,
+  .heart-tap-btn .liquid-heart-wave,
+  [data-fx-magnetic="true"],
+  [data-fx-velocity-tilt="true"] {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* --- Animation Studio Editor UI --- */

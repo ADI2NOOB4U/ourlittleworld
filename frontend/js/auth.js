@@ -15,6 +15,7 @@ import {
   t,
   translateError,
 } from "./i18n.js";
+import { attachHoldToConfirm, withButtonProgress } from "./cinematic-effects.js";
 
 const SESSION_KEY = "our-little-world:creator-session";
 const PENDING_KEY = "our-little-world:pending-create";
@@ -67,10 +68,9 @@ function confirmWebsiteDeletion(website) {
   stageTwo.hidden = true;
   const prompt = document.createElement("p");
   prompt.textContent = t("dashboard.deleteStagePrompt");
-  const titleInput = document.createElement("input");
-  titleInput.type = "text";
-  titleInput.autocomplete = "off";
-  titleInput.setAttribute("aria-label", t("dashboard.deleteStagePrompt"));
+  const statusHint = document.createElement("small");
+  statusHint.className = "field-hint";
+  statusHint.textContent = t("dashboard.holdToConfirmHint");
   const secondActions = document.createElement("div");
   secondActions.className = "website-delete-dialog-actions";
   const back = document.createElement("button");
@@ -79,11 +79,11 @@ function confirmWebsiteDeletion(website) {
   back.textContent = t("dashboard.deleteStageBack");
   const remove = document.createElement("button");
   remove.type = "button";
-  remove.className = "dashboard-delete-confirm";
+  remove.className = "dashboard-delete-confirm hold-confirm-btn";
   remove.textContent = t("dashboard.deleteStageFinal");
-  remove.disabled = true;
+  remove.setAttribute("aria-label", t("dashboard.deleteStageFinal"));
   secondActions.append(back, remove);
-  stageTwo.append(prompt, titleInput, secondActions);
+  stageTwo.append(prompt, statusHint, secondActions);
   dialog.append(stageOne, stageTwo);
   document.body.append(dialog);
   heading.textContent = t("dashboard.deleteStageTitle", { title });
@@ -91,28 +91,40 @@ function confirmWebsiteDeletion(website) {
 
   return new Promise((resolve) => {
     let settled = false;
+    let detachHold = () => {};
     const finish = (confirmed) => {
       if (settled) return;
       settled = true;
+      detachHold();
       if (dialog.open) dialog.close();
       dialog.remove();
       returnFocus?.focus?.();
       resolve(confirmed);
     };
+    detachHold = attachHoldToConfirm(remove, {
+      durationMs: 1200,
+      onProgress: (p) => {
+        if (p > 0 && p < 1) {
+          statusHint.textContent = t("dashboard.holdToConfirmActive", { percent: Math.round(p * 100) });
+        }
+      },
+      onCancel: () => {
+        statusHint.textContent = t("dashboard.holdToConfirmHint");
+      },
+      onConfirm: () => finish(true),
+    });
     dialog.addEventListener("cancel", (event) => { event.preventDefault(); finish(false); });
     cancel.addEventListener("click", () => finish(false));
     proceed.addEventListener("click", () => {
       stageOne.hidden = true;
       stageTwo.hidden = false;
-      titleInput.focus();
+      remove.focus();
     });
     back.addEventListener("click", () => {
       stageTwo.hidden = true;
       stageOne.hidden = false;
       proceed.focus();
     });
-    titleInput.addEventListener("input", () => { remove.disabled = titleInput.value.trim() !== title; });
-    remove.addEventListener("click", () => finish(true));
     dialog.showModal();
   });
 }
@@ -120,7 +132,6 @@ function confirmWebsiteDeletion(website) {
 function confirmBulkWebsiteDeletion(items, { deleteAll = false } = {}) {
   const returnFocus = document.activeElement;
   const count = items.length;
-  const confirmWord = t("dashboard.bulkDeleteConfirmWord");
   const dialog = document.createElement("dialog");
   dialog.className = "website-delete-dialog";
   const heading = document.createElement("h2");
@@ -142,11 +153,10 @@ function confirmBulkWebsiteDeletion(items, { deleteAll = false } = {}) {
   const stageTwo = document.createElement("div");
   stageTwo.hidden = true;
   const prompt = document.createElement("p");
-  prompt.textContent = t("dashboard.bulkDeletePrompt", { word: confirmWord });
-  const confirmInput = document.createElement("input");
-  confirmInput.type = "text";
-  confirmInput.autocomplete = "off";
-  confirmInput.setAttribute("aria-label", t("dashboard.bulkDeletePrompt", { word: confirmWord }));
+  prompt.textContent = t("dashboard.bulkDeletePrompt");
+  const statusHint = document.createElement("small");
+  statusHint.className = "field-hint";
+  statusHint.textContent = t("dashboard.holdToConfirmHint");
   const secondActions = document.createElement("div");
   secondActions.className = "website-delete-dialog-actions";
   const back = document.createElement("button");
@@ -155,11 +165,11 @@ function confirmBulkWebsiteDeletion(items, { deleteAll = false } = {}) {
   back.textContent = t("dashboard.deleteStageBack");
   const remove = document.createElement("button");
   remove.type = "button";
-  remove.className = "dashboard-delete-confirm";
+  remove.className = "dashboard-delete-confirm hold-confirm-btn";
   remove.textContent = t("dashboard.bulkDeleteFinal", { count: formatLocaleNumber(count) });
-  remove.disabled = true;
+  remove.setAttribute("aria-label", remove.textContent);
   secondActions.append(back, remove);
-  stageTwo.append(prompt, confirmInput, secondActions);
+  stageTwo.append(prompt, statusHint, secondActions);
   dialog.append(stageOne, stageTwo);
   document.body.append(dialog);
   heading.textContent = t(deleteAll ? "dashboard.bulkDeleteAllTitle" : "dashboard.bulkDeleteTitle", { count: formatLocaleNumber(count) });
@@ -167,30 +177,40 @@ function confirmBulkWebsiteDeletion(items, { deleteAll = false } = {}) {
 
   return new Promise((resolve) => {
     let settled = false;
+    let detachHold = () => {};
     const finish = (confirmed) => {
       if (settled) return;
       settled = true;
+      detachHold();
       if (dialog.open) dialog.close();
       dialog.remove();
       returnFocus?.focus?.();
       resolve(confirmed);
     };
+    detachHold = attachHoldToConfirm(remove, {
+      durationMs: 1200,
+      onProgress: (p) => {
+        if (p > 0 && p < 1) {
+          statusHint.textContent = t("dashboard.holdToConfirmActive", { percent: Math.round(p * 100) });
+        }
+      },
+      onCancel: () => {
+        statusHint.textContent = t("dashboard.holdToConfirmHint");
+      },
+      onConfirm: () => finish(true),
+    });
     dialog.addEventListener("cancel", (event) => { event.preventDefault(); finish(false); });
     cancel.addEventListener("click", () => finish(false));
     proceed.addEventListener("click", () => {
       stageOne.hidden = true;
       stageTwo.hidden = false;
-      confirmInput.focus();
+      remove.focus();
     });
     back.addEventListener("click", () => {
       stageTwo.hidden = true;
       stageOne.hidden = false;
       proceed.focus();
     });
-    confirmInput.addEventListener("input", () => {
-      remove.disabled = confirmInput.value.trim().toUpperCase() !== confirmWord.toUpperCase();
-    });
-    remove.addEventListener("click", () => finish(true));
     dialog.showModal();
   });
 }
@@ -733,10 +753,29 @@ export function initCreatorAuth() {
       welcomeEl.textContent = t("dashboard.welcomeWithName", { name: session.name });
     }
 
-    const loading = document.createElement("article");
-    loading.className = "dashboard-empty";
-    loading.innerHTML = `<h3 data-i18n="dashboard.loading">${t("dashboard.loading")}</h3><p data-i18n="dashboard.loadingDetails">${t("dashboard.loadingDetails")}</p>`;
-    dashboardList.append(loading);
+    const loadingLabel = document.createElement("span");
+    loadingLabel.className = "sr-only";
+    loadingLabel.dataset.i18n = "dashboard.loading";
+    loadingLabel.textContent = t("dashboard.loading");
+    dashboardList.append(loadingLabel);
+    for (let i = 0; i < 3; i += 1) {
+      const skel = document.createElement("article");
+      skel.className = "fx-skeleton-card";
+      skel.setAttribute("aria-hidden", "true");
+      const skelThumb = document.createElement("div");
+      skelThumb.className = "fx-skeleton-thumb";
+      const skelBody = document.createElement("div");
+      skelBody.className = "fx-skeleton-body";
+      const line1 = document.createElement("div");
+      line1.className = "fx-skeleton-line is-title";
+      const line2 = document.createElement("div");
+      line2.className = "fx-skeleton-line";
+      const line3 = document.createElement("div");
+      line3.className = "fx-skeleton-line is-short";
+      skelBody.append(line1, line2, line3);
+      skel.append(skelThumb, skelBody);
+      dashboardList.append(skel);
+    }
 
     try {
       const response = await apiRequest("/api/websites", { cache: "no-store" });
@@ -900,6 +939,7 @@ export function initCreatorAuth() {
       for (const website of uniqueWebsites) {
         const card = document.createElement("article");
         card.className = "dashboard-item";
+        card.dataset.fxSkeleton = "true";
 
         const selectWrap = document.createElement("label");
         selectWrap.className = "dashboard-select-wrap";
@@ -1918,14 +1958,15 @@ export function initCreatorAuth() {
   });
   document.querySelector("#dashboard-create").addEventListener("click", async () => {
     const button = document.querySelector("#dashboard-create");
-    button.disabled = true;
     try {
-      const website = await createBackendWebsite("our-little-world");
-      await openBackendEditor(website);
+      await withButtonProgress(button, async (setProgress) => {
+        setProgress(0.45);
+        const website = await createBackendWebsite("our-little-world");
+        setProgress(0.85);
+        await openBackendEditor(website);
+      });
     } catch (error) {
       setDashboardMessage("dashboard.createError", "error", error);
-    } finally {
-      if (button.isConnected) button.disabled = false;
     }
   });
   document.querySelector("#dashboard-logout").addEventListener("click", async () => {

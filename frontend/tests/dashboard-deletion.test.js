@@ -36,7 +36,7 @@ test("dashboard restores pre-server saved custom websites for the matching accou
 test("website deletion keeps two confirmation stages and preserves the card on request failure", () => {
   assert.match(authSource, /dashboard\.deleteStageTitle/);
   assert.match(authSource, /dashboard\.deleteStagePrompt/);
-  assert.match(authSource, /remove\.disabled = titleInput\.value\.trim\(\) !== title/);
+  assert.match(authSource, /attachHoldToConfirm\(remove/);
   assert.match(authSource, /catch \(error\) \{\s*setDashboardMessage\("dashboard\.deleteError", "error", error\);/);
   assert.match(authSource, /const del = document\.createElement\("button"\);[\s\S]{0,500}await confirmWebsiteDeletion\(config\)/);
 });

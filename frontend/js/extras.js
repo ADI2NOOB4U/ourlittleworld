@@ -72,9 +72,25 @@ export function initHeartRose({ mount, config }) {
   heartBtn.type = "button";
   heartBtn.className = "heart-tap-btn";
   heartBtn.setAttribute("aria-label", t("extras.heartAria"));
+  heartBtn.style.setProperty("--liquid-level", "22%");
   heartBtn.innerHTML = `
     <svg viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M32 54s-21-13.2-21-28.4A12.2 12.2 0 0 1 32 16.4a12.2 12.2 0 0 1 21 9.2C53 40.8 32 54 32 54Z" fill="currentColor"/>
+      <defs>
+        <clipPath id="olwLiquidHeartClip">
+          <path d="M32 54s-21-13.2-21-28.4A12.2 12.2 0 0 1 32 16.4a12.2 12.2 0 0 1 21 9.2C53 40.8 32 54 32 54Z"/>
+        </clipPath>
+        <linearGradient id="olwLiquidHeartGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--accent-soft, #f2b494)"/>
+          <stop offset="55%" stop-color="var(--accent-primary, #c93a56)"/>
+          <stop offset="100%" stop-color="#6f172f"/>
+        </linearGradient>
+      </defs>
+      <path d="M32 54s-21-13.2-21-28.4A12.2 12.2 0 0 1 32 16.4a12.2 12.2 0 0 1 21 9.2C53 40.8 32 54 32 54Z" fill="rgba(201,58,86,0.16)" stroke="currentColor" stroke-width="2"/>
+      <g clip-path="url(#olwLiquidHeartClip)">
+        <g class="liquid-heart-group">
+          <path class="liquid-heart-wave" d="M-24 6 Q-12 0 0 6 T24 6 T48 6 T72 6 T96 6 L96 70 L-24 70 Z" fill="url(#olwLiquidHeartGrad)"/>
+        </g>
+      </g>
     </svg>
   `;
 
@@ -135,6 +151,8 @@ export function initHeartRose({ mount, config }) {
 
   heartBtn.addEventListener("click", () => {
     taps += 1;
+    const liquidLevel = Math.min(100, 22 + taps * 26);
+    heartBtn.style.setProperty("--liquid-level", `${liquidLevel}%`);
     spawnHearts(Math.min(taps, 5));
     heartBtn.classList.remove("is-pulsing");
     void heartBtn.offsetWidth;
@@ -167,6 +185,7 @@ export function initHeartRose({ mount, config }) {
   roseWrap.querySelector(".heart-rose-replay")?.addEventListener("click", () => {
     taps = 0;
     bloomed = false;
+    heartBtn.style.setProperty("--liquid-level", "22%");
     stage.dataset.growthStage = "0";
     roseWrap.hidden = true;
     roseWrap.classList.remove("is-blooming");

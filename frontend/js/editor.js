@@ -35,6 +35,7 @@ import { createPhotoModeEditorSection, normalizePhotoModeConfig } from "./photo-
 import { createVoiceNotesEditorSection, normalizeVoiceNotesConfig } from "./voice-notes.js";
 import { normalizeLanguage, t } from "./i18n.js";
 import { renderMediaEmbed } from "./embeds.js";
+import { attachTabPillGlide, withButtonProgress } from "./cinematic-effects.js";
 import { createReferencePhotoEditor } from "./reference-photo.js";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -473,8 +474,12 @@ export function initEditor({
     return shareInfo;
   }
 
-  publishBtn?.addEventListener("click", () => {
-    publishOnline({ copyToClipboard: true });
+  publishBtn?.addEventListener("click", async () => {
+    await withButtonProgress(publishBtn, async (setProgress) => {
+      setProgress(0.4);
+      await publishOnline({ copyToClipboard: true });
+      setProgress(0.95);
+    }).catch(() => {});
     if (activeSection !== "settings") {
       goToSection("settings");
     } else {
@@ -482,8 +487,11 @@ export function initEditor({
     }
   });
 
-  saveBtn?.addEventListener("click", () => {
-    persistNow("Draft saved");
+  saveBtn?.addEventListener("click", async () => {
+    await withButtonProgress(saveBtn, async (setProgress) => {
+      setProgress(0.5);
+      await persistNow("Draft saved");
+    }).catch(() => {});
   });
 
   previewBtn?.addEventListener("click", async () => {
@@ -2880,6 +2888,7 @@ export function initEditor({
     return nodes;
   }
 
+  let studioTabGlide = null;
   function renderStudio() {
     syncPublishHeaderBtn();
     syncBackButtonLabel();
@@ -2889,11 +2898,13 @@ export function initEditor({
     const prevNavScrollTop = prevNav ? prevNav.scrollTop : 0;
     const prevNavScrollLeft = prevNav ? prevNav.scrollLeft : 0;
 
+    studioTabGlide?.destroy();
     const active = RENDERERS[activeSection] || RENDERERS.identity;
     if (titleEl) titleEl.textContent = t(`editor.tabs.${EDITOR_TAB_KEYS[activeSection]}`);
     const nav = renderNav();
     const content = el("div", { className: "studio-content" }, [...renderStatusBanners(), active.render()]);
     bodyEl.replaceChildren(nav, content);
+    studioTabGlide = attachTabPillGlide(nav, ".studio-nav-btn.is-active");
 
     if (prevScrollTop > 0) content.scrollTop = prevScrollTop;
     if (prevNavScrollTop > 0) nav.scrollTop = prevNavScrollTop;
