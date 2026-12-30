@@ -136,6 +136,10 @@ export function initNavigation({
 
   document.querySelectorAll(".activity-card[data-activity], .back-to-zone, [data-tab-jump]").forEach((link) => {
     link.addEventListener("click", (event) => {
+      const href = link.getAttribute("href") || "";
+      if (link.getAttribute("target") === "_blank" || /^https?:|^\//.test(href)) {
+        return;
+      }
       event.preventDefault();
       if (!navigationPermission()) return;
       showTab(link.dataset.activity || link.dataset.zone || link.dataset.tabJump, { updateHistory: true });

@@ -1,5 +1,5 @@
 import { demoWebsite, themePresets, normalizeWebsiteConfig } from "../data/content.js";
-import { initNavigation, showTab, refreshNavigationTabs } from "./navigation.js";
+import { initNavigation, showTab, refreshNavigationTabs } from "./navigation.js?v=2";
 import {
   initMusic,
   setMusicTab,
