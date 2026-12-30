@@ -14,7 +14,6 @@ import {
   restoreMusic,
   pauseMusicForEmbed,
 } from "./music.js";
-import { initEditor } from "./editor.js?v=2";
 import { createCinematicEngine, normalizeCinematicConfig } from "./cinematic-effects.js";
 import { initCreatorAuth } from "./auth.js";
 import { initLanding } from "./landing.js?v=3";
@@ -1910,7 +1909,7 @@ if (backToEditorBtn && params.get("mode") === "preview" && websiteId) {
   });
 }
 
-initEditor({
+const editorInitOptions = {
   config,
   freshTemplate: demoWebsite,
   draftKey,
@@ -1979,7 +1978,53 @@ initEditor({
     url.hash = "#home";
     window.location.href = url.toString();
   },
-});
+};
+
+let editorModulePromise = null;
+let editorInitialized = false;
+function loadEditorModule() {
+  if (!editorModulePromise) {
+    editorModulePromise = import("./editor.js?v=3").then((mod) => {
+      if (!editorInitialized) {
+        editorInitialized = true;
+        mod.initEditor(editorInitOptions);
+      }
+      return mod;
+    }).catch((err) => {
+      editorModulePromise = null;
+      throw err;
+    });
+  }
+  return editorModulePromise;
+}
+
+const lazyEditorToggleBtn = document.querySelector("#editor-toggle");
+if (lazyEditorToggleBtn) {
+  const onLazyEditorClick = async (event) => {
+    event.preventDefault();
+    if (!editorInitOptions.canEdit) {
+      editorInitOptions.onEditRequest();
+      return;
+    }
+    lazyEditorToggleBtn.setAttribute("aria-busy", "true");
+    lazyEditorToggleBtn.disabled = true;
+    try {
+      await loadEditorModule();
+      lazyEditorToggleBtn.removeEventListener("click", onLazyEditorClick);
+      lazyEditorToggleBtn.disabled = false;
+      lazyEditorToggleBtn.removeAttribute("aria-busy");
+      lazyEditorToggleBtn.click();
+    } catch {
+      lazyEditorToggleBtn.disabled = false;
+      lazyEditorToggleBtn.removeAttribute("aria-busy");
+    }
+  };
+  lazyEditorToggleBtn.addEventListener("click", onLazyEditorClick);
+}
+
+if (editorMode && editorInitOptions.canEdit) {
+  void loadEditorModule();
+}
 
 const isSampleDemoBoot = !isPublishedView && !websiteId && !editorMode && !previewMode && !requestedDraftKey;
 const requiresEntry = !isSampleDemoBoot && config.features.entryLock && config.password.enabled;

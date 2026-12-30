@@ -10,14 +10,12 @@
  * - Never translates or alters user-written content.
  */
 
-import { en } from "../data/i18n/en.js";
-import { hi } from "../data/i18n/hi.js";
-
 export const SUPPORTED_LANGUAGES = ["en", "hi"];
 export const DEFAULT_LANGUAGE = "en";
 const GLOBAL_STORAGE_KEY = "olw_lang";
 
-const DICTS = { en, hi };
+const DICTS = {};
+const dictPromises = new Map();
 const listeners = new Set();
 const missingKeys = new Set();
 
@@ -98,18 +96,18 @@ export function getLocaleTag(lang = currentLang) {
 
 export function t(key, vars = {}, lang = null) {
   const targetLang = lang ? normalizeLanguage(lang) : currentLang;
-  const dict = DICTS[targetLang] || DICTS.en;
+  const dict = DICTS[targetLang] || DICTS.en || DICTS.hi || {};
 
   let resolvedKey = key;
   if (vars && typeof vars.count === "number") {
     const suffix = vars.count === 1 ? "_one" : "_other";
-    if (lookup(dict, `${key}${suffix}`) !== undefined || lookup(DICTS.en, `${key}${suffix}`) !== undefined) {
+    if (lookup(dict, `${key}${suffix}`) !== undefined || (DICTS.en && lookup(DICTS.en, `${key}${suffix}`) !== undefined)) {
       resolvedKey = `${key}${suffix}`;
     }
   }
 
   let value = lookup(dict, resolvedKey);
-  if (value === undefined && targetLang !== "en") {
+  if (value === undefined && targetLang !== "en" && DICTS.en) {
     recordMissingKey(targetLang, resolvedKey);
     value = lookup(DICTS.en, resolvedKey);
   }
@@ -302,9 +300,32 @@ export function onLanguageChange(callback) {
   return () => listeners.delete(callback);
 }
 
-export function setLanguage(lang, { persist = true, scope = null, announce = true } = {}) {
-  const next = normalizeLanguage(lang);
-  if (scope) currentScope = scope;
+async function loadDict(lang) {
+  const clean = normalizeLanguage(lang);
+  if (DICTS[clean]) return DICTS[clean];
+  if (!dictPromises.has(clean)) {
+    const loader = clean === "hi"
+      ? import("../data/i18n/hi.js")
+      : import("../data/i18n/en.js");
+    dictPromises.set(
+      clean,
+      loader.then((mod) => {
+        const dict = mod[clean] || mod.default;
+        if (dict) DICTS[clean] = dict;
+        return dict;
+      }).finally(() => {
+        dictPromises.delete(clean);
+      }),
+    );
+  }
+  return dictPromises.get(clean);
+}
+
+export async function ensureLanguageLoaded(lang) {
+  return loadDict(lang);
+}
+
+function commitLanguage(next, { persist = true, announce = true } = {}) {
   currentLang = next;
   if (persist) writeStoredLanguage(next, currentScope);
   applyTranslations();
@@ -315,12 +336,55 @@ export function setLanguage(lang, { persist = true, scope = null, announce = tru
   return next;
 }
 
+export function setLanguage(lang, { persist = true, scope = null, announce = true } = {}) {
+  const next = normalizeLanguage(lang);
+  if (scope) currentScope = scope;
+  if (DICTS[next]) {
+    return commitLanguage(next, { persist, announce });
+  }
+  if (typeof document !== "undefined") {
+    document.querySelectorAll(".olw-lang-switch").forEach((el) => el.setAttribute("aria-busy", "true"));
+  }
+  void loadDict(next)
+    .then(() => {
+      commitLanguage(next, { persist, announce });
+    })
+    .catch(() => {
+      // Keep active language intact if dictionary fetch fails
+    })
+    .finally(() => {
+      if (typeof document !== "undefined") {
+        document.querySelectorAll(".olw-lang-switch").forEach((el) => el.removeAttribute("aria-busy"));
+      }
+    });
+  return next;
+}
+
 export function initI18n({ scope = "global", defaultLanguage = DEFAULT_LANGUAGE } = {}) {
   currentScope = scope;
   const stored = readStoredLanguage(scope);
-  currentLang = stored || normalizeLanguage(defaultLanguage);
+  const desired = stored || normalizeLanguage(defaultLanguage);
+  if (DICTS[desired]) {
+    currentLang = desired;
+    applyTranslations();
+    return currentLang;
+  }
+  // Dictionary for a scoped/override language not yet cached: load lazily and re-apply
+  currentLang = DICTS.en ? "en" : (DICTS.hi ? "hi" : desired);
   applyTranslations();
-  return currentLang;
+  void loadDict(desired).then(() => {
+    commitLanguage(desired, { persist: false, announce: false });
+  }).catch(() => {});
+  return desired;
+}
+
+// Preload active dictionary immediately (both in Node so synchronous tests keep working unchanged)
+if (typeof window === "undefined") {
+  await Promise.all([loadDict("en"), loadDict("hi")]);
+} else {
+  const initialLang = readStoredLanguage("global") || DEFAULT_LANGUAGE;
+  await loadDict(initialLang);
+  currentLang = initialLang;
 }
 
 /**

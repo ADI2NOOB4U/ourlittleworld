@@ -413,22 +413,44 @@
       }
     });
 
-    await ensureCsrfToken().catch(() => {});
-    const results = await Promise.allSettled([loadUsers(), loadActivity(), loadMedia(), loadAudit()]);
-    const authFail = results.find((r) => r.status === 'rejected' && (r.reason?.status === 401 || r.reason?.status === 403));
-    if (authFail) {
-      showErr(authFail.reason);
-    } else {
-      statusEl.textContent = '';
-      usersCard.hidden = false;
-      activityCard.hidden = false;
-      mediaCard.hidden = false;
-      auditCard.hidden = false;
+    // Gate all admin API requests behind an authenticated session check first
+    let adminAuthed = false;
+    try {
+      const meRes = await fetch('/api/auth/me', { credentials: 'include' });
+      if (!meRes.ok) {
+        const meErr = await meRes.json().catch(() => ({}));
+        throw Object.assign(new Error(meErr.message || `HTTP ${meRes.status}`), {
+          status: meRes.status,
+          code: meErr.error || (meRes.status === 401 ? 'UNAUTHORIZED' : ''),
+        });
+      }
+      const meData = await meRes.json().catch(() => ({}));
+      if (!meData?.user) {
+        throw Object.assign(new Error('Unauthorized'), { status: 401, code: 'UNAUTHORIZED' });
+      }
+      adminAuthed = true;
+    } catch (err) {
+      showErr(err);
+    }
 
-      if (results[0].status === 'rejected') renderPanelError('#adm-users-body', 9, results[0].reason);
-      if (results[1].status === 'rejected') renderPanelError('#adm-activity-body', 5, results[1].reason);
-      if (results[2].status === 'rejected') renderPanelError('#adm-media-body', 8, results[2].reason);
-      if (results[3].status === 'rejected') renderPanelError('#adm-audit-body', 5, results[3].reason);
+    if (adminAuthed) {
+      await ensureCsrfToken().catch(() => {});
+      const results = await Promise.allSettled([loadUsers(), loadActivity(), loadMedia(), loadAudit()]);
+      const authFail = results.find((r) => r.status === 'rejected' && (r.reason?.status === 401 || r.reason?.status === 403));
+      if (authFail) {
+        showErr(authFail.reason);
+      } else {
+        statusEl.textContent = '';
+        usersCard.hidden = false;
+        activityCard.hidden = false;
+        mediaCard.hidden = false;
+        auditCard.hidden = false;
+
+        if (results[0].status === 'rejected') renderPanelError('#adm-users-body', 9, results[0].reason);
+        if (results[1].status === 'rejected') renderPanelError('#adm-activity-body', 5, results[1].reason);
+        if (results[2].status === 'rejected') renderPanelError('#adm-media-body', 8, results[2].reason);
+        if (results[3].status === 'rejected') renderPanelError('#adm-audit-body', 5, results[3].reason);
+      }
     }
   </script>
 </body>

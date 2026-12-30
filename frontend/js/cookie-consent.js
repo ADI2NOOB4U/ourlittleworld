@@ -96,8 +96,13 @@ export async function initCookieConsent() {
       textContent: t("cookie.allow"),
       onClick: async () => {
         allowBtn.disabled = true;
+        allowBtn.setAttribute("aria-busy", "true");
         statusEl.hidden = true;
         statusEl.textContent = "";
+        const slowTimer = window.setTimeout(() => {
+          statusEl.textContent = t("auth.connectingServer");
+          statusEl.hidden = false;
+        }, 2200);
         try {
           const res = await fetch(`${API_BASE}/api/consent/cookies`, {
             method: "POST",
@@ -124,6 +129,9 @@ export async function initCookieConsent() {
           statusEl.textContent = t(errorKey);
           statusEl.hidden = false;
           allowBtn.disabled = false;
+          allowBtn.removeAttribute("aria-busy");
+        } finally {
+          window.clearTimeout(slowTimer);
         }
       },
     });
