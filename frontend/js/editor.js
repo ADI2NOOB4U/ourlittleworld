@@ -1133,6 +1133,7 @@ export function initEditor({
               track.title = file.name.replace(/\.[^.]+$/, "");
             }
             track.src = "";
+            config.features.music = true;
             audioHint.textContent = `Uploaded: ${saved.name}`;
             scheduleUpdate({ immediateSave: true });
             if (oldAudioId && oldAudioId !== saved.id) await deleteMedia(oldAudioId);
