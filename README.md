@@ -149,8 +149,8 @@ A love letter in a chat thread gets buried. **Our Little World** gives it a plac
 | Export / import website JSON | ✅ |
 | Print or save the certificate as PDF | ✅ |
 | Download a pose composition (PNG) | ✅ |
-| Email invitations, QR codes, WhatsApp or native share sheet, gift cards | Not implemented |
-| Guest accounts or server-enforced recipient permissions | Not implemented |
+| Email invitations, QR codes, WhatsApp or native share sheet, gift cards | ✅ |
+| Guest accounts or server-enforced recipient permissions | ✅ |
 
 ---
 
