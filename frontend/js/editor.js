@@ -1083,17 +1083,30 @@ export function initEditor({
       getMediaUrl,
     });
 
+    const photosFolder = el("details", { className: "studio-folder", open: "open" }, [
+      el("summary", { className: "studio-folder-summary" }, [
+        el("span", { className: "studio-folder-meta" }, [
+          el("strong", { textContent: t("photoMode.editorFolders.photosTitle", { count: memories.items.length }) }),
+          el("small", { textContent: t("photoMode.editorFolders.photosSubtitle") }),
+        ]),
+        el("span", { className: "studio-folder-chevron", "aria-hidden": "true", textContent: "▾" }),
+      ]),
+      el("div", { className: "studio-folder-body" }, [
+        makeField(t("editor.form.galleryLayout"), layoutSel),
+        el("div", { className: "upload-drop-area" }, [
+          el("label", { className: "entry-button full-width-btn", for: "st-mem-upload", textContent: t("editor.form.uploadPhotos") }),
+          fileInput,
+          uploadTip,
+          uploadMsg,
+        ]),
+        listWrap,
+      ]),
+    ]);
+
     return el("div", { className: "studio-section" }, [
       makeCheckbox(t("editor.form.enableMemories"), config.features.memories, (v) => { config.features.memories = v; scheduleUpdate(); }),
+      photosFolder,
       photoModeSection,
-      makeField(t("editor.form.galleryLayout"), layoutSel),
-      el("div", { className: "upload-drop-area" }, [
-        el("label", { className: "entry-button full-width-btn", for: "st-mem-upload", textContent: t("editor.form.uploadPhotos") }),
-        fileInput,
-        uploadTip,
-        uploadMsg,
-      ]),
-      listWrap,
     ]);
   }
 

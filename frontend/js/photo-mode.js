@@ -965,20 +965,71 @@ export function createPhotoModeEditorSection({
     updatePreview();
   }
 
-  function renderAll() {
-    renderGallery();
-    renderOverlayEditor();
-    renderCustomCreator();
-  }
+  const activeTemplateName = () => {
+    const found = PHOTO_TEMPLATES.find((item) => item.id === pm.selectedTemplate) || PHOTO_TEMPLATES[0];
+    return found ? localizePhotoTemplate(found).name : "";
+  };
 
-  renderAll();
+  const makeFolder = (title, subtitleElOrText, bodyEl, onFirstOpen) => {
+    const subtitleNode = typeof subtitleElOrText === "string"
+      ? el("small", { textContent: subtitleElOrText })
+      : subtitleElOrText;
+    const folder = el("details", { className: "studio-folder" }, [
+      el("summary", { className: "studio-folder-summary" }, [
+        el("span", { className: "studio-folder-meta" }, [
+          el("strong", { textContent: title }),
+          subtitleNode,
+        ]),
+        el("span", { className: "studio-folder-chevron", "aria-hidden": "true", textContent: "▾" }),
+      ]),
+      el("div", { className: "studio-folder-body" }, [bodyEl]),
+    ]);
+    let rendered = false;
+    folder.addEventListener("toggle", () => {
+      if (folder.open && !rendered) {
+        rendered = true;
+        onFirstOpen();
+      }
+    });
+    return { folder, isOpen: () => folder.open, markRendered: () => { rendered = true; } };
+  };
+
+  const activeTemplateLabel = el("small", {
+    textContent: t("photoMode.editorFolders.templatesSubtitle", { name: activeTemplateName() }),
+  });
+
+  const templatesFolder = makeFolder(
+    t("photoMode.editorFolders.templatesTitle"),
+    activeTemplateLabel,
+    galleryWrap,
+    renderGallery,
+  );
+  const overlayFolder = makeFolder(
+    t("photoMode.editorFolders.overlayTitle"),
+    t("photoMode.editorFolders.overlaySubtitle"),
+    overlayWrap,
+    renderOverlayEditor,
+  );
+  const customFolder = makeFolder(
+    t("photoMode.editorFolders.customTitle"),
+    t("photoMode.editorFolders.customSubtitle"),
+    customWrap,
+    renderCustomCreator,
+  );
+
+  function renderAll() {
+    activeTemplateLabel.textContent = t("photoMode.editorFolders.templatesSubtitle", { name: activeTemplateName() });
+    if (templatesFolder.isOpen()) { templatesFolder.markRendered(); renderGallery(); }
+    if (overlayFolder.isOpen()) { overlayFolder.markRendered(); renderOverlayEditor(); }
+    if (customFolder.isOpen()) { customFolder.markRendered(); renderCustomCreator(); }
+  }
 
   return el("div", { className: "pm-editor-shell" }, [
     el("h3", { textContent: t("photoMode.heading") }),
     el("p", { className: "field-hint", textContent: t("photoMode.subtitle") }),
     statusEl,
-    galleryWrap,
-    overlayWrap,
-    customWrap,
+    templatesFolder.folder,
+    overlayFolder.folder,
+    customFolder.folder,
   ]);
 }
