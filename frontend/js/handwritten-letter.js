@@ -386,6 +386,9 @@ export function createHandwrittenLetterEditorSection({
     }
     if (added > 0) {
       hw.enabled = true;
+      if (loveLetter.displayMode === "typed" || !loveLetter.displayMode) {
+        loveLetter.displayMode = "both";
+      }
       statusEl.textContent = t("handwritten.uploadedPages", { count: added });
       onChange?.();
       renderPages();

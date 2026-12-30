@@ -200,17 +200,22 @@ export function isValidLetterFile(file) {
 }
 
 export async function putHandwrittenLetterMedia(websiteId, file) {
+  if (!websiteId) {
+    throw new Error("Open or save a cloud website from your dashboard before uploading a handwritten letter.");
+  }
   if (!isValidLetterFile(file)) {
     throw new Error("Please upload a JPG, JPEG, PNG, WebP, or PDF file under 20 MB.");
   }
   const type = String(file.type || "").toLowerCase();
   const ext = String(file.name || "").split(".").pop()?.toLowerCase() || "";
   const isPdf = type === "application/pdf" || ext === "pdf";
-  const kind = isPdf ? "document" : "image";
+  const uploadFile = !isPdf && file.size > 3 * 1024 * 1024
+    ? await compressImageFile(file, { maxDim: 2048, quality: 0.9 })
+    : file;
   const uploadMime = isPdf
     ? "application/pdf"
-    : normalizeUploadMime(file, "image");
-  const dataBase64 = await fileToBase64(file);
+    : normalizeUploadMime(uploadFile, "image");
+  const dataBase64 = await fileToBase64(uploadFile);
   const result = await mediaApiRequest(`/api/websites/${encodeURIComponent(websiteId)}/media`, {
     method: "POST",
     body: JSON.stringify({
@@ -221,15 +226,18 @@ export async function putHandwrittenLetterMedia(websiteId, file) {
     }),
   });
   const id = result.media.id;
-  const url = `${API_BASE}/api/media/${encodeURIComponent(id)}`;
-  objectUrlCache.set(id, url);
+  const fallbackUrl = `${API_BASE}/api/media/${encodeURIComponent(id)}`;
+  const localBlobUrl = (typeof URL !== "undefined" && typeof URL.createObjectURL === "function" && uploadFile instanceof Blob)
+    ? URL.createObjectURL(uploadFile)
+    : fallbackUrl;
+  objectUrlCache.set(id, localBlobUrl);
   return {
     id,
     name: result.media.name,
     mimeType: result.media.mimeType,
     size: result.media.size,
     retentionExempt: true,
-    url,
+    url: localBlobUrl,
   };
 }
 
@@ -438,6 +446,18 @@ export function collectActiveMediaIds(config) {
   });
   (config.memoryGame?.photoMediaIds || []).forEach((id) => {
     if (id) ids.add(id);
+  });
+  (config.loveLetter?.handwritten?.pages || []).forEach((p) => {
+    if (p?.mediaId) ids.add(p.mediaId);
+  });
+  (config.voiceNotes?.items || []).forEach((n) => {
+    if (n?.mediaId) ids.add(n.mediaId);
+  });
+  const overlay = config.memories?.photoMode?.overlay;
+  if (overlay?.mainMediaId) ids.add(overlay.mainMediaId);
+  if (overlay?.overlayMediaId) ids.add(overlay.overlayMediaId);
+  (config.memories?.photoMode?.customLayers || []).forEach((layer) => {
+    if (layer?.mediaId) ids.add(layer.mediaId);
   });
   return ids;
 }

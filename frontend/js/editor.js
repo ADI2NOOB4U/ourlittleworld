@@ -1466,7 +1466,13 @@ export function initEditor({
     const handwrittenSection = createHandwrittenLetterEditorSection({
       loveLetter: l,
       websiteId: config.id || "",
-      onChange: scheduleUpdate,
+      onChange: (opts) => {
+        if (l.handwritten?.pages?.length) {
+          config.features.loveLetter = true;
+        }
+        modeSelect.value = normalizeLoveLetterMode(l.displayMode);
+        scheduleUpdate(opts);
+      },
       uploadLetterMedia: putHandwrittenLetterMedia,
       deleteMedia,
       getMediaUrl,
@@ -1475,19 +1481,31 @@ export function initEditor({
     return el("div", { className: "studio-section" }, [
       makeCheckbox(t("editor.letterUi.showTab"), config.features.loveLetter, (v) => { config.features.loveLetter = v; scheduleUpdate(); }),
       makeField(t("editor.letterUi.presentation"), modeSelect, t("editor.letterUi.presentationHint")),
-      makeField(t("editor.letterUi.letterTitle"), makeTextInput("st-letter-title", l.title, t("nav.letter"), (v) => { l.title = v; scheduleUpdate(); })),
-      makeField(t("editor.letterUi.greeting"), makeTextInput("st-letter-greet", l.greeting, t("editor.letterUi.greetingPlaceholder"), (v) => { l.greeting = v; scheduleUpdate(); })),
-      el("div", { className: "form-field" }, [
-        el("label", { for: "st-letter-body", textContent: t("editor.letterUi.body") }),
-        bodyTa,
-        countLabel,
-      ]),
-      el("div", { className: "editor-grid" }, [
-        makeField(t("editor.letterUi.closing"), makeTextInput("st-letter-close", l.closing, t("editor.letterUi.closingPlaceholder"), (v) => { l.closing = v; scheduleUpdate(); })),
-        makeField(t("editor.letterUi.signature"), makeTextInput("st-letter-sig", l.signature, t("editor.form.yourName"), (v) => { l.signature = v; scheduleUpdate(); })),
-      ]),
-      makeField(t("editor.letterUi.postscript"), makeTextInput("st-letter-note", l.handwrittenNote, t("editor.letterUi.postscriptPlaceholder"), (v) => { l.handwrittenNote = v; scheduleUpdate(); })),
-      handwrittenSection,
+      makeEditorFolder(
+        t("editor.letterUi.letterTitle"),
+        `${(l.copy || "").length} chars`,
+        [
+          makeField(t("editor.letterUi.letterTitle"), makeTextInput("st-letter-title", l.title, t("nav.letter"), (v) => { l.title = v; scheduleUpdate(); })),
+          makeField(t("editor.letterUi.greeting"), makeTextInput("st-letter-greet", l.greeting, t("editor.letterUi.greetingPlaceholder"), (v) => { l.greeting = v; scheduleUpdate(); })),
+          el("div", { className: "form-field" }, [
+            el("label", { for: "st-letter-body", textContent: t("editor.letterUi.body") }),
+            bodyTa,
+            countLabel,
+          ]),
+          el("div", { className: "editor-grid" }, [
+            makeField(t("editor.letterUi.closing"), makeTextInput("st-letter-close", l.closing, t("editor.letterUi.closingPlaceholder"), (v) => { l.closing = v; scheduleUpdate(); })),
+            makeField(t("editor.letterUi.signature"), makeTextInput("st-letter-sig", l.signature, t("editor.form.yourName"), (v) => { l.signature = v; scheduleUpdate(); })),
+          ]),
+          makeField(t("editor.letterUi.postscript"), makeTextInput("st-letter-note", l.handwrittenNote, t("editor.letterUi.postscriptPlaceholder"), (v) => { l.handwrittenNote = v; scheduleUpdate(); })),
+        ],
+        { open: l.displayMode !== "handwritten" },
+      ),
+      makeEditorFolder(
+        t("handwritten.editorTitle"),
+        `${l.handwritten.pages.length} pages`,
+        [handwrittenSection],
+        { open: true },
+      ),
     ]);
   }
 
