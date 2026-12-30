@@ -25,7 +25,7 @@ import { hapticWaxCrack } from "./haptics.js";
 let newYearModulePromise = null;
 function loadNewYearModule() {
   if (!newYearModulePromise) {
-    newYearModulePromise = import("./new-year-3d.js?v=3").catch((err) => {
+    newYearModulePromise = import("./new-year-3d.js?v=4").catch((err) => {
       newYearModulePromise = null;
       throw err;
     });
@@ -277,6 +277,11 @@ export function initLetterExperience({ skipStage = false } = {}) {
       .then(({ launchNewYear3DSurprise }) => {
         if (activeNewYearCtrl?.token !== requestToken || activeNewYearCtrl.cancelled) return;
         activeNewYearCtrl = launchNewYear3DSurprise({
+          onOpenLetter: () => {
+            if (!stage.hidden && currentState !== "reading" && !skipStage) {
+              runOpenSequence();
+            }
+          },
           onClose: () => {
             activeNewYearCtrl = null;
           },

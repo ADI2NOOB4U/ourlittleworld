@@ -34,7 +34,7 @@ import { initMemoryGame } from "./memory-game.js";
 import { initLoveQuiz } from "./love-quiz.js";
 import { initCatchHearts, cancelCatchHearts } from "./catch-hearts.js";
 import { initUnscrambleGame } from "./unscramble-game.js";
-import { initLetterExperience } from "./letter-experience.js?v=4";
+import { initLetterExperience } from "./letter-experience.js?v=5";
 import { initProposal, cancelProposal } from "./proposal.js";
 import { initFlowerGarden, cancelFlowerGarden } from "./flower-garden.js?v=2";
 import { initHeartRose, initOptionalSurprises } from "./extras.js?v=3";

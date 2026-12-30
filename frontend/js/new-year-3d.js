@@ -121,7 +121,7 @@ function drawSparkleFlare(ctx, x, y, r, color, alpha) {
   ctx.restore();
 }
 
-export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
+export function launchNewYear3DSurprise({ onClose, onOpenLetter, recipientName = "" } = {}) {
   document.querySelector(".ny3d-overlay")?.remove();
 
   const year = getNewYearNumber();
@@ -670,13 +670,14 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
   }
 
   function handlePointerMove(e) {
+    if (e.pointerType && e.pointerType !== "mouse") return;
     const nx = (e.clientX / Math.max(1, width) - 0.5) * 2;
     const ny = (e.clientY / Math.max(1, height) - 0.5) * 2;
     targetRotY = nx * 0.24;
     targetRotX = ny * 0.16;
     if (!reducedMotion) {
-      card.style.setProperty("--tilt-x", `${(-ny * 6.5).toFixed(2)}deg`);
-      card.style.setProperty("--tilt-y", `${(nx * 7.5).toFixed(2)}deg`);
+      card.style.setProperty("--tilt-x", `${(-ny * 5).toFixed(2)}deg`);
+      card.style.setProperty("--tilt-y", `${(nx * 6).toFixed(2)}deg`);
     }
   }
 
@@ -713,7 +714,7 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
     }
   }
 
-  function close() {
+  function close(reason = "dismiss") {
     if (destroyed) return;
     destroyed = true;
     if (rafId != null) cancelAnimationFrame(rafId);
@@ -722,20 +723,30 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
     document.removeEventListener("visibilitychange", handleVisibilityChange);
     overlay.removeEventListener("pointermove", handlePointerMove);
     overlay.removeEventListener("pointerdown", handleSkyClick);
+    overlay.style.pointerEvents = "none";
+    overlay.setAttribute("aria-hidden", "true");
     overlay.classList.remove("is-visible");
     window.setTimeout(() => {
       overlay.remove();
-      previousFocus?.focus?.({ preventScroll: true });
-      onClose?.();
-    }, reducedMotion ? 0 : 280);
+      if (reason !== "open-letter") {
+        previousFocus?.focus?.({ preventScroll: true });
+      }
+      onClose?.(reason);
+    }, reducedMotion ? 0 : 240);
   }
 
-  closeBtn.addEventListener("click", close);
-  openBtn.addEventListener("click", () => {
-    hapticTap();
-    close();
+  closeBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    close("dismiss");
   });
-  launchBtn.addEventListener("click", () => {
+  openBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    hapticTap();
+    onOpenLetter?.();
+    close("open-letter");
+  });
+  launchBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
     hapticBurst();
     if (!reducedMotion) {
       spawnBurst3D((Math.random() - 0.5) * 260, -height * 0.16, (Math.random() - 0.5) * 160, "heart");
