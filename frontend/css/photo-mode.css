@@ -22,6 +22,111 @@
   margin: 2.5rem auto 1.25rem;
 }
 
+.template-folder {
+  border-radius: var(--radius-md, 0.9rem);
+  background: var(--surface-paper, rgba(25, 16, 23, 0.88));
+  border: 1px solid var(--border-subtle, rgba(232, 196, 162, 0.22));
+  overflow: hidden;
+}
+
+.template-folder-summary {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.25rem;
+  padding: 1.25rem 1.5rem;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.template-folder-summary::-webkit-details-marker {
+  display: none;
+}
+
+.template-folder-summary:hover,
+.template-folder-summary:focus-visible {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.template-folder-icon {
+  display: grid;
+  place-items: center;
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 0.75rem;
+  background: rgba(201, 58, 86, 0.18);
+  border: 1px solid rgba(232, 196, 162, 0.28);
+  color: #f3dcc4;
+  flex: 0 0 auto;
+}
+
+.template-folder-icon .ui-icon {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.template-folder-copy {
+  display: grid;
+  gap: 0.2rem;
+  flex: 1 1 220px;
+}
+
+.template-folder-copy strong {
+  font-size: 1.12rem;
+  font-weight: 500;
+  color: #fff8f4;
+}
+
+.template-folder-copy span {
+  font-size: 0.88rem;
+  color: #cbb8c0;
+}
+
+.template-folder-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0.45rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 196, 162, 0.34);
+  background: rgba(232, 196, 162, 0.12);
+  color: #fff6ee;
+  font-size: 0.86rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.template-folder[open] .template-folder-toggle {
+  background: rgba(201, 58, 86, 0.22);
+  border-color: rgba(201, 58, 86, 0.5);
+}
+
+.template-folder-body {
+  padding: 0.25rem 1.25rem 1.5rem;
+  border-top: 1px solid var(--border-subtle, rgba(232, 196, 162, 0.14));
+}
+
+.template-folder-body .lp-template-grid {
+  margin-top: 1.25rem;
+}
+
+@media (max-width: 640px) {
+  .template-folder-summary {
+    padding: 1rem 1.1rem;
+  }
+
+  .template-folder-toggle {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .template-folder-body {
+    padding: 0.25rem 0.9rem 1.15rem;
+  }
+}
+
 .pm-public-cta {
   display: flex;
   flex-wrap: wrap;

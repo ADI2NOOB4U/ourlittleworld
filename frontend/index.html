@@ -1268,7 +1268,22 @@
           <p data-i18n="landingPage.templates.intro">Explore any aesthetic freely before signing in. Selecting "Make one like this" creates an isolated draft for your own content—never copying another creator's personal data.</p>
         </div>
 
-        <div class="lp-template-grid lp-template-grid-4">
+        <details class="template-folder" id="photo-mode-studio-folder">
+          <summary class="template-folder-summary">
+            <span class="template-folder-icon" aria-hidden="true">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+              </svg>
+            </span>
+            <span class="template-folder-copy">
+              <strong data-i18n="photoMode.folderTitle">Photo Mode Studio &amp; Templates</strong>
+              <span data-i18n="photoMode.folderSubtitle">4 website starters and 12 photo layouts tucked into one folder</span>
+            </span>
+            <span class="template-folder-toggle" data-i18n="photoMode.folderAction">Open folder</span>
+          </summary>
+
+          <div class="template-folder-body">
+            <div class="lp-template-grid lp-template-grid-4">
           <article class="template-card">
             <div class="template-preview preview-wine" aria-hidden="true">
               <span class="preview-badge" data-i18n="landingPage.preview.deepWine">Deep Wine</span>
@@ -1344,8 +1359,10 @@
               </div>
             </div>
           </article>
-        </div>
-        <div id="lp-photo-templates-mount"></div>
+            </div>
+            <div id="lp-photo-templates-mount"></div>
+          </div>
+        </details>
       </section>
 
       <!-- 5. HOW IT WORKS -->
