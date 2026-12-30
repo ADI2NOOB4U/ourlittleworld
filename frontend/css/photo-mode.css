@@ -22,6 +22,127 @@
   margin: 2.5rem auto 1.25rem;
 }
 
+.pm-public-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  margin-top: 2rem;
+  padding: 1.35rem 1.65rem;
+  border-radius: var(--radius-md, 0.9rem);
+  background: var(--surface-paper, rgba(25, 16, 23, 0.9));
+  border: 1px solid var(--border-subtle, rgba(232, 196, 162, 0.22));
+}
+
+.pm-public-cta-copy {
+  max-width: 58ch;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.pm-public-cta-copy .eyebrow,
+.pm-public-cta-copy h2,
+.pm-public-cta-copy p {
+  margin: 0;
+}
+
+.pm-public-cta-copy h2 {
+  font-size: clamp(1.2rem, 2.2vw, 1.55rem);
+  font-weight: 500;
+}
+
+.pm-public-cta-copy p:last-child {
+  font-size: 0.92rem;
+  opacity: 0.82;
+}
+
+.pm-explore-btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.pm-explorer-dialog {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--bg-primary, #0e080c);
+  color: var(--text-primary, #fff8f4);
+}
+
+.pm-explorer-dialog::backdrop {
+  background: rgba(8, 4, 7, 0.88);
+}
+
+.pm-explorer-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.pm-explorer-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.35rem clamp(1rem, 3vw, 2rem);
+  background: var(--bg-primary, #0e080c);
+  border-bottom: 1px solid var(--border-subtle, rgba(232, 196, 162, 0.18));
+}
+
+.pm-explorer-title {
+  max-width: 60ch;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.pm-explorer-title .eyebrow,
+.pm-explorer-title h2,
+.pm-explorer-title p {
+  margin: 0;
+}
+
+.pm-explorer-title p:last-child {
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.pm-explorer-close {
+  min-height: 42px;
+  padding-inline: 1rem;
+  white-space: nowrap;
+}
+
+.pm-explorer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 1.5rem clamp(1rem, 3vw, 2rem) 3rem;
+}
+
+@media (max-width: 640px) {
+  .pm-public-cta {
+    padding: 1.15rem 1.2rem;
+    align-items: stretch;
+  }
+
+  .pm-explore-btn,
+  .pm-explorer-close {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
 .pm-card {
   border-radius: var(--radius-md, 0.9rem);
   overflow: hidden;

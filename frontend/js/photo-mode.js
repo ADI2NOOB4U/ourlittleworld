@@ -513,10 +513,30 @@ export function openPhotoTemplatePreview(tpl, { onUseTemplate = null } = {}) {
 /**
  * Renders the public Photo Mode showcase on the main landing page (demo data only).
  */
-export function renderPublicPhotoShowcase({ mount, onUseTemplate = null } = {}) {
-  if (!mount || typeof document === "undefined") return null;
-  const grid = el("div", { className: "pm-gallery-grid" });
+function openPhotoTemplatesExplorer({ onUseTemplate = null, triggerEl = null } = {}) {
+  if (typeof document === "undefined") return null;
+  document.querySelector(".pm-explorer-dialog")?.remove();
 
+  const dialog = el("dialog", {
+    className: "pm-explorer-dialog",
+    "aria-label": t("photoMode.publicHeading"),
+  });
+
+  const closeExplorer = () => {
+    if (dialog.open) dialog.close();
+    dialog.remove();
+    triggerEl?.focus?.();
+  };
+
+  const closeBtn = el("button", {
+    type: "button",
+    className: "btn-ghost pm-explorer-close",
+    textContent: t("photoMode.backToHome"),
+    "aria-label": t("photoMode.backToHome"),
+    onClick: closeExplorer,
+  });
+
+  const grid = el("div", { className: "pm-gallery-grid pm-explorer-grid" });
   PHOTO_TEMPLATES.forEach((sourceTpl) => {
     const tpl = localizePhotoTemplate(sourceTpl);
     grid.append(el("article", { className: "pm-card" }, [
@@ -529,26 +549,72 @@ export function renderPublicPhotoShowcase({ mount, onUseTemplate = null } = {}) 
             type: "button",
             className: "btn-ghost",
             textContent: t("photoMode.preview"),
-            onClick: () => openPhotoTemplatePreview(tpl, { onUseTemplate }),
+            onClick: () => openPhotoTemplatePreview(tpl, {
+              onUseTemplate: onUseTemplate ? (selected) => {
+                closeExplorer();
+                onUseTemplate(selected);
+              } : null,
+            }),
           }),
           onUseTemplate ? el("button", {
             type: "button",
             className: "entry-button",
             textContent: t("photoMode.useTemplate"),
-            onClick: () => onUseTemplate(tpl),
+            onClick: () => {
+              closeExplorer();
+              onUseTemplate(tpl);
+            },
           }) : null,
         ]),
       ]),
     ]));
   });
 
-  mount.replaceChildren(
-    el("div", { className: "pm-public-head" }, [
-      el("p", { className: "eyebrow", textContent: t("photoMode.publicEyebrow") }),
-      el("h2", { textContent: t("photoMode.publicHeading") }),
-      el("p", { textContent: t("photoMode.publicSubtitle") }),
+  dialog.append(
+    el("div", { className: "pm-explorer-shell" }, [
+      el("div", { className: "pm-explorer-head" }, [
+        el("div", { className: "pm-explorer-title" }, [
+          el("p", { className: "eyebrow", textContent: t("photoMode.publicEyebrow") }),
+          el("h2", { textContent: t("photoMode.publicHeading") }),
+          el("p", { textContent: t("photoMode.publicSubtitle") }),
+        ]),
+        closeBtn,
+      ]),
+      el("div", { className: "pm-explorer-body" }, [grid]),
     ]),
-    grid,
+  );
+
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeExplorer();
+  });
+
+  document.body.append(dialog);
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  else dialog.setAttribute("open", "");
+  closeBtn.focus();
+  return dialog;
+}
+
+export function renderPublicPhotoShowcase({ mount, onUseTemplate = null } = {}) {
+  if (!mount || typeof document === "undefined") return null;
+
+  const exploreBtn = el("button", {
+    type: "button",
+    className: "entry-button pm-explore-btn",
+    textContent: t("photoMode.exploreTemplates"),
+    onClick: () => openPhotoTemplatesExplorer({ onUseTemplate, triggerEl: exploreBtn }),
+  });
+
+  mount.replaceChildren(
+    el("div", { className: "pm-public-cta" }, [
+      el("div", { className: "pm-public-cta-copy" }, [
+        el("p", { className: "eyebrow", textContent: t("photoMode.publicEyebrow") }),
+        el("h2", { textContent: t("photoMode.publicHeading") }),
+        el("p", { textContent: t("photoMode.publicSubtitle") }),
+      ]),
+      exploreBtn,
+    ]),
   );
   return { count: PHOTO_TEMPLATES.length };
 }

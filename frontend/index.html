@@ -1842,6 +1842,18 @@
           </div>
         </div>
 
+        <div class="dashboard-bulk-bar" id="dashboard-bulk-bar" hidden>
+          <label class="dashboard-select-all">
+            <input type="checkbox" id="dashboard-select-all" />
+            <span data-i18n="dashboard.selectAll">Select all</span>
+          </label>
+          <span class="dashboard-selected-count" id="dashboard-selected-count" aria-live="polite"></span>
+          <div class="dashboard-bulk-actions">
+            <button class="editor-reset dashboard-delete" id="dashboard-delete-selected" type="button" disabled data-i18n="dashboard.deleteSelected">Delete selected</button>
+            <button class="editor-reset dashboard-delete" id="dashboard-delete-all" type="button" data-i18n="dashboard.deleteAll">Delete all</button>
+          </div>
+        </div>
+
         <div class="dashboard-list" id="dashboard-list">
           <article class="dashboard-empty">
             <h3 data-i18n="dashboard.emptyTitle">No websites yet</h3>

@@ -74,6 +74,7 @@
 }
 
 .dashboard-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   background: var(--surface-paper, #191017);
@@ -84,6 +85,91 @@
   content-visibility: auto;
   contain-intrinsic-size: 320px 360px;
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dashboard-item.is-selected {
+  border-color: rgba(201, 58, 86, 0.8);
+  box-shadow: 0 0 0 2px rgba(201, 58, 86, 0.28), var(--shadow-sm, 0 2px 10px rgba(0, 0, 0, 0.2));
+}
+
+.dashboard-select-wrap {
+  position: absolute;
+  top: 0.65rem;
+  left: 0.65rem;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.6rem;
+  background: rgba(14, 8, 12, 0.68);
+  border: 1px solid rgba(232, 196, 162, 0.34);
+  cursor: pointer;
+}
+
+.dashboard-select-wrap input[type="checkbox"] {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: #c93a56;
+  cursor: pointer;
+}
+
+.dashboard-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md, 0.9rem);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(232, 196, 162, 0.18);
+}
+
+.dashboard-bulk-bar[hidden] {
+  display: none;
+}
+
+.dashboard-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+  color: #f3e4e9;
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.dashboard-select-all input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: #c93a56;
+  cursor: pointer;
+}
+
+.dashboard-selected-count {
+  font-size: 0.85rem;
+  color: #d6c5cc;
+  margin-right: auto;
+}
+
+.dashboard-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.dashboard-bulk-actions button {
+  min-height: 40px;
+}
+
+.dashboard-bulk-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .dashboard-item:hover {

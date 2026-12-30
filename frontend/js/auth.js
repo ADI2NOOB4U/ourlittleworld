@@ -117,6 +117,84 @@ function confirmWebsiteDeletion(website) {
   });
 }
 
+function confirmBulkWebsiteDeletion(items, { deleteAll = false } = {}) {
+  const returnFocus = document.activeElement;
+  const count = items.length;
+  const confirmWord = t("dashboard.bulkDeleteConfirmWord");
+  const dialog = document.createElement("dialog");
+  dialog.className = "website-delete-dialog";
+  const heading = document.createElement("h2");
+  const warning = document.createElement("p");
+  const actions = document.createElement("div");
+  actions.className = "website-delete-dialog-actions";
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "editor-reset";
+  cancel.textContent = t("dashboard.deleteStageCancel");
+  const proceed = document.createElement("button");
+  proceed.type = "button";
+  proceed.className = "entry-button";
+  proceed.textContent = t("dashboard.deleteStageContinue");
+  const stageOne = document.createElement("div");
+  stageOne.append(heading, warning);
+  actions.append(cancel, proceed);
+  stageOne.append(actions);
+  const stageTwo = document.createElement("div");
+  stageTwo.hidden = true;
+  const prompt = document.createElement("p");
+  prompt.textContent = t("dashboard.bulkDeletePrompt", { word: confirmWord });
+  const confirmInput = document.createElement("input");
+  confirmInput.type = "text";
+  confirmInput.autocomplete = "off";
+  confirmInput.setAttribute("aria-label", t("dashboard.bulkDeletePrompt", { word: confirmWord }));
+  const secondActions = document.createElement("div");
+  secondActions.className = "website-delete-dialog-actions";
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "editor-reset";
+  back.textContent = t("dashboard.deleteStageBack");
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "dashboard-delete-confirm";
+  remove.textContent = t("dashboard.bulkDeleteFinal", { count: formatLocaleNumber(count) });
+  remove.disabled = true;
+  secondActions.append(back, remove);
+  stageTwo.append(prompt, confirmInput, secondActions);
+  dialog.append(stageOne, stageTwo);
+  document.body.append(dialog);
+  heading.textContent = t(deleteAll ? "dashboard.bulkDeleteAllTitle" : "dashboard.bulkDeleteTitle", { count: formatLocaleNumber(count) });
+  warning.textContent = t("dashboard.bulkDeleteWarning");
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (confirmed) => {
+      if (settled) return;
+      settled = true;
+      if (dialog.open) dialog.close();
+      dialog.remove();
+      returnFocus?.focus?.();
+      resolve(confirmed);
+    };
+    dialog.addEventListener("cancel", (event) => { event.preventDefault(); finish(false); });
+    cancel.addEventListener("click", () => finish(false));
+    proceed.addEventListener("click", () => {
+      stageOne.hidden = true;
+      stageTwo.hidden = false;
+      confirmInput.focus();
+    });
+    back.addEventListener("click", () => {
+      stageTwo.hidden = true;
+      stageOne.hidden = false;
+      proceed.focus();
+    });
+    confirmInput.addEventListener("input", () => {
+      remove.disabled = confirmInput.value.trim().toUpperCase() !== confirmWord.toUpperCase();
+    });
+    remove.addEventListener("click", () => finish(true));
+    dialog.showModal();
+  });
+}
+
 async function fetchCsrfToken({ force = false } = {}) {
   if (!force && csrfToken) return csrfToken;
   if (inFlightCsrfPromise) return inFlightCsrfPromise;
@@ -563,10 +641,12 @@ export function initCreatorAuth() {
   let dashboardMessageError = null;
   let dashboardMessageKey = "";
   let dashboardMessageTone = "error";
-  function setDashboardMessage(key, tone = "error", error = null) {
+  let dashboardMessageVars = null;
+  function setDashboardMessage(key, tone = "error", error = null, vars = null) {
     dashboardMessageKey = key;
     dashboardMessageTone = tone;
     dashboardMessageError = error;
+    dashboardMessageVars = vars;
     const current = dashboardList.querySelector("[data-dashboard-message]");
     current?.remove();
     const notice = document.createElement("p");
@@ -574,7 +654,7 @@ export function initCreatorAuth() {
     notice.dataset.dashboardMessage = "";
     notice.dataset.i18n = key;
     notice.setAttribute("role", tone === "error" ? "alert" : "status");
-    notice.textContent = error ? translateError(error, key) : t(key);
+    notice.textContent = error ? translateError(error, key) : (vars ? t(key, vars) : t(key));
     dashboardList.prepend(notice);
   }
 
@@ -584,7 +664,7 @@ export function initCreatorAuth() {
     notice.className = `dashboard-message is-${dashboardMessageTone}`;
     notice.textContent = dashboardMessageError
       ? translateError(dashboardMessageError, dashboardMessageKey)
-      : t(dashboardMessageKey);
+      : (dashboardMessageVars ? t(dashboardMessageKey, dashboardMessageVars) : t(dashboardMessageKey));
   }
 
   function listCreatorDrafts(session) {
@@ -699,7 +779,14 @@ export function initCreatorAuth() {
 
       dashboardList.replaceChildren();
 
+      const bulkBar = document.querySelector("#dashboard-bulk-bar");
+      const selectAllCheckbox = document.querySelector("#dashboard-select-all");
+      const selectedCountEl = document.querySelector("#dashboard-selected-count");
+      const deleteSelectedBtn = document.querySelector("#dashboard-delete-selected");
+      const deleteAllBtn = document.querySelector("#dashboard-delete-all");
+
       if (!uniqueWebsites.length) {
+        if (bulkBar) bulkBar.hidden = true;
         const empty = document.createElement("article");
         empty.className = "dashboard-empty";
         empty.innerHTML = `<h3 data-i18n="dashboard.emptyTitle">${t("dashboard.emptyTitle")}</h3><p data-i18n="dashboard.emptyDraftCopy">${t("dashboard.emptyDraftCopy")}</p>`;
@@ -708,9 +795,120 @@ export function initCreatorAuth() {
         return;
       }
 
+      const selectedKeys = new Set();
+      const websiteKey = (site) => site.localDraftKey || site.id;
+      const syncBulkBar = () => {
+        if (!bulkBar) return;
+        const total = uniqueWebsites.length;
+        const count = selectedKeys.size;
+        bulkBar.hidden = total === 0;
+        if (selectAllCheckbox) {
+          selectAllCheckbox.checked = count > 0 && count === total;
+          selectAllCheckbox.indeterminate = count > 0 && count < total;
+        }
+        if (selectedCountEl) {
+          selectedCountEl.textContent = count > 0
+            ? t("dashboard.selectedCount", { count: formatLocaleNumber(count) })
+            : "";
+        }
+        if (deleteSelectedBtn) deleteSelectedBtn.disabled = count === 0;
+        if (deleteAllBtn) deleteAllBtn.disabled = total === 0;
+      };
+      const runBulkDelete = async (items, { deleteAll = false } = {}) => {
+        if (!items.length) return;
+        if (!await confirmBulkWebsiteDeletion(items, { deleteAll })) return;
+        const triggerBtn = deleteAll ? deleteAllBtn : deleteSelectedBtn;
+        const originalLabel = triggerBtn ? triggerBtn.textContent : "";
+        if (deleteSelectedBtn) deleteSelectedBtn.disabled = true;
+        if (deleteAllBtn) deleteAllBtn.disabled = true;
+        if (selectAllCheckbox) selectAllCheckbox.disabled = true;
+        let deleted = 0;
+        let failed = 0;
+        for (let i = 0; i < items.length; i += 1) {
+          const site = items[i];
+          if (triggerBtn) {
+            triggerBtn.textContent = t("dashboard.bulkDeleteWorking", {
+              done: formatLocaleNumber(i + 1),
+              total: formatLocaleNumber(items.length),
+            });
+          }
+          try {
+            if (site.localDraftKey) {
+              if (site.id) await deleteWebsiteMedia(site.id);
+              deleteDraftFromStorage(site.localDraftKey);
+            } else {
+              await apiRequest(`/api/websites/${site.id}`, { method: "DELETE" });
+            }
+            deleted += 1;
+          } catch {
+            failed += 1;
+          }
+        }
+        if (triggerBtn) triggerBtn.textContent = originalLabel;
+        if (selectAllCheckbox) selectAllCheckbox.disabled = false;
+        await openDashboard();
+        if (failed > 0) {
+          setDashboardMessage("dashboard.bulkDeletePartial", "error", null, {
+            deleted: formatLocaleNumber(deleted),
+            total: formatLocaleNumber(items.length),
+            failed: formatLocaleNumber(failed),
+          });
+        } else {
+          setDashboardMessage("dashboard.bulkDeleteSuccess", "success", null, {
+            count: formatLocaleNumber(deleted),
+          });
+        }
+      };
+
+      if (selectAllCheckbox) {
+        selectAllCheckbox.checked = false;
+        selectAllCheckbox.indeterminate = false;
+        selectAllCheckbox.disabled = false;
+        selectAllCheckbox.onchange = () => {
+          selectedKeys.clear();
+          const checked = selectAllCheckbox.checked;
+          dashboardList.querySelectorAll(".dashboard-item").forEach((node) => {
+            const box = node.querySelector(".dashboard-select-input");
+            if (box) box.checked = checked;
+            node.classList.toggle("is-selected", checked);
+          });
+          if (checked) {
+            uniqueWebsites.forEach((site) => selectedKeys.add(websiteKey(site)));
+          }
+          syncBulkBar();
+        };
+      }
+      if (deleteSelectedBtn) {
+        deleteSelectedBtn.onclick = () => {
+          const items = uniqueWebsites.filter((site) => selectedKeys.has(websiteKey(site)));
+          runBulkDelete(items, { deleteAll: false });
+        };
+      }
+      if (deleteAllBtn) {
+        deleteAllBtn.onclick = () => {
+          runBulkDelete([...uniqueWebsites], { deleteAll: true });
+        };
+      }
+      syncBulkBar();
+
       for (const website of uniqueWebsites) {
         const card = document.createElement("article");
         card.className = "dashboard-item";
+
+        const selectWrap = document.createElement("label");
+        selectWrap.className = "dashboard-select-wrap";
+        const selectBox = document.createElement("input");
+        selectBox.type = "checkbox";
+        selectBox.className = "dashboard-select-input";
+        selectBox.setAttribute("aria-label", t("dashboard.selectWebsite", { title: website.title || t("dashboard.untitled") }));
+        selectBox.addEventListener("change", () => {
+          const key = websiteKey(website);
+          if (selectBox.checked) selectedKeys.add(key);
+          else selectedKeys.delete(key);
+          card.classList.toggle("is-selected", selectBox.checked);
+          syncBulkBar();
+        });
+        selectWrap.append(selectBox);
 
         const thumb = document.createElement("div");
         thumb.className = "dashboard-item-thumb";
@@ -976,7 +1174,7 @@ export function initCreatorAuth() {
 
         if (website.deletion_state === "pending") actions.append(remove);
         else actions.append(edit, copy, remove, moreWrap);
-        card.append(thumb, meta, actions);
+        card.append(selectWrap, thumb, meta, actions);
         dashboardList.append(card);
       }
 
