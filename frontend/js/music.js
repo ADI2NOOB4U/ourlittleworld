@@ -182,14 +182,129 @@ async function startPlayback(trackTitle = "") {
   updateControls();
 }
 
+const BUILTIN_DEFAULT_TRACK_ID = "__olw-default-entry__";
+let builtinDefaultAudioUrl = "";
+let userPausedExplicitly = false;
+let pendingTrackId = "";
+let crossfadeSeq = 0;
+const prewarmedUrls = new Map();
+
+function trackCacheKey(track) {
+  if (!track || track.isBuiltInDefault) return "";
+  return `${track.id || ""}|${track.mediaId || ""}|${track.src || ""}`;
+}
+
+function getBuiltinDefaultAudioUrl() {
+  if (builtinDefaultAudioUrl) return builtinDefaultAudioUrl;
+  if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+    return "";
+  }
+  const sampleRate = 22050;
+  const barSec = 3.2;
+  const bars = [
+    { bass: 174.61, notes: [261.63, 329.63, 440.0, 523.25, 440.0, 329.63, 392.0, 329.63] },
+    { bass: 164.81, notes: [246.94, 293.66, 392.0, 493.88, 392.0, 293.66, 329.63, 293.66] },
+    { bass: 220.0, notes: [329.63, 392.0, 493.88, 523.25, 493.88, 392.0, 440.0, 329.63] },
+    { bass: 196.0, notes: [261.63, 329.63, 392.0, 493.88, 440.0, 392.0, 329.63, 293.66] },
+  ];
+  const durationSec = bars.length * barSec;
+  const totalSamples = Math.round(sampleRate * durationSec);
+  const mix = new Float32Array(totalSamples);
+
+  const addTone = (startSec, freq, durSec, amp, decay) => {
+    const startSample = Math.floor(startSec * sampleRate);
+    const lenSamples = Math.floor(durSec * sampleRate);
+    const attackSamples = Math.max(1, Math.floor(0.028 * sampleRate));
+    for (let i = 0; i < lenSamples; i += 1) {
+      const tSec = i / sampleRate;
+      const attack = i < attackSamples ? i / attackSamples : 1;
+      const env = attack * Math.exp(-tSec * decay) * (1 - i / lenSamples);
+      const omega = 2 * Math.PI * freq * tSec;
+      const tone = Math.sin(omega) + 0.16 * Math.sin(omega * 2) * Math.exp(-tSec * 2.5);
+      mix[(startSample + i) % totalSamples] += tone * amp * env;
+    }
+  };
+
+  bars.forEach((bar, barIdx) => {
+    const barStart = barIdx * barSec;
+    addTone(barStart, bar.bass, 3.1, 0.24, 0.85);
+    bar.notes.forEach((freq, stepIdx) => {
+      addTone(barStart + stepIdx * 0.4, freq, 2.2, 0.2, 1.85);
+    });
+  });
+
+  let peak = 0;
+  for (let i = 0; i < totalSamples; i += 1) {
+    const abs = Math.abs(mix[i]);
+    if (abs > peak) peak = abs;
+  }
+  const gain = peak > 0 ? 0.24 / peak : 1;
+
+  const buffer = new ArrayBuffer(44 + totalSamples * 2);
+  const view = new DataView(buffer);
+  const writeStr = (offset, str) => {
+    for (let i = 0; i < str.length; i += 1) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + totalSamples * 2, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, totalSamples * 2, true);
+  for (let i = 0; i < totalSamples; i += 1) {
+    const clamped = Math.max(-1, Math.min(1, mix[i] * gain));
+    view.setInt16(44 + i * 2, Math.round(clamped * 32767), true);
+  }
+  builtinDefaultAudioUrl = URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }));
+  return builtinDefaultAudioUrl;
+}
+
+function getBuiltinDefaultTrack() {
+  return {
+    id: BUILTIN_DEFAULT_TRACK_ID,
+    title: t("recipient.soundtrack"),
+    src: "",
+    isBuiltInDefault: true,
+  };
+}
+
+function hasTrackSource(track) {
+  return Boolean(track && (track.isBuiltInDefault || track.mediaId || (track.src && String(track.src).trim())));
+}
+
+function findPlayableTrackForRoute(route, fallbackTabId = null) {
+  if (playlistConfig?.enabled === false) return null;
+  const raw = findTrackForRoute(route, fallbackTabId);
+  const base = hasTrackSource(raw) ? raw : null;
+  if (route === "entry") {
+    if (base && !isEmbedTrack(base)) return base;
+    return getBuiltinDefaultTrack();
+  }
+  if (base) return base;
+  if (activeTrackId === BUILTIN_DEFAULT_TRACK_ID && (shouldPlay || (audio && !audio.paused && !audio.ended))) {
+    return getBuiltinDefaultTrack();
+  }
+  return null;
+}
+
 function stopForMissingTrack(message = t("recipient.soundtrack"), embedInfo = null) {
   ++transitionId;
+  ++crossfadeSeq;
+  pendingTrackId = "";
   shouldPlay = false;
   currentSrc = "";
   activeTrackId = embedInfo?.trackId || "";
   activeEmbedInfo = embedInfo;
   if (audio) {
     audio.pause();
+    audio.loop = false;
     audio.removeAttribute("src");
     audio.load();
     audio.volume = 1;
@@ -206,39 +321,77 @@ async function loadAndCrossfade(track, { forcePlay = false } = {}) {
     return;
   }
   activeEmbedInfo = null;
-  const destinationSrc = await resolveTrackSource(track);
+  const cacheKey = trackCacheKey(track);
+  let destinationSrc = "";
+  if (track?.isBuiltInDefault) {
+    destinationSrc = getBuiltinDefaultAudioUrl();
+  } else if (cacheKey && prewarmedUrls.has(cacheKey)) {
+    destinationSrc = prewarmedUrls.get(cacheKey);
+  } else {
+    const resolvedSeq = crossfadeSeq;
+    destinationSrc = await resolveTrackSource(track);
+    if (resolvedSeq !== crossfadeSeq) return;
+    if (cacheKey && destinationSrc) prewarmedUrls.set(cacheKey, destinationSrc);
+  }
   if (!destinationSrc) {
     stopForMissingTrack();
     return;
   }
 
+  const useLoop = Boolean(track?.isBuiltInDefault);
   if (currentSrc === destinationSrc) {
     activeTrackId = track.id || activeTrackId;
+    audio.loop = useLoop;
     if (track.title) currentTrackTitle = track.title;
-    if (forcePlay || shouldPlay) await startPlayback(currentTrackTitle || t("recipient.music"));
-    else updateControls();
+    if (forcePlay || shouldPlay) {
+      if (!audio.paused && !audio.ended) {
+        userPausedExplicitly = false;
+        setStatus(currentTrackTitle || t("recipient.music"), "playing");
+        updateControls();
+      } else {
+        await startPlayback(currentTrackTitle || t("recipient.music"));
+      }
+    } else {
+      updateControls();
+    }
     return;
   }
 
-  const wasPlaying = forcePlay || shouldPlay || !audio.paused;
+  const mySeq = ++crossfadeSeq;
+  const isCurrentlyPlaying = Boolean(currentSrc && !audio.paused && !audio.ended);
+  const wasPlaying = forcePlay || shouldPlay || isCurrentlyPlaying;
+  pendingTrackId = track.id || "";
   activeTrackId = track.id || "";
   currentTrackTitle = track.title || "";
+  let destinationApplied = false;
 
-  fadeVolume(audio.volume, 0, CROSSFADE_MS, () => {
+  const applyDestination = () => {
+    if (destinationApplied || mySeq !== crossfadeSeq) return;
+    destinationApplied = true;
+    pendingTrackId = "";
     audio.pause();
+    audio.loop = useLoop;
     audio.src = destinationSrc;
-    audio.preload = "none";
+    audio.preload = wasPlaying ? "auto" : "none";
     currentSrc = destinationSrc;
 
     const beginDestination = () => {
-      audio.volume = 0;
+      if (mySeq !== crossfadeSeq) return;
       if (wasPlaying) {
         shouldPlay = true;
+        audio.volume = isCurrentlyPlaying ? 0 : userVolume;
         audio.play().then(() => {
-          fadeVolume(0, userVolume, CROSSFADE_MS);
+          if (mySeq !== crossfadeSeq) return;
+          userPausedExplicitly = false;
+          if (isCurrentlyPlaying) {
+            fadeVolume(0, userVolume, CROSSFADE_MS);
+          } else {
+            audio.volume = userVolume;
+          }
           setStatus(currentTrackTitle || t("recipient.music"), "playing");
           updateControls();
         }).catch(() => {
+          if (mySeq !== crossfadeSeq) return;
           shouldPlay = false;
           audio.volume = userVolume;
           setStatus(t("recipient.selectPlay"), "paused");
@@ -253,12 +406,23 @@ async function loadAndCrossfade(track, { forcePlay = false } = {}) {
 
     if (wasPlaying) {
       setStatus(t("recipient.loading"), "loading");
-      audio.addEventListener("canplay", beginDestination, { once: true });
-      audio.load();
+      if (!isCurrentlyPlaying || useLoop) {
+        beginDestination();
+      } else {
+        audio.addEventListener("canplay", beginDestination, { once: true });
+        audio.load();
+      }
     } else {
       beginDestination();
     }
-  });
+  };
+
+  if (isCurrentlyPlaying && audio.volume > 0.02) {
+    fadeVolume(audio.volume, 0, CROSSFADE_MS, applyDestination);
+    setTimeout(applyDestination, CROSSFADE_MS + 80);
+  } else {
+    applyDestination();
+  }
 }
 
 export function setMusicTab(tabId, fallbackTabId = null) {
@@ -276,9 +440,17 @@ export function setMusicTab(tabId, fallbackTabId = null) {
     activeTab = tabId || fallbackTabId || activeTab;
     return;
   }
-  const candidate = findTrackForRoute(tabId, fallbackTabId);
+  const candidate = findPlayableTrackForRoute(tabId, fallbackTabId);
   if (!candidate) return;
-  activeTab = tabId || fallbackTabId || activeTab;
+  const nextTab = tabId || fallbackTabId || activeTab;
+  if (pendingTrackId && candidate.id && pendingTrackId === candidate.id && activeTab === nextTab) {
+    return;
+  }
+  activeTab = nextTab;
+  if (candidate.isBuiltInDefault && currentSrc && activeTrackId === BUILTIN_DEFAULT_TRACK_ID && audio && !audio.paused && !audio.ended) {
+    updateControls();
+    return;
+  }
   loadAndCrossfade(candidate);
 }
 
@@ -336,6 +508,8 @@ export function stopPreview() {
 export function pauseMusicForEmbed() {
   if (!audio) return;
   ++transitionId;
+  ++crossfadeSeq;
+  pendingTrackId = "";
   shouldPlay = false;
   audio.pause();
   audio.volume = userVolume;
@@ -348,6 +522,7 @@ export function getPlaybackState() {
     state: playbackState,
     trackId: activeTrackId,
     isPlaying: Boolean(audio && !audio.paused && !audio.ended),
+    manuallyPaused: userPausedExplicitly,
     muted: Boolean(audio?.muted),
     volume: audio ? audio.volume : 1,
     currentTime: audio ? audio.currentTime : 0,
@@ -408,6 +583,7 @@ export function getTracksForPage(route, fallbackTabId = null) {
 export async function playNext() {
   const list = getTracksForPage(activeTab);
   if (!list.length) return;
+  userPausedExplicitly = false;
   const idx = list.findIndex((t) => t.id === activeTrackId);
   const next = list[(idx + 1) % list.length];
   await loadAndCrossfade(next, { forcePlay: true });
@@ -416,17 +592,38 @@ export async function playNext() {
 export async function playPrev() {
   const list = getTracksForPage(activeTab);
   if (!list.length) return;
+  userPausedExplicitly = false;
   const idx = list.findIndex((t) => t.id === activeTrackId);
   const prev = list[(idx - 1 + list.length) % list.length];
   await loadAndCrossfade(prev, { forcePlay: true });
 }
 
-export async function startMusic() {
-  const track = findTrackForRoute(activeTab);
+export async function preloadMusicForRoute(route = activeTab, fallbackTabId = null) {
+  if (playlistConfig?.enabled === false) return;
+  const track = findPlayableTrackForRoute(route || activeTab, fallbackTabId);
+  if (!track) return;
+  if (track.isBuiltInDefault) {
+    getBuiltinDefaultAudioUrl();
+    return;
+  }
+  const key = trackCacheKey(track);
+  if (!key || prewarmedUrls.has(key)) return;
+  const src = await resolveTrackSource(track);
+  if (src) prewarmedUrls.set(key, src);
+}
+
+export async function startMusic(route = activeTab, fallbackTabId = null) {
+  if (playlistConfig?.enabled === false) {
+    stopForMissingTrack(t("recipient.musicDisabled"));
+    return;
+  }
+  activeTab = route || fallbackTabId || activeTab;
+  const track = findPlayableTrackForRoute(activeTab, fallbackTabId);
   if (!track) {
     setStatus(t("recipient.noSongsYet"), "idle");
     return;
   }
+  userPausedExplicitly = false;
   shouldPlay = true;
   await loadAndCrossfade(track, { forcePlay: true });
 }
@@ -478,15 +675,19 @@ export function initMusic(trackConfig = defaultTracks, initialPlaylist = null) {
 
   playButton?.addEventListener("click", () => {
     if (audio.paused || audio.ended) {
+      userPausedExplicitly = false;
       if (currentSrc) {
         startPlayback(currentTrackTitle || t("recipient.music"));
       } else {
-        const track = findTrackForRoute(activeTab);
+        const track = findPlayableTrackForRoute(activeTab, activeTab === "entry" ? "home" : null);
         if (track) loadAndCrossfade(track, { forcePlay: true });
         else setStatus(t("recipient.noTrackConfigured"), "idle");
       }
     } else {
       ++transitionId;
+      ++crossfadeSeq;
+      pendingTrackId = "";
+      userPausedExplicitly = true;
       shouldPlay = false;
       audio.pause();
       audio.volume = userVolume;
@@ -525,8 +726,8 @@ export function initMusic(trackConfig = defaultTracks, initialPlaylist = null) {
       pauseMusicForEmbed();
       return;
     }
-    if (!playlistConfig?.autoplay) return;
-    const track = findTrackForRoute(activeTab);
+    if (!playlistConfig?.autoplay || userPausedExplicitly || shouldPlay || (audio && !audio.paused && !audio.ended)) return;
+    const track = findPlayableTrackForRoute(activeTab);
     if (track) {
       shouldPlay = true;
       loadAndCrossfade(track, { forcePlay: true });

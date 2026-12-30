@@ -263,7 +263,10 @@ function buildLockedPublicConfig(cleanConfig, hint = '', guestAccess = { enabled
     guestAccess: publicGuestPayload(guestAccess),
     theme: cleanConfig?.theme || { preset: 'deep-wine' },
     appearance: cleanConfig?.appearance || { preset: 'deep-wine' },
-    features: { entryLock: true },
+    features: {
+      entryLock: true,
+      music: cleanConfig?.features?.music !== false && cleanConfig?.playlist?.enabled !== false,
+    },
   };
 }
 

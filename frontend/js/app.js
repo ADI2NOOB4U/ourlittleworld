@@ -5,6 +5,8 @@ import {
   setMusicTab,
   setPlaylistConfig,
   startMusic,
+  preloadMusicForRoute,
+  getPlaybackState,
   previewTrack,
   playNext,
   playPrev,
@@ -1130,6 +1132,7 @@ function renderWebsite() {
         guestCopyBtn.addEventListener("click", async () => {
           const code = guestCodeEl.textContent.trim();
           if (!code) return;
+          startEntryDefaultMusic();
           try {
             if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable.");
             await navigator.clipboard.writeText(code);
@@ -1515,6 +1518,14 @@ try {
   entered = false;
 }
 
+function startEntryDefaultMusic() {
+  if (entered || !entryFlow || entryFlow.hidden) return;
+  if (config.features?.music === false || config.playlist?.enabled === false) return;
+  const playback = getPlaybackState();
+  if (playback.manuallyPaused || playback.isPlaying || playback.state === "loading") return;
+  startMusic("entry", "home");
+}
+
 function lockEntry() {
   entered = false;
   appShell.classList.add("entry-locked");
@@ -1523,6 +1534,9 @@ function lockEntry() {
   passwordForm.hidden = true;
   errorMessage.textContent = "";
   passwordInput.value = "";
+  if (config.features?.music !== false && config.playlist?.enabled !== false) {
+    preloadMusicForRoute("entry", "home");
+  }
   window.history.replaceState({ tab: "home" }, "", "#home");
   beginButton?.focus();
 }
@@ -1617,6 +1631,9 @@ function refreshEntryState({ showPlatformClose = false } = {}) {
 }
 
 initMusic(config.tracks, config.playlist);
+if (!publicUnavailable && !inLandingMode && config.features?.music !== false && config.playlist?.enabled !== false) {
+  preloadMusicForRoute("entry", "home");
+}
 const i18nScope = isPublishedView && (config.id || draftKey) ? (config.id || draftKey) : "global";
 initI18n({ scope: i18nScope, defaultLanguage: config.defaultLanguage || "en" });
 if (!isPublishedView) {
@@ -1713,10 +1730,20 @@ beginButton.addEventListener("click", () => {
   prepareEntryPassword(beginButton);
   welcome.hidden = true;
   passwordForm.hidden = false;
-  setMusicTab("entry", "home");
-  startMusic();
+  startEntryDefaultMusic();
   passwordInput.focus();
 });
+
+const handlePasscodeEntryStart = (event) => {
+  if (event?.type === "keydown") {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (["Tab", "Shift", "Control", "Alt", "Meta", "Escape", "CapsLock"].includes(event.key)) return;
+  }
+  startEntryDefaultMusic();
+};
+passwordInput?.addEventListener("pointerdown", handlePasscodeEntryStart);
+passwordInput?.addEventListener("keydown", handlePasscodeEntryStart);
+passwordInput?.addEventListener("input", handlePasscodeEntryStart);
 
 const entryTurnstile = createTurnstileWidget(document.querySelector("#entry-turnstile"));
 if (publicCaptchaRequired) {
@@ -2044,6 +2071,7 @@ if (editorMode) trackEvent("creator_returned");
 const entryAnswerToggle = document.querySelector("#entry-answer-toggle");
 if (entryAnswerToggle && passwordInput) {
   entryAnswerToggle.addEventListener("click", () => {
+    startEntryDefaultMusic();
     const showing = passwordInput.type === "text";
     passwordInput.type = showing ? "password" : "text";
     entryAnswerToggle.textContent = t(showing ? "recipient.revealSecret" : "recipient.hideSecret");
