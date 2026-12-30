@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -20,29 +24,57 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
-      - name: Install backend dependencies
-        working-directory: backend
-        run: npm ci
+      - name: Syntax and static security checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' js_files < <(find frontend backend/src scripts worker -type f \( -name '*.js' -o -name '*.mjs' \) -print0)
+          echo "Checking syntax for ${#js_files[@]} JS/MJS files..."
+          for f in "${js_files[@]}"; do
+            node --check "$f"
+          done
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import path from "node:path";
+            const htmlFiles = fs.readdirSync("frontend").filter((f) => f.endsWith(".html"));
+            for (const file of htmlFiles) {
+              const html = fs.readFileSync(path.join("frontend", file), "utf8");
+              if (/<img[^>]*\ssrc=""/i.test(html)) throw new Error(`Empty img src="" in ${file}`);
+              for (const tag of html.match(/<a\b[^>]*target="_blank"[^>]*>/gi) || []) {
+                if (!/\brel="[^"]*\bnoopener\b/i.test(tag)) throw new Error(`target="_blank" missing noopener in ${file}`);
+              }
+              if (/\son(?:click|load|error|change|submit)=/i.test(html)) throw new Error(`Inline event handler in ${file}`);
+            }
+            console.log(`Static HTML security checks passed (${htmlFiles.length} files).`);
+          '
 
-      - name: Install Playwright Chromium for browser tests
-        working-directory: backend
-        run: npx playwright install --with-deps chromium
-
-      - name: Run unit & security tests
-        working-directory: backend
-        run: npm test
+      - name: Run frontend tests
+        run: node --test frontend/tests/*.test.js
 
       - name: Build production frontend
         run: node scripts/build-dist.mjs
 
-      - name: Syntax check key JS modules
-        run: |
-          node --check frontend/js/app.js
-          node --check frontend/js/auth.js
-          node --check frontend/js/editor.js
-          node --check frontend/js/editor/panels/animations.js
-          node --check frontend/js/editor/panels/just-us.js
-          node --check frontend/js/just-us.js
-          node --check frontend/js/cinematic-effects.js
-          node --check frontend/js/turnstile.js
-          node --check worker/worker.mjs
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Cache Playwright Chromium headless shell
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-shell-${{ hashFiles('backend/package-lock.json') }}
+
+      - name: Install Playwright Chromium shell (cold cache)
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        working-directory: backend
+        run: npx playwright install --only-shell --with-deps chromium
+
+      - name: Install Playwright system dependencies (warm cache)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        working-directory: backend
+        run: npx playwright install-deps chromium
+
+      - name: Run backend unit & security tests
+        working-directory: backend
+        run: npm test
