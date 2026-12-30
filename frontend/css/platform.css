@@ -1667,19 +1667,25 @@
     min-height: 3rem;
   }
   .lp-template-grid {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    gap: var(--space-3);
-    padding-bottom: var(--space-2);
-    scrollbar-width: none;
-  }
-  .lp-template-grid::-webkit-scrollbar {
-    display: none;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+    overflow-x: visible;
+    padding-bottom: 0;
   }
   .lp-template-grid .template-card {
-    flex: 0 0 84%;
-    scroll-snap-align: center;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .lp-template-grid .template-card-actions {
+    flex-wrap: wrap;
+  }
+  .lp-template-grid .template-card-actions button {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+    text-align: center;
   }
 }
 

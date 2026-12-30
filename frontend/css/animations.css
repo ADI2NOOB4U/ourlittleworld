@@ -194,7 +194,11 @@ select:focus-visible {
   display: grid;
   justify-items: center;
   gap: var(--space-4);
-  padding: var(--space-6) var(--space-4);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--space-5) var(--space-2);
   animation: fade-rise 520ms var(--ease-cinematic) both;
 }
 
@@ -239,7 +243,8 @@ select:focus-visible {
 
 .physical-envelope {
   position: relative;
-  width: min(88vw, 25rem);
+  width: min(100%, 25rem);
+  max-width: 100%;
   margin: var(--space-4) auto;
 }
 

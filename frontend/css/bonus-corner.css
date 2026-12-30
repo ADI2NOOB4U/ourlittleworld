@@ -280,15 +280,17 @@
     grid-template-columns: 1fr;
   }
   .bc-tabs {
-    justify-content: flex-start;
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    justify-content: center;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 0.45rem;
     padding-bottom: 0.25rem;
-    -webkit-overflow-scrolling: touch;
   }
   .bc-tab {
-    flex: 0 0 auto;
-    min-height: 44px;
+    flex: 0 1 auto;
+    min-height: 40px;
+    white-space: normal;
+    text-align: center;
   }
   .bc-btn-primary,
   .bc-mini-btn,
