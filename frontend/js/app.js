@@ -639,9 +639,13 @@ function renderMemoriesGallery() {
     const safeItemUrl = item.url ? sanitizeSafeImageUrl(item.url) : "";
     if (safeItemUrl) img.src = safeItemUrl;
     else if (preferredId) {
-      getMediaUrl(preferredId).then((url) => {
-        if (url) {
-          img.src = url;
+      getMediaUrl(preferredId).then(async (url) => {
+        let resolved = url;
+        if (!resolved && item.originalMediaId && item.originalMediaId !== preferredId) {
+          resolved = await getMediaUrl(item.originalMediaId);
+        }
+        if (resolved) {
+          img.src = resolved;
         } else {
           imgWrap.classList.remove("is-loading");
           imgWrap.classList.add("is-missing");
@@ -652,7 +656,16 @@ function renderMemoriesGallery() {
     } else {
       imgWrap.classList.remove("is-loading");
     }
-    img.addEventListener("error", () => {
+    let triedOriginal = false;
+    img.addEventListener("error", async () => {
+      if (!triedOriginal && item.originalMediaId && item.originalMediaId !== preferredId) {
+        triedOriginal = true;
+        const fallback = await getMediaUrl(item.originalMediaId).catch(() => "");
+        if (fallback) {
+          img.src = fallback;
+          return;
+        }
+      }
       imgWrap.classList.remove("is-loading");
       imgWrap.classList.add("is-missing");
       img.remove();
@@ -1753,9 +1766,9 @@ passwordForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  if (!config.password.enabled) {
+  if (!config.password.enabled || (websiteId && !isPublishedView)) {
     unlockEntry();
-  } else if (passwordInput.value.trim().toLowerCase() === (config.password.placeholder || "").toLowerCase()) {
+  } else if (config.password.placeholder && passwordInput.value.trim().toLowerCase() === config.password.placeholder.toLowerCase()) {
     unlockEntry();
   } else {
     errorMessage.textContent = localizedDefault(

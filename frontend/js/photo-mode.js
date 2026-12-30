@@ -767,7 +767,12 @@ export function createPhotoModeEditorSection({
       button.addEventListener("click", () => input.click());
       input.addEventListener("change", async () => {
         const file = input.files?.[0];
-        if (!file || !websiteId || !uploadImage) return;
+        if (!file) return;
+        if (!websiteId || !uploadImage) {
+          statusEl.textContent = "Open or save a cloud website from your dashboard before uploading photos.";
+          input.value = "";
+          return;
+        }
         button.disabled = true;
         statusEl.textContent = t("photoMode.editor.uploading", { label: slotLabel });
         try {

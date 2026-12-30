@@ -159,6 +159,9 @@ async function encodeWebpVariant(bitmap, sourceName, maxDim, quality) {
 }
 
 async function uploadRawMedia(websiteId, file, kind, extraMeta = {}) {
+  if (!websiteId) {
+    throw new Error("Open or save a cloud website from your dashboard before uploading media.");
+  }
   const dataBase64 = await fileToBase64(file);
   const result = await mediaApiRequest(`/api/websites/${encodeURIComponent(websiteId)}/media`, {
     method: "POST",
@@ -170,14 +173,17 @@ async function uploadRawMedia(websiteId, file, kind, extraMeta = {}) {
     }),
   });
   const id = result.media.id;
-  const url = `${API_BASE}/api/media/${encodeURIComponent(id)}`;
-  objectUrlCache.set(id, url);
+  const fallbackUrl = `${API_BASE}/api/media/${encodeURIComponent(id)}`;
+  const localBlobUrl = (typeof URL !== "undefined" && typeof URL.createObjectURL === "function" && file instanceof Blob)
+    ? URL.createObjectURL(file)
+    : fallbackUrl;
+  objectUrlCache.set(id, localBlobUrl);
   return {
     id,
     name: result.media.name,
     mimeType: result.media.mimeType,
     size: result.media.size,
-    url,
+    url: localBlobUrl,
   };
 }
 
@@ -290,8 +296,15 @@ export async function putVoiceNoteMedia(websiteId, fileOrBlob, filename = "") {
 }
 
 export async function putImageWithVariants(websiteId, file, onProgress = null) {
+  if (!websiteId) {
+    throw new Error("Open or save a cloud website from your dashboard before uploading photos.");
+  }
+  onProgress?.("Preparing image…");
+  const preparedFile = file.size > 2 * 1024 * 1024
+    ? await compressImageFile(file, { maxDim: 2048, quality: 0.88 })
+    : file;
   onProgress?.("Uploading original…");
-  const original = await uploadRawMedia(websiteId, file, "image");
+  const original = await uploadRawMedia(websiteId, preparedFile, "image");
   const variants = { thumb: original.id, tablet: original.id, desktop: original.id };
   let primaryId = original.id;
   let primaryMime = original.mimeType;
@@ -527,7 +540,9 @@ export async function duplicateWebsiteMedia(sourceWebsiteId, targetWebsiteId) {
 export function isValidImageFile(file) {
   if (!file) return { valid: false, error: "No file selected." };
   const allowed = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
-  if (!allowed.includes(file.type)) {
+  const type = String(file.type || "").trim().toLowerCase();
+  const hasValidExt = /\.(jpe?g|png|webp)$/i.test(file.name || "");
+  if ((type && !allowed.includes(type)) || (!type && !hasValidExt)) {
     return { valid: false, error: "Please choose a JPG, PNG, or WEBP image." };
   }
   const maxBytes = 10 * 1024 * 1024;

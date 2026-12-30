@@ -813,16 +813,20 @@ export function initEditor({
             photoStatus.textContent = check.error;
             return;
           }
+          activeUploads += 1;
           try {
             photoStatus.textContent = t("editor.processingImage");
             const saved = await putMedia(config.id, file, "image");
             entry.photoId = saved.id;
             entry.photoUrl = "";
+            story.enabled = true;
             photoStatus.textContent = `Uploaded: ${saved.name}`;
             scheduleUpdate({ immediateSave: true });
             renderStudio();
           } catch (err) {
             photoStatus.textContent = err.message || "Could not save photo.";
+          } finally {
+            activeUploads = Math.max(0, activeUploads - 1);
           }
         });
 
@@ -915,32 +919,38 @@ export function initEditor({
       if (!files.length) return;
       let added = 0;
       const errors = [];
-      for (let i = 0; i < files.length; i += 1) {
-        const file = files[i];
-        const check = isValidImageFile(file);
-        if (!check.valid) {
-          errors.push(`${file.name}: ${check.error}`);
-          continue;
+      activeUploads += 1;
+      try {
+        for (let i = 0; i < files.length; i += 1) {
+          const file = files[i];
+          const check = isValidImageFile(file);
+          if (!check.valid) {
+            errors.push(`${file.name}: ${check.error}`);
+            continue;
+          }
+          try {
+            const saved = await putImageWithVariants(config.id, file, (step) => {
+              uploadMsg.textContent = `(${i + 1}/${files.length}) ${file.name}: ${step}`;
+            });
+            memories.items.push({
+              id: makeId("mem"),
+              title: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
+              caption: "",
+              date: "",
+              mediaId: saved.id,
+              originalMediaId: saved.originalMediaId,
+              variants: saved.variants,
+              url: "",
+              mimeType: saved.mimeType,
+            });
+            config.features.memories = true;
+            added += 1;
+          } catch (err) {
+            errors.push(`${file.name}: ${err.message || "Upload failed."}`);
+          }
         }
-        try {
-          const saved = await putImageWithVariants(config.id, file, (step) => {
-            uploadMsg.textContent = `(${i + 1}/${files.length}) ${file.name}: ${step}`;
-          });
-          memories.items.push({
-            id: makeId("mem"),
-            title: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
-            caption: "",
-            date: "",
-            mediaId: saved.id,
-            originalMediaId: saved.originalMediaId,
-            variants: saved.variants,
-            url: "",
-            mimeType: saved.mimeType,
-          });
-          added += 1;
-        } catch (err) {
-          errors.push(`${file.name}: ${err.message || "Upload failed."}`);
-        }
+      } finally {
+        activeUploads = Math.max(0, activeUploads - 1);
       }
       fileInput.value = "";
       if (added) scheduleUpdate({ immediateSave: true });
@@ -961,7 +971,14 @@ export function initEditor({
         const previewId = getPreferredVariantId(item, "thumb");
         if (item.url) thumb.src = item.url;
         else if (previewId) {
-          getMediaUrl(previewId).then((url) => { if (url) thumb.src = url; });
+          getMediaUrl(previewId).then(async (url) => {
+            if (url) {
+              thumb.src = url;
+            } else if (item.originalMediaId && item.originalMediaId !== previewId) {
+              const fallback = await getMediaUrl(item.originalMediaId);
+              if (fallback) thumb.src = fallback;
+            }
+          });
         }
 
         const replaceInput = el("input", {
@@ -979,6 +996,7 @@ export function initEditor({
             replaceInput.value = "";
             return;
           }
+          activeUploads += 1;
           try {
             const oldIds = new Set([
               item.mediaId,
@@ -995,6 +1013,7 @@ export function initEditor({
             item.variants = saved.variants;
             item.url = "";
             item.mimeType = saved.mimeType;
+            config.features.memories = true;
             scheduleUpdate({ immediateSave: true });
             const newIds = new Set([saved.id, saved.originalMediaId, ...Object.values(saved.variants || {})]);
             for (const oldId of oldIds) {
@@ -1005,6 +1024,7 @@ export function initEditor({
           } catch (err) {
             uploadMsg.textContent = err.message || "Could not replace photo.";
           } finally {
+            activeUploads = Math.max(0, activeUploads - 1);
             replaceInput.value = "";
           }
         });

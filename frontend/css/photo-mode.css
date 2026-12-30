@@ -169,8 +169,8 @@
 }
 
 .pm-explorer-dialog {
-  width: 100vw;
-  max-width: 100vw;
+  width: 100%;
+  max-width: 100%;
   height: 100dvh;
   max-height: 100dvh;
   margin: 0;
@@ -243,6 +243,16 @@
 
   .pm-explore-btn,
   .pm-explorer-close {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .pm-controls-grid,
+  .pm-upload-pair {
+    grid-template-columns: 1fr;
+  }
+
+  .pm-upload-pair button {
     width: 100%;
     min-height: 44px;
   }

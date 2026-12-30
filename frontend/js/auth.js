@@ -359,6 +359,9 @@ function createCreatorDraft(session, templateId = "our-little-world", initialCon
     applyOverrides: !initialConfig,
     themePresetId,
   });
+  if (!initialConfig) {
+    draft.password = { ...(draft.password || {}), enabled: false, placeholder: "" };
+  }
   draft.id = websiteId;
   draft.metadata = {
     schemaVersion: 2,
@@ -531,6 +534,9 @@ export function initCreatorAuth() {
       selectedTemplateId,
       { applyOverrides: !rawConfig, themePresetId },
     );
+    if (!rawConfig) {
+      draft.password = { ...(draft.password || {}), enabled: false, placeholder: "" };
+    }
     if (!draft.publishing) draft.publishing = {};
     draft.publishing.templateId = selectedTemplateId || starter?.id || "our-little-world";
     draft.publishing.status = "draft";
