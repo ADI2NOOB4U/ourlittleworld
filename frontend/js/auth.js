@@ -1825,8 +1825,16 @@ export function initCreatorAuth() {
     return window.isSecureContext || h === "localhost" || h === "127.0.0.1";
   }
 
-  function waitForGoogleGsi(timeoutMs = 6000) {
+  function waitForGoogleGsi(timeoutMs = 8000) {
     if (window.google?.accounts?.id) return Promise.resolve(window.google.accounts.id);
+    if (!document.querySelector('script[data-olw-gsi="1"]')) {
+      const script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      script.dataset.olwGsi = "1";
+      document.head.append(script);
+    }
     return new Promise((resolve) => {
       const started = Date.now();
       const timer = window.setInterval(() => {
@@ -1896,7 +1904,7 @@ export function initCreatorAuth() {
     });
   }
 
-  ensureGoogleButtonsRendered();
+  // Google Sign-In script is lazy-loaded only when the auth modal opens.
 
   const resetToken = new URLSearchParams(window.location.search).get("token");
   if (resetToken) {

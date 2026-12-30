@@ -1,6 +1,19 @@
 import { tracks as defaultTracks } from "../data/tracks.js";
 import { getMediaUrl } from "./storage.js";
+import { parseMediaEmbed } from "./embeds.js";
 import { t } from "./i18n.js";
+
+function isEmbedTrack(track) {
+  return Boolean(track?.src && !track?.mediaId && parseMediaEmbed(track.src));
+}
+
+function embedLabel(track) {
+  const info = parseMediaEmbed(track?.src || "");
+  if (track?.title?.trim()) return track.title.trim();
+  if (info?.provider === "spotify") return "Spotify";
+  if (info?.provider === "youtube") return "YouTube";
+  return t("recipient.soundtrack");
+}
 
 const CROSSFADE_MS = 180;
 let audio;
@@ -79,7 +92,9 @@ async function resolveTrackSource(track) {
     const blobUrl = await getMediaUrl(track.mediaId);
     if (blobUrl) return blobUrl;
   }
-  return (track.src || "").trim();
+  const src = (track.src || "").trim();
+  if (src && parseMediaEmbed(src)) return "";
+  return src;
 }
 
 function findTrackForRoute(route, fallbackTabId = null) {
@@ -87,24 +102,38 @@ function findTrackForRoute(route, fallbackTabId = null) {
 
   const list = Array.isArray(playlistConfig?.tracks) ? playlistConfig.tracks : [];
   if (list.length) {
-    // 1. Exact route assignment
-    const byRoute = list.find((t) => Array.isArray(t.sectionAssignments) && t.sectionAssignments.includes(route));
-    if (byRoute && (byRoute.src || byRoute.mediaId)) return byRoute;
+    const isDirect = (item) => Boolean(item && (item.mediaId || (item.src && !parseMediaEmbed(item.src))));
+    const hasAny = (item) => Boolean(item && (item.src || item.mediaId));
 
-    // 2. Parent tab assignment
+    // Prefer directly playable audio tracks for the header <audio> bar
+    const byRouteDirect = list.find((t) => Array.isArray(t.sectionAssignments) && t.sectionAssignments.includes(route) && isDirect(t));
+    if (byRouteDirect) return byRouteDirect;
+
     if (fallbackTabId) {
-      const byParent = list.find((t) => Array.isArray(t.sectionAssignments) && t.sectionAssignments.includes(fallbackTabId));
-      if (byParent && (byParent.src || byParent.mediaId)) return byParent;
+      const byParentDirect = list.find((t) => Array.isArray(t.sectionAssignments) && t.sectionAssignments.includes(fallbackTabId) && isDirect(t));
+      if (byParentDirect) return byParentDirect;
     }
 
-    // 3. Default track
     if (playlistConfig.defaultTrackId) {
       const def = list.find((t) => t.id === playlistConfig.defaultTrackId);
-      if (def && (def.src || def.mediaId)) return def;
+      if (def && isDirect(def)) return def;
     }
 
-    // 4. First valid track in playlist
-    const firstValid = list.find((t) => t.src || t.mediaId);
+    const firstDirect = list.find(isDirect);
+    if (firstDirect) return firstDirect;
+
+    // Fall back to embed track so header shows its title instead of "Track unavailable"
+    const byRoute = list.find((t) => Array.isArray(t.sectionAssignments) && t.sectionAssignments.includes(route) && hasAny(t));
+    if (byRoute) return byRoute;
+    if (fallbackTabId) {
+      const byParent = list.find((t) => Array.isArray(t.sectionAssignments) && t.sectionAssignments.includes(fallbackTabId) && hasAny(t));
+      if (byParent) return byParent;
+    }
+    if (playlistConfig.defaultTrackId) {
+      const def = list.find((t) => t.id === playlistConfig.defaultTrackId);
+      if (def && hasAny(def)) return def;
+    }
+    const firstValid = list.find(hasAny);
     if (firstValid) return firstValid;
   }
 
@@ -151,6 +180,10 @@ function stopForMissingTrack(message = t("recipient.soundtrack")) {
 
 async function loadAndCrossfade(track, { forcePlay = false } = {}) {
   if (!audio) return;
+  if (isEmbedTrack(track)) {
+    stopForMissingTrack(embedLabel(track));
+    return;
+  }
   const destinationSrc = await resolveTrackSource(track);
   if (!destinationSrc) {
     stopForMissingTrack();
@@ -237,6 +270,10 @@ export function setPlaylistConfig(nextPlaylist, nextTracks = tracks) {
 
 export async function previewTrack(track) {
   if (!audio || !track) return;
+  if (isEmbedTrack(track)) {
+    stopForMissingTrack(embedLabel(track));
+    return;
+  }
   const resolved = await resolveTrackSource(track);
   if (!resolved) {
     setStatus(t("recipient.noAudioSource"), "error");
