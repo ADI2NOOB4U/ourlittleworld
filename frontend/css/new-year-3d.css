@@ -1,0 +1,191 @@
+/* Real-Time 3D New Year Surprise Simulator Overlay */
+.ny3d-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 2rem);
+  background: #0a050b;
+  opacity: 0;
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  perspective: 1100px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.ny3d-overlay.is-visible {
+  opacity: 1;
+}
+
+.ny3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.ny3d-close {
+  position: absolute;
+  top: max(0.85rem, env(safe-area-inset-top));
+  right: max(0.85rem, env(safe-area-inset-right));
+  z-index: 3;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 212, 168, 0.32);
+  background: rgba(20, 10, 18, 0.58);
+  color: #fff5ea;
+  font-size: 1.5rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.ny3d-close:hover {
+  background: rgba(201, 58, 86, 0.45);
+  border-color: rgba(244, 212, 168, 0.65);
+  transform: scale(1.06);
+}
+
+.ny3d-card {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 28rem);
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: clamp(1.75rem, 5vw, 2.75rem) clamp(1.35rem, 5vw, 2.25rem);
+  border-radius: 1.5rem;
+  text-align: center;
+  background: linear-gradient(155deg, rgba(42, 18, 32, 0.62), rgba(14, 7, 14, 0.72));
+  border: 1px solid rgba(244, 212, 168, 0.32);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 240, 224, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(0.94);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease;
+}
+
+.ny3d-overlay.is-visible .ny3d-card {
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(1);
+}
+
+.ny3d-eyebrow {
+  margin: 0 0 0.55rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f0cfa4;
+}
+
+.ny3d-year {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: clamp(3.5rem, 15vw, 5.4rem);
+  font-weight: 600;
+  line-height: 0.94;
+  letter-spacing: 0.04em;
+  margin: 0 0 0.35rem;
+  background: linear-gradient(180deg, #fff8ed 0%, #f4d4a8 45%, #d6967a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 8px 22px rgba(244, 212, 168, 0.28));
+  transform: translateZ(34px);
+}
+
+.ny3d-title {
+  margin: 0 0 0.75rem;
+  font-family: "Cormorant Garamond", "Noto Sans Devanagari", Georgia, serif;
+  font-size: clamp(1.75rem, 6.2vw, 2.35rem);
+  font-weight: 500;
+  line-height: 1.18;
+  color: #fff6f0;
+  transform: translateZ(20px);
+}
+
+.ny3d-message {
+  margin: 0 auto 1.45rem;
+  max-width: 34ch;
+  color: #ead7dc;
+  font-size: clamp(0.92rem, 3vw, 1.02rem);
+  line-height: 1.55;
+}
+
+.ny3d-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-bottom: 0.95rem;
+}
+
+.ny3d-btn-primary,
+.ny3d-btn-ghost {
+  min-height: 44px;
+  padding: 0.55rem 1.25rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: normal;
+  text-align: center;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.ny3d-btn-primary {
+  border: 0;
+  background: linear-gradient(135deg, #c93a56, #a42844);
+  color: #fffaf5;
+  box-shadow: 0 8px 24px rgba(201, 58, 86, 0.42);
+}
+
+.ny3d-btn-primary:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, #d84764, #b5304d);
+}
+
+.ny3d-btn-ghost {
+  border: 1px solid rgba(244, 212, 168, 0.34);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4e4d6;
+}
+
+.ny3d-btn-ghost:hover {
+  border-color: rgba(244, 212, 168, 0.62);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ny3d-hint {
+  margin: 0;
+  font-size: 0.74rem;
+  color: rgba(234, 215, 220, 0.7);
+}
+
+@media (max-width: 360px) {
+  .ny3d-card {
+    padding: 1.4rem 1.1rem;
+    border-radius: 1.2rem;
+  }
+  .ny3d-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny3d-overlay,
+  .ny3d-card {
+    transition: none;
+    transform: none !important;
+  }
+}

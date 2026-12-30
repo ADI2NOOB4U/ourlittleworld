@@ -20,6 +20,7 @@ import {
   isSfxMuted,
 } from "./sfx.js";
 import { t } from "./i18n.js";
+import { launchNewYear3DSurprise } from "./new-year-3d.js?v=1";
 
 const VALID_STATES = [
   "closed",
@@ -42,6 +43,7 @@ export function initLetterExperience({ skipStage = false } = {}) {
   const skipBtn = document.querySelector("#letter-skip-btn");
   const sheet = document.querySelector("#letter-sheet");
   const replayBtn = document.querySelector("#letter-replay-btn");
+  const newYearBtn = document.querySelector("#letter-new-year-btn");
   const soundBtn = document.querySelector("#letter-sound-btn");
   const sealMonogram = document.querySelector("#letter-seal-monogram");
 
@@ -51,6 +53,8 @@ export function initLetterExperience({ skipStage = false } = {}) {
   let timers = [];
   let dragStart = null;
   let dragOffset = { x: 0, y: 0 };
+  let newYearShownOnce = false;
+  let activeNewYearCtrl = null;
 
   function setState(nextState, statusText = "") {
     if (!VALID_STATES.includes(nextState)) return;
@@ -251,8 +255,20 @@ export function initLetterExperience({ skipStage = false } = {}) {
     });
   }
 
+  function openNewYearCelebration({ force = false } = {}) {
+    if (!force && (newYearShownOnce || skipStage)) return;
+    newYearShownOnce = true;
+    activeNewYearCtrl?.close?.();
+    activeNewYearCtrl = launchNewYear3DSurprise({
+      onClose: () => {
+        activeNewYearCtrl = null;
+      },
+    });
+  }
+
   skipBtn?.addEventListener("click", () => showReadableLetter({ animateUnfold: false }));
   replayBtn?.addEventListener("click", resealAndReplay);
+  newYearBtn?.addEventListener("click", () => openNewYearCelebration({ force: true }));
   soundBtn?.addEventListener("click", () => {
     setSfxMuted(!isSfxMuted());
     syncSoundButton();
@@ -270,11 +286,16 @@ export function initLetterExperience({ skipStage = false } = {}) {
     getState: () => currentState,
     onEnter: () => {
       if (currentState !== "reading" && !skipStage) runSealingIntro();
+      if (!newYearShownOnce && !skipStage) {
+        openNewYearCelebration();
+      }
     },
     onLeave: () => {
       clearTimers();
       dragStart = null;
+      activeNewYearCtrl?.close?.();
     },
+    openNewYear: () => openNewYearCelebration({ force: true }),
     setMonogram: (text) => {
       if (sealMonogram) sealMonogram.textContent = text || "♥";
     },
