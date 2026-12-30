@@ -96,12 +96,13 @@ test('createCinematicEngine is safe in non-DOM environments', () => {
 });
 
 test('editor and index.html wire Animation Studio and cinematic stylesheet', async () => {
-  const [editorSrc, htmlSrc, cssSrc] = await Promise.all([
+  const [editorSrc, domSrc, htmlSrc, cssSrc] = await Promise.all([
     fs.readFile(new URL('../../frontend/js/editor.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../../frontend/js/editor/dom.js', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/index.html', import.meta.url), 'utf8'),
     fs.readFile(new URL('../../frontend/css/cinematic-effects.css', import.meta.url), 'utf8'),
   ]);
-  assert.match(editorSrc, /id:\s*"animations",\s*label:\s*"Animation Studio"/);
+  assert.match(`${editorSrc}\n${domSrc}`, /id:\s*"animations",\s*label:\s*"Animation Studio"/);
   assert.match(editorSrc, /renderAnimations/);
   assert.match(htmlSrc, /css\/cinematic-effects\.css/);
   assert.match(cssSrc, /prefers-reduced-motion:\s*reduce/);

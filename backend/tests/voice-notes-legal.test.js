@@ -100,7 +100,8 @@ test('voice notes UI enforces unchecked consent, no autoplay, no innerHTML, and 
   assert.match(vnSrc, /stopMediaStreamTracks/);
   assert.match(vnSrc, /pagehide/);
   assert.match(indexHtml, /id="voice-notes-mount"/);
-  assert.match(editorSrc, /id: "voice-notes"/);
+  const editorDomSrc = await fs.readFile(new URL('../../frontend/js/editor/dom.js', import.meta.url), 'utf8');
+  assert.match(`${editorSrc}\n${editorDomSrc}`, /id: "voice-notes"/);
   assert.match(appSrc, /renderVoiceNotesPlayer/);
 
   assert.match(privacyHtml, /Voice Notes/);

@@ -34,7 +34,7 @@ import { initMemoryGame } from "./memory-game.js";
 import { initLoveQuiz } from "./love-quiz.js";
 import { initCatchHearts, cancelCatchHearts } from "./catch-hearts.js";
 import { initUnscrambleGame } from "./unscramble-game.js";
-import { initLetterExperience } from "./letter-experience.js?v=2";
+import { initLetterExperience } from "./letter-experience.js?v=3";
 import { initProposal, cancelProposal } from "./proposal.js";
 import { initFlowerGarden, cancelFlowerGarden } from "./flower-garden.js?v=2";
 import { initHeartRose, initOptionalSurprises } from "./extras.js?v=2";
@@ -1984,7 +1984,7 @@ let editorModulePromise = null;
 let editorInitialized = false;
 function loadEditorModule() {
   if (!editorModulePromise) {
-    editorModulePromise = import("./editor.js?v=3").then((mod) => {
+    editorModulePromise = import("./editor.js?v=4").then((mod) => {
       if (!editorInitialized) {
         editorInitialized = true;
         mod.initEditor(editorInitOptions);

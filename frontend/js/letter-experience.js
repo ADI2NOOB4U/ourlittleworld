@@ -20,7 +20,17 @@ import {
   isSfxMuted,
 } from "./sfx.js";
 import { t } from "./i18n.js";
-import { launchNewYear3DSurprise } from "./new-year-3d.js?v=1";
+
+let newYearModulePromise = null;
+function loadNewYearModule() {
+  if (!newYearModulePromise) {
+    newYearModulePromise = import("./new-year-3d.js?v=2").catch((err) => {
+      newYearModulePromise = null;
+      throw err;
+    });
+  }
+  return newYearModulePromise;
+}
 
 const VALID_STATES = [
   "closed",
@@ -259,11 +269,20 @@ export function initLetterExperience({ skipStage = false } = {}) {
     if (!force && (newYearShownOnce || skipStage)) return;
     newYearShownOnce = true;
     activeNewYearCtrl?.close?.();
-    activeNewYearCtrl = launchNewYear3DSurprise({
-      onClose: () => {
-        activeNewYearCtrl = null;
-      },
-    });
+    const requestToken = {};
+    activeNewYearCtrl = { token: requestToken, cancelled: false, close() { this.cancelled = true; } };
+    void loadNewYearModule()
+      .then(({ launchNewYear3DSurprise }) => {
+        if (activeNewYearCtrl?.token !== requestToken || activeNewYearCtrl.cancelled) return;
+        activeNewYearCtrl = launchNewYear3DSurprise({
+          onClose: () => {
+            activeNewYearCtrl = null;
+          },
+        });
+      })
+      .catch(() => {
+        if (activeNewYearCtrl?.token === requestToken) activeNewYearCtrl = null;
+      });
   }
 
   skipBtn?.addEventListener("click", () => showReadableLetter({ animateUnfold: false }));

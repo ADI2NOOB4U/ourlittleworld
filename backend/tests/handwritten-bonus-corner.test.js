@@ -199,7 +199,8 @@ test('frontend wiring enforces safe links, no innerHTML, and migration 015 exist
   assert.match(indexHtml, /id="handwritten-letter-mount"/);
   assert.match(indexHtml, /id="bonus-corner-mount"/);
   assert.match(editorSrc, /createHandwrittenLetterEditorSection/);
-  assert.match(editorSrc, /id: "bonus-corner"/);
+  const editorDomSrc = await fs.readFile(new URL('../../frontend/js/editor/dom.js', import.meta.url), 'utf8');
+  assert.match(`${editorSrc}\n${editorDomSrc}`, /id: "bonus-corner"/);
   assert.match(appSrc, /renderHandwrittenLetterReader/);
   assert.match(appSrc, /initBonusCorner/);
   assert.match(upSql, /media_purpose/);

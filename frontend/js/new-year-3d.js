@@ -11,7 +11,6 @@
 import { playSoftChime, playHeartPop } from "./sfx.js";
 import { t } from "./i18n.js";
 
-const MAX_PARTICLES = 850;
 const PALETTE = [
   "#f4d4a8", // champagne gold
   "#e8c4a2", // warm gold
@@ -20,6 +19,15 @@ const PALETTE = [
   "#fff5ea", // soft ivory sparkle
   "#ffd9a0", // amber starlight
 ];
+
+function detectLowPower() {
+  if (typeof window === "undefined") return false;
+  const coarse = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
+  const narrow = window.innerWidth < 640;
+  const lowCpu = typeof navigator.hardwareConcurrency === "number" && navigator.hardwareConcurrency <= 4;
+  const lowMem = typeof navigator.deviceMemory === "number" && navigator.deviceMemory <= 4;
+  return coarse || narrow || lowCpu || lowMem;
+}
 
 export function getNewYearNumber() {
   const now = new Date();
@@ -145,14 +153,20 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
   requestAnimationFrame(() => overlay.classList.add("is-visible"));
   openBtn.focus({ preventScroll: true });
 
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { alpha: true });
+  const lowPower = detectLowPower();
+  const maxParticles = lowPower ? 380 : 820;
+  const maxDpr = lowPower ? 1.5 : 2;
+  const orbitalCount = lowPower ? 14 : 24;
+  const burstScale = lowPower ? 0.62 : 1;
   let width = window.innerWidth;
   let height = window.innerHeight;
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   const focal = 620;
 
   let rafId = null;
   let destroyed = false;
+  let pausedForHidden = false;
   let lastTime = performance.now();
   let elapsed = 0;
   let nextAutoBurst = 0.25;
@@ -164,15 +178,15 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
   let camRotY = 0;
   let camRotX = 0;
 
-  const stars = Array.from({ length: width < 520 ? 140 : 220 }, () => createStar(width < 520 ? 640 : 920));
-  const confetti = Array.from({ length: width < 520 ? 40 : 68 }, () => createConfettiPiece(width));
+  const stars = Array.from({ length: lowPower ? 90 : 200 }, () => createStar(lowPower ? 620 : 920));
+  const confetti = Array.from({ length: lowPower ? 26 : 64 }, () => createConfettiPiece(width));
   const rockets = [];
   const particles = [];
 
   function resize() {
     width = window.innerWidth;
     height = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     canvas.width = Math.max(1, Math.floor(width * dpr));
     canvas.height = Math.max(1, Math.floor(height * dpr));
     if (ctx) {
@@ -186,7 +200,8 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
     burstCounter += 1;
     const baseColor = PALETTE[Math.floor(Math.random() * PALETTE.length)];
     const secondary = PALETTE[Math.floor(Math.random() * PALETTE.length)];
-    const count = mode === "heart" ? 72 : mode === "willow" ? 56 : 78;
+    const rawCount = mode === "heart" ? 72 : mode === "willow" ? 56 : 78;
+    const count = Math.max(28, Math.round(rawCount * burstScale));
 
     // Random 3D tilt for heart bursts so each heart faces a slightly different angle
     const tiltY = (Math.random() - 0.5) * 0.9;
@@ -197,7 +212,7 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
     const sTX = Math.sin(tiltX);
 
     for (let i = 0; i < count; i += 1) {
-      if (particles.length >= MAX_PARTICLES) particles.shift();
+      if (particles.length >= maxParticles) particles.shift();
 
       let vx = 0;
       let vy = 0;
@@ -285,7 +300,7 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
 
   function drawOrbitalRings(cx, cy, tSec, sinY, cosY, sinX, cosX) {
     const radius = Math.min(width, height) * 0.46;
-    const orbCount = 26;
+    const orbCount = orbitalCount;
     for (let ring = 0; ring < 2; ring += 1) {
       const tilt = ring === 0 ? 0.42 : -0.36;
       const speed = ring === 0 ? 0.34 : -0.26;
@@ -355,7 +370,7 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
     // 3. Auto-launch 3D fireworks
     if (elapsed >= nextAutoBurst) {
       launchRocket();
-      nextAutoBurst = elapsed + 1.05 + Math.random() * 0.85;
+      nextAutoBurst = elapsed + (lowPower ? 1.55 : 1.05) + Math.random() * (lowPower ? 0.65 : 0.85);
     }
 
     // 4. Rockets ascending with trails
@@ -525,12 +540,28 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
     }
   }
 
+  function handleVisibilityChange() {
+    if (destroyed || reducedMotion) return;
+    if (document.hidden) {
+      pausedForHidden = true;
+      if (rafId != null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    } else if (pausedForHidden) {
+      pausedForHidden = false;
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(renderFrame);
+    }
+  }
+
   function close() {
     if (destroyed) return;
     destroyed = true;
     if (rafId != null) cancelAnimationFrame(rafId);
     window.removeEventListener("resize", resize);
     window.removeEventListener("keydown", handleKeyDown);
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
     overlay.removeEventListener("pointermove", handlePointerMove);
     overlay.removeEventListener("pointerdown", handleSkyClick);
     overlay.classList.remove("is-visible");
@@ -553,6 +584,7 @@ export function launchNewYear3DSurprise({ onClose, recipientName = "" } = {}) {
 
   window.addEventListener("resize", resize);
   window.addEventListener("keydown", handleKeyDown);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
   overlay.addEventListener("pointermove", handlePointerMove);
   overlay.addEventListener("pointerdown", handleSkyClick);
 
