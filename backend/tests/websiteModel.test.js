@@ -143,6 +143,25 @@ test('getGuestAccessFromConfig defaults showToVisitors to false', () => {
   );
 });
 
+test('default demo passcode is rejected across legacy config and public unlock', async () => {
+  await withLegacyWebsiteSchema(async (statements) => {
+    await createWebsite({
+      ownerId: 'owner-1',
+      title: 'Protected site',
+      draftConfig: { password: { enabled: true, placeholder: 'ourlittleworld' } },
+    });
+    const insert = statements.find((s) => /INSERT INTO websites/.test(s.sql));
+    assert.ok(insert);
+    assert.equal(insert.params[4], null, 'default demo passcode must never be hashed as preview_password_hash');
+    assert.equal(insert.params[5], 0, 'preview_password_enabled must remain 0 for default demo passcode');
+  });
+
+  const controllerSrc = await fs.readFile(new URL('../src/controllers/websiteController.js', import.meta.url), 'utf8');
+  assert.match(controllerSrc, /function isDefaultDemoPasscode/);
+  assert.match(controllerSrc, /WEAK_PASSCODE/);
+  assert.match(controllerSrc, /!isDefaultDemoPasscode\(candidate\)/);
+});
+
 test('canonical SEO files use workers.dev URL and no stale ourlittleworld.app refs', async () => {
   const seoFiles = [
     'index.html',

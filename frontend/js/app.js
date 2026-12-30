@@ -1766,9 +1766,16 @@ passwordForm.addEventListener("submit", async (event) => {
     return;
   }
 
+  const submittedCode = passwordInput.value.trim();
+  const isDefaultDemoCode = submittedCode.toLowerCase().replace(/\s+/g, "") === "ourlittleworld";
+  const isRealUserDraft = Boolean(websiteId || requestedDraftKey || decodedPublished);
   if (!config.password.enabled || (websiteId && !isPublishedView)) {
     unlockEntry();
-  } else if (config.password.placeholder && passwordInput.value.trim().toLowerCase() === config.password.placeholder.toLowerCase()) {
+  } else if (
+    config.password.placeholder
+    && !(isRealUserDraft && isDefaultDemoCode)
+    && submittedCode.toLowerCase() === config.password.placeholder.toLowerCase()
+  ) {
     unlockEntry();
   } else {
     errorMessage.textContent = localizedDefault(

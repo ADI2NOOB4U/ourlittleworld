@@ -292,14 +292,27 @@ function timingSafeCodeMatch(candidate, expected) {
   return crypto.timingSafeEqual(a, b);
 }
 
+function isDefaultDemoPasscode(value) {
+  return String(value || '').trim().toLowerCase().replace(/\s+/g, '') === 'ourlittleworld';
+}
+
 export async function setPreviewPassword(req, res, next) {
   try {
     const { enabled, password, hint } = req.body || {};
     if (typeof enabled !== 'boolean') {
       return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'enabled flag is required' });
     }
-    if (enabled && password !== undefined && (typeof password !== 'string' || password.trim().length > 120)) {
-      return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Password must be between 1 and 120 characters' });
+    if (enabled && password !== undefined) {
+      if (typeof password !== 'string' || password.trim().length > 120) {
+        return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Password must be between 4 and 120 characters' });
+      }
+      const trimmed = password.trim();
+      if (trimmed.length > 0 && trimmed.length < 4) {
+        return res.status(400).json({ error: 'WEAK_PASSCODE', message: 'Passcode must be at least 4 characters long.' });
+      }
+      if (isDefaultDemoPasscode(trimmed)) {
+        return res.status(400).json({ error: 'WEAK_PASSCODE', message: 'Choose a personal passcode instead of the default demo word.' });
+      }
     }
     const website = await setWebsitePreviewPasswordByOwner(req.params.id, req.user.id, { enabled, password, hint });
     if (!website) return websiteNotFound(res);
@@ -383,7 +396,9 @@ export async function unlockPublic(req, res, next) {
     }
 
     const candidate = String(req.body?.password || '').trim();
-    const privateMatched = candidate && await bcrypt.compare(candidate, website.preview_password_hash);
+    const privateMatched = candidate
+      && !isDefaultDemoPasscode(candidate)
+      && await bcrypt.compare(candidate, website.preview_password_hash);
     const guestAccess = getGuestAccessFromConfig(website.published_config);
     const guestMatched = !privateMatched && guestAccess.enabled && timingSafeCodeMatch(candidate, guestAccess.code);
     if (!privateMatched && !guestMatched) {

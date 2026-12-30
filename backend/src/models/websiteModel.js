@@ -125,14 +125,21 @@ async function executeWebsiteRead(sql, params) {
   throw new Error('Website query compatibility retries were exhausted.');
 }
 
+const FORBIDDEN_DEFAULT_PASSCODES = new Set(['ourlittleworld']);
+
+function normalizePasscodeKey(value) {
+  return String(value || '').trim().toLowerCase().replace(/\s+/g, '');
+}
+
 function getLegacyPreviewPassword(rawConfig) {
   const parsed = rawConfig
     ? (typeof rawConfig === 'string' ? JSON.parse(rawConfig) : rawConfig)
     : {};
   const password = parsed?.password;
-  return password?.enabled && typeof password.placeholder === 'string'
-    ? password.placeholder.trim()
-    : '';
+  if (!password?.enabled || typeof password.placeholder !== 'string') return '';
+  const trimmed = password.placeholder.trim();
+  if (!trimmed || FORBIDDEN_DEFAULT_PASSCODES.has(normalizePasscodeKey(trimmed))) return '';
+  return trimmed;
 }
 
 export async function createWebsite({ ownerId, title = 'Untitled website', draftConfig = null }) {

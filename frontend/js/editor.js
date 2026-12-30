@@ -2163,6 +2163,14 @@ export function initEditor({
           pwStatusEl.textContent = t("editor.enterSecretFirst");
           return;
         }
+        if (nextPw.length < 4) {
+          pwStatusEl.textContent = "Passcode must be at least 4 characters long.";
+          return;
+        }
+        if (nextPw.toLowerCase().replace(/\s+/g, "") === "ourlittleworld") {
+          pwStatusEl.textContent = "Choose a personal passcode instead of the default demo word.";
+          return;
+        }
         try {
           pwStatusEl.textContent = t("editor.savingPassword");
           await updateServerPreviewPassword(true, nextPw, config.entry.hint || "");
