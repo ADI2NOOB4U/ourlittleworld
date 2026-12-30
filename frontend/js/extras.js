@@ -333,15 +333,124 @@ export function initOptionalSurprises({ mount, config }) {
   const grid = document.createElement("div");
   grid.className = "optional-surprises-grid";
 
-  // 1. Virtual Hug Meter (with levels + 50+ messages + reset)
+  // 1. Virtual Hug Meter (5 escalating tiers + no text selection on hold)
   if (config?.virtualHugEnabled !== false) {
+    const HUG_TIERS = [
+      {
+        id: 1,
+        min: 0,
+        max: 10,
+        label: () => (isHindi() ? "लेवल 1 · हल्की चिंगारी" : "Level 1 · Sweet Spark"),
+        lines: () => (isHindi()
+          ? [
+            "बस एक छोटा सा हग… और सारा दिन खूबसूरत हो जाए।",
+            "तुम्हारे पास आते ही दिल की धड़कन थोड़ी तेज़ हो जाती है।",
+            "अभी बस शुरुआत है… छोड़ना मत।",
+          ]
+          : [
+            "Just one little hug… and suddenly the whole day feels softer.",
+            "The moment you're close, my heartbeat skips ahead of me.",
+            "We're only just getting started… don't let go.",
+          ]),
+      },
+      {
+        id: 2,
+        min: 10,
+        max: 30,
+        label: () => (isHindi() ? "लेवल 2 · और करीब" : "Level 2 · Closer"),
+        lines: () => (isHindi()
+          ? [
+            "थोड़ा और करीब आओ… आज जाने देने का मन बिल्कुल नहीं है।",
+            "तुम्हारी बाँहों में ही तो मेरा असली सुकून है।",
+            "हर साँस में बस तुम्हारा ही नाम आ रहा है।",
+          ]
+          : [
+            "Come a little closer… I have zero plans of letting you go today.",
+            "Your arms feel like the quietest place I've ever belonged.",
+            "Every slow breath just pulls you right back onto my mind.",
+          ]),
+      },
+      {
+        id: 3,
+        min: 30,
+        max: 50,
+        label: () => (isHindi() ? "लेवल 3 · गहरी गर्माहट" : "Level 3 · Warm Embrace"),
+        lines: () => (isHindi()
+          ? [
+            "अब वक्त रुक सा गया है… सिर्फ़ तुम, मैं और ये खामोश गर्मी।",
+            "इतना करीब रहो कि हमारी धड़कनें एक ही ताल पर चलें।",
+            "बाकी दुनिया इंतज़ार कर सकती है, ये पल सिर्फ़ हमारा है।",
+          ]
+          : [
+            "Time feels suspended right now—just you, me, and all this warmth.",
+            "Hold me close enough that our heartbeats forget which one is whose.",
+            "The rest of the world can wait; this moment is entirely ours.",
+          ]),
+      },
+      {
+        id: 4,
+        min: 50,
+        max: 80,
+        label: () => (isHindi() ? "लेवल 4 · बेबाक इश्क़ (फ़्लर्टी)" : "Level 4 · Bold & Flirty"),
+        lines: () => (isHindi()
+          ? [
+            "इतनी देर तक पकड़ोगे तो मैं सच में जाने नहीं दूँगा… फिर शिकवा मत करना।",
+            "तुम्हारी ये नज़दीकी नशा बन रही है—ज़रा सँभलकर रहो।",
+            "बाँहें कसने से दिल और बेकाबू हो रहा है… आगे जो हो, उसकी ज़िम्मेदारी तुम्हारी।",
+            "ये हग अब मासूम नहीं रहा… तुम्हारी हर धड़कन साफ़ कह रही है।",
+          ]
+          : [
+            "Hold me like this much longer and I won't let you leave—don't say I didn't warn you.",
+            "This closeness is dangerously distracting… and I don't want to behave.",
+            "Every extra second makes my thoughts a little bolder and a lot less innocent.",
+            "Careful—this hug just crossed from sweet straight into irresistible.",
+          ]),
+      },
+      {
+        id: 5,
+        min: 80,
+        max: 100,
+        label: () => (isHindi() ? "लेवल 5 · आधी रात की शायरी" : "Level 5 · Midnight Shayari"),
+        lines: () => (isHindi()
+          ? [
+            "“साँसों की सरगोशी में कुछ इस तरह घुल जाओ तुम, रात भी शर्माए और सुबह भी रुक जाए।”",
+            "“क़रीब आओ कि फ़ासलों की हर दीवार पिघल जाए, धड़कन मेरी और इरादे तुम्हारे एक हो जाएँ।”",
+            "“नज़रें झुकें तो इश्क़, और पास आओ तो जुनून… बस इतना कहूँ कि आज तुम्हारा नशा उतारने का मन नहीं।”",
+            "“लबों पे खामोशी है और आँखों में गहरा तूफ़ान है, मेरी हर चाहत का अब बस तुम ही नाम हो।”",
+          ]
+          : [
+            "“Saanson ki sargoshi mein kuch is tarah ghul jao tum, raat bhi sharmaaye aur subah bhi ruk jaaye.”",
+            "“Qareeb aao ki faaslon ki har deewar pighal jaaye, meri har dhadkan bas tumhara naam dohraaye.”",
+            "“Nazrein jhukein toh ishq, aur paas aao toh junoon—aaj raat tumhare nasha utarne ka mann hi nahi.”",
+            "“Khamoshi mein bhi teri chahat ki aag jalti hai, ek tere kareeb aane se meri poori duniya badalti hai.”",
+          ]),
+      },
+    ];
+
+    const isHindi = () => {
+      try {
+        return (document.documentElement.lang || "").toLowerCase().startsWith("hi");
+      } catch {
+        return false;
+      }
+    };
+
+    const getTier = (pct) => {
+      if (pct >= 80) return HUG_TIERS[4];
+      if (pct >= 50) return HUG_TIERS[3];
+      if (pct >= 30) return HUG_TIERS[2];
+      if (pct >= 10) return HUG_TIERS[1];
+      return HUG_TIERS[0];
+    };
+
+    const pickFrom = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
     const hugCard = document.createElement("article");
-    hugCard.className = "optional-card";
+    hugCard.className = "optional-card hug-card";
     const hugTitle = document.createElement("h3");
     hugTitle.textContent = t("extras.hugTitle");
     const hugLevel = document.createElement("p");
     hugLevel.className = "hug-level-label";
-    hugLevel.textContent = t("extras.hugWarmth", { pct: 0 });
     const hugStatus = document.createElement("p");
     hugStatus.textContent = t("extras.hugPressHint");
     const hugBar = document.createElement("div");
@@ -352,7 +461,7 @@ export function initOptionalSurprises({ mount, config }) {
     hugActions.className = "optional-card-actions";
     const hugBtn = document.createElement("button");
     hugBtn.type = "button";
-    hugBtn.className = "entry-button";
+    hugBtn.className = "entry-button hug-hold-btn";
     hugBtn.textContent = t("extras.hugHoldBtn");
     const hugReset = document.createElement("button");
     hugReset.type = "button";
@@ -362,46 +471,53 @@ export function initOptionalSurprises({ mount, config }) {
     let progress = 0;
     let holdInterval = null;
     let completed = false;
-
-    const getLevelName = (pct) => {
-      if (pct >= 100) return t("extras.hugLevelFull");
-      if (pct >= 70) return t("extras.hugLevelTight");
-      if (pct >= 40) return t("extras.hugLevelWarm");
-      if (pct > 0) return t("extras.hugLevelGentle");
-      return t("extras.hugLevelReady");
-    };
+    let lastTierId = 0;
 
     const updateBar = () => {
+      const tier = getTier(progress);
       hugFill.style.width = `${progress}%`;
-      hugLevel.textContent = `${getLevelName(progress)} · ${progress}%`;
+      hugLevel.textContent = `${tier.label()} · ${progress}%`;
+      if (tier.id !== lastTierId && progress > 0) {
+        lastTierId = tier.id;
+        hugStatus.textContent = pickFrom(tier.lines());
+      }
     };
 
-    const startHold = () => {
+    const startHold = (ev) => {
+      if (ev && typeof ev.preventDefault === "function") {
+        ev.preventDefault();
+        window.getSelection?.()?.removeAllRanges?.();
+      }
       if (completed) return;
       clearInterval(holdInterval);
-      hugStatus.textContent = t("extras.hugHolding");
+      if (progress === 0) {
+        lastTierId = 1;
+        hugStatus.textContent = pickFrom(HUG_TIERS[0].lines());
+      }
+      hugFill.classList.add("is-filling");
       holdInterval = window.setInterval(() => {
-        progress = Math.min(100, progress + 5);
+        progress = Math.min(100, progress + 2);
         updateBar();
         if (progress >= 100) {
           clearInterval(holdInterval);
           holdInterval = null;
           completed = true;
+          hugFill.classList.remove("is-filling");
           playHugWarmth();
-          hugStatus.textContent = config?.virtualHugMessage && Math.random() < 0.2
-            ? localizeDefaultMessage(config.virtualHugMessage)
-            : localizeDefaultMessage(pickRandomLine("hugMessages", "hug-meter"));
+          hugStatus.textContent = pickFrom(HUG_TIERS[4].lines());
           hugBtn.textContent = t("extras.hugSentBtn");
         }
-      }, 65);
+      }, 60);
     };
     const endHold = () => {
       if (holdInterval) {
         clearInterval(holdInterval);
         holdInterval = null;
       }
+      hugFill.classList.remove("is-filling");
       if (!completed && progress > 0 && progress < 100) {
-        hugStatus.textContent = t("extras.hugKeepHolding");
+        const tier = getTier(progress);
+        hugStatus.textContent = `${pickFrom(tier.lines())} (${t("extras.hugKeepHolding")})`;
       }
     };
     const resetHug = () => {
@@ -411,12 +527,15 @@ export function initOptionalSurprises({ mount, config }) {
       }
       progress = 0;
       completed = false;
+      lastTierId = 0;
       hugFill.classList.remove("is-filling");
       updateBar();
       hugBtn.textContent = t("extras.hugHoldBtn");
       hugStatus.textContent = t("extras.hugPressHint");
     };
 
+    hugCard.addEventListener("selectstart", (ev) => ev.preventDefault());
+    hugBtn.addEventListener("contextmenu", (ev) => ev.preventDefault());
     hugBtn.addEventListener("pointerdown", startHold);
     hugBtn.addEventListener("pointerup", endHold);
     hugBtn.addEventListener("pointerleave", endHold);

@@ -8,10 +8,21 @@
   color: #fff6f2;
   cursor: pointer;
   user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -webkit-touch-callout: none;
   touch-action: manipulation;
   overflow: hidden;
   contain: layout paint;
   transition: opacity 0.26s ease;
+}
+
+.gbi-overlay,
+.gbi-overlay * {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .gbi-overlay.is-shattering {

@@ -470,8 +470,16 @@ export function initGlassBreakIntro({ config = {}, onComplete = null } = {}) {
     unsubscribeLanguage = onLanguageChange(updateLanguage);
     document.body.append(overlay);
     resize();
+    const blockSelection = (ev) => {
+      if (ev.target?.closest?.("button")) return;
+      ev.preventDefault();
+      window.getSelection?.()?.removeAllRanges?.();
+    };
     window.addEventListener("resize", resize);
     overlay.addEventListener("pointerdown", handleTap);
+    overlay.addEventListener("mousedown", blockSelection);
+    overlay.addEventListener("selectstart", blockSelection);
+    overlay.addEventListener("contextmenu", blockSelection);
   } catch {
     finishIntro();
     return null;
