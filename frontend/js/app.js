@@ -1984,7 +1984,7 @@ let editorModulePromise = null;
 let editorInitialized = false;
 function loadEditorModule() {
   if (!editorModulePromise) {
-    editorModulePromise = import("./editor.js?v=4").then((mod) => {
+    editorModulePromise = import("./editor.js?v=5").then((mod) => {
       if (!editorInitialized) {
         editorInitialized = true;
         mod.initEditor(editorInitOptions);

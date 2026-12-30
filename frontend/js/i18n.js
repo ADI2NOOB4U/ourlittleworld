@@ -305,8 +305,8 @@ async function loadDict(lang) {
   if (DICTS[clean]) return DICTS[clean];
   if (!dictPromises.has(clean)) {
     const loader = clean === "hi"
-      ? import("../data/i18n/hi.js?v=3")
-      : import("../data/i18n/en.js?v=3");
+      ? import("../data/i18n/hi.js?v=4")
+      : import("../data/i18n/en.js?v=4");
     dictPromises.set(
       clean,
       loader.then((mod) => {

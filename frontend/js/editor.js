@@ -21,7 +21,7 @@ import {
 } from "./storage.js";
 import { getApiBase } from "./api-base.js";
 import { pauseMusicForEmbed, previewTrack, stopPreview, setPlaylistConfig } from "./music.js";
-import { renderQrToCanvas, downloadQrPng } from "./qr-code.js";
+import { renderQrToCanvas, downloadQrPng, getQrByteLength, QR_MAX_BYTES } from "./qr-code.js?v=2";
 import { createAnimationsPanel } from "./editor/panels/animations.js";
 import { createJustUsPanel } from "./editor/panels/just-us.js";
 import { createHandwrittenLetterEditorSection, normalizeHandwrittenConfig, normalizeLoveLetterMode } from "./handwritten-letter.js";
@@ -327,9 +327,13 @@ export function initEditor({
     }
     try {
       const published = onPublish ? await onPublish(cloneConfig(config)) : null;
+      if (published?.slug) {
+        config.publishing.slug = published.slug;
+      }
       if (published?.publicUrl) {
         shareInfo.portableUrl = published.publicUrl;
         config.publishing.publishedUrl = published.publicUrl;
+        await persistNow("Draft saved").catch(() => {});
       }
       setStatus(t("editor.settingsUi.publishedOnline"), "saved");
     } catch (error) {
@@ -2041,9 +2045,17 @@ export function initEditor({
       draftKey,
       customBaseUrl: config.publishing?.customBaseUrl || "",
     });
-    const previewUrl = (config.publishing?.status === "published" && config.publishing?.publishedUrl)
-      ? config.publishing.publishedUrl
-      : shareInfo.portableUrl;
+    const isPublished = config.publishing?.status === "published" && Boolean(config.publishing?.slug || config.publishing?.publishedUrl);
+    let previewUrl = shareInfo.portableUrl;
+    if (isPublished) {
+      if (config.publishing?.slug && !config.publishing?.customBaseUrl) {
+        const canonicalPublic = new URL(window.location.origin + window.location.pathname);
+        canonicalPublic.searchParams.set("public", config.publishing.slug);
+        previewUrl = canonicalPublic.toString();
+      } else if (config.publishing?.publishedUrl && !config.publishing.publishedUrl.includes("?w=")) {
+        previewUrl = config.publishing.publishedUrl;
+      }
+    }
 
     let sessionPassword = "";
     const pwStatusEl = el("small", {
@@ -2256,7 +2268,6 @@ export function initEditor({
     const shareTabBar = el("div", { className: "share-tab-bar", role: "tablist", "aria-label": t("editor.shareUi.sharingMethods") });
     const shareTabBody = el("div", { className: "share-tab-body" });
 
-    const isPublished = config.publishing?.status === "published" && Boolean(previewUrl);
     const pubBadge = el("span", {
       className: `share-status-pill ${isPublished ? "is-published" : "is-draft"}`,
       textContent: isPublished ? t("editor.shareUi.published") : t("editor.shareUi.unpublished"),
@@ -2399,38 +2410,66 @@ export function initEditor({
           emailStatusEl,
         );
       } else {
-        const qrCanvas = el("canvas", { className: "share-qr-canvas", "aria-label": "QR code for published website" });
-        const dlBtn = el("button", {
-          type: "button",
-          className: "entry-button",
-          textContent: t("editor.shareUi.giftCard"),
-          onClick: async () => {
-            if (await confirmBeforeShare()) {
-              downloadQrPng(previewUrl, `${config.publishing?.slug || "our-little-world"}-card.png`, config.title || "For Someone Special");
-            }
-          },
-        });
-        const dlPlainBtn = el("button", {
-          type: "button",
-          className: "editor-reset",
-          textContent: t("editor.shareUi.downloadQr"),
-          onClick: async () => {
-            if (!(await confirmBeforeShare())) return;
-            const a = document.createElement("a");
-            a.download = `${config.publishing?.slug || "our-little-world"}-qr.png`;
-            a.href = qrCanvas.toDataURL("image/png");
-            a.click();
-          },
-        });
-        const qrWrap = el("div", { className: "share-qr-wrap" }, [qrCanvas]);
-        shareTabBody.append(
-          qrWrap,
-          el("div", { className: "inline-upload-row" }, [dlBtn, dlPlainBtn, copyLinkBtn]),
-          el("small", { className: "field-hint", textContent: t("editor.shareUi.qrHint") }),
-        );
-        requestAnimationFrame(() => {
-          renderQrToCanvas(qrCanvas, previewUrl, { size: 220, showHeart: true });
-        });
+        const qrUrl = previewUrl;
+        const canEncodeQr = Boolean(qrUrl) && getQrByteLength(qrUrl) <= QR_MAX_BYTES && !qrUrl.includes("?w=");
+        if (!canEncodeQr) {
+          const msg = el("p", {
+            className: "field-hint",
+            textContent: t("editor.shareUi.qrPublishNeeded"),
+          });
+          const pubForQrBtn = el("button", {
+            type: "button",
+            className: "entry-button",
+            textContent: t("editor.shareUi.qrPublishBtn"),
+            onClick: async () => {
+              pubForQrBtn.disabled = true;
+              const result = await publishOnline({ copyToClipboard: false });
+              if (result) renderStudio();
+              else pubForQrBtn.disabled = false;
+            },
+          });
+          shareTabBody.append(msg, el("div", { className: "inline-upload-row" }, [pubForQrBtn]));
+        } else {
+          const qrCanvas = el("canvas", { className: "share-qr-canvas", "aria-label": "QR code for published website" });
+          const dlBtn = el("button", {
+            type: "button",
+            className: "entry-button",
+            textContent: t("editor.shareUi.giftCard"),
+            onClick: async () => {
+              if (await confirmBeforeShare()) {
+                downloadQrPng(qrUrl, `${config.publishing?.slug || "our-little-world"}-card.png`, config.title || "For Someone Special");
+              }
+            },
+          });
+          const dlPlainBtn = el("button", {
+            type: "button",
+            className: "editor-reset",
+            textContent: t("editor.shareUi.downloadQr"),
+            onClick: async () => {
+              if (!(await confirmBeforeShare())) return;
+              const offscreen = document.createElement("canvas");
+              renderQrToCanvas(offscreen, qrUrl, { size: 640, marginModules: 4 });
+              const a = document.createElement("a");
+              a.download = `${config.publishing?.slug || "our-little-world"}-qr.png`;
+              a.href = offscreen.toDataURL("image/png");
+              a.click();
+            },
+          });
+          const qrWrap = el("div", { className: "share-qr-wrap" }, [qrCanvas]);
+          const qrDestField = makeField(
+            t("editor.shareUi.qrDestination"),
+            el("input", { type: "text", readonly: "readonly", value: qrUrl }),
+          );
+          shareTabBody.append(
+            qrWrap,
+            qrDestField,
+            el("div", { className: "inline-upload-row" }, [dlBtn, dlPlainBtn, copyLinkBtn]),
+            el("small", { className: "field-hint", textContent: t("editor.shareUi.qrHint") }),
+          );
+          requestAnimationFrame(() => {
+            renderQrToCanvas(qrCanvas, qrUrl, { size: 240, marginModules: 4 });
+          });
+        }
       }
     }
 

@@ -1,6 +1,6 @@
 /**
- * Pure-JS QR Code generator (Model 2, Byte Mode, EC Level M).
- * Zero external dependencies — generates real, scannable QR codes offline.
+ * Pure-JS QR Code generator (Model 2, Byte Mode, EC Level M, Versions 1..15).
+ * ISO/IEC 18004 compliant — zero external dependencies.
  * Never encodes passcodes; intended strictly for published recipient URLs.
  */
 
@@ -54,8 +54,9 @@ function rsEncode(data, ecLen) {
   return buf.slice(data.length);
 }
 
-// Version specs for EC Level M: [totalDataCodewords, ecPerBlock, blocksG1, dataG1, blocksG2, dataG2, alignCenters]
-const VERSION_M = {
+// ISO/IEC 18004 EC Level M (Versions 1..15):
+// [totalDataCodewords, ecPerBlock, blocksG1, dataG1, blocksG2, dataG2, alignCenters]
+export const VERSION_M = {
   1: [16, 10, 1, 16, 0, 0, []],
   2: [28, 16, 1, 28, 0, 0, [6, 18]],
   3: [44, 26, 1, 44, 0, 0, [6, 22]],
@@ -66,15 +67,28 @@ const VERSION_M = {
   8: [154, 22, 2, 38, 2, 39, [6, 24, 42]],
   9: [182, 22, 3, 36, 2, 37, [6, 26, 46]],
   10: [216, 26, 4, 43, 1, 44, [6, 28, 50]],
+  11: [254, 30, 1, 50, 4, 51, [6, 30, 54]],
+  12: [290, 22, 6, 36, 2, 37, [6, 32, 58]],
+  13: [334, 22, 8, 37, 1, 38, [6, 34, 62]],
+  14: [365, 24, 4, 40, 5, 41, [6, 26, 46, 66]],
+  15: [415, 24, 5, 41, 5, 42, [6, 26, 48, 70]],
 };
 
+export const QR_MAX_BYTES = 412;
+
+export function getQrByteLength(text) {
+  return new TextEncoder().encode(String(text || "")).length;
+}
+
 function selectVersion(byteLen) {
-  for (let v = 1; v <= 10; v += 1) {
+  for (let v = 1; v <= 15; v += 1) {
     const countBits = v <= 9 ? 8 : 16;
     const capBits = VERSION_M[v][0] * 8;
     if (4 + countBits + byteLen * 8 <= capBits) return v;
   }
-  return 10;
+  const err = new Error(`QR content (${byteLen} bytes) exceeds scannable QR capacity (${QR_MAX_BYTES} bytes).`);
+  err.code = "QR_TEXT_TOO_LONG";
+  throw err;
 }
 
 function buildCodewords(bytes, version) {
@@ -94,7 +108,7 @@ function buildCodewords(bytes, version) {
   while (bits.length % 8 !== 0) bits.push(0);
 
   const data = new Uint8Array(totalData);
-  const byteCount = bits.length / 8;
+  const byteCount = Math.min(totalData, Math.floor(bits.length / 8));
   for (let i = 0; i < byteCount; i += 1) {
     let val = 0;
     for (let j = 0; j < 8; j += 1) val = (val << 1) | bits[i * 8 + j];
@@ -157,9 +171,9 @@ function placeAlignment(mat, centerR, centerC) {
   }
 }
 
-function formatBits(mask) {
+export function formatBits(mask) {
   // EC Level M = 00
-  const data = (0b00 << 3) | mask;
+  const data = (0b00 << 3) | (mask & 0b111);
   let rem = data << 10;
   for (let i = 14; i >= 10; i -= 1) {
     if ((rem >> i) & 1) rem ^= 0x537 << (i - 10);
@@ -167,17 +181,88 @@ function formatBits(mask) {
   return ((data << 10) | rem) ^ 0x5412;
 }
 
+export function versionBits(version) {
+  let rem = version << 12;
+  for (let i = 17; i >= 12; i -= 1) {
+    if ((rem >> i) & 1) rem ^= 0x1f25 << (i - 12);
+  }
+  return (version << 12) | rem;
+}
+
 function applyFormat(mat, mask) {
+  // ISO/IEC 18004 Section 7.9 / Figure 19: MSB (bit 14) at (8,0) & (size-1,8) -> LSB (bit 0) at (0,8) & (8,size-1)
   const size = mat.length;
   const bits = formatBits(mask);
-  for (let i = 0; i <= 5; i += 1) mat[8][i] = (bits >> i) & 1;
-  mat[8][7] = (bits >> 6) & 1;
-  mat[8][8] = (bits >> 7) & 1;
-  mat[7][8] = (bits >> 8) & 1;
-  for (let i = 9; i < 15; i += 1) mat[14 - i][8] = (bits >> i) & 1;
-  for (let i = 0; i < 8; i += 1) mat[size - 1 - i][8] = (bits >> i) & 1;
-  for (let i = 8; i < 15; i += 1) mat[8][size - 15 + i] = (bits >> i) & 1;
+  const topLeftCoords = [
+    [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
+    [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8],
+  ];
+  for (let k = 0; k < 15; k += 1) {
+    const bit = (bits >> (14 - k)) & 1;
+    const [r, c] = topLeftCoords[k];
+    mat[r][c] = bit;
+    if (k < 7) {
+      mat[size - 1 - k][8] = bit;
+    } else {
+      mat[8][size - 15 + k] = bit;
+    }
+  }
   mat[size - 8][8] = 1;
+}
+
+function applyVersionInfo(mat, version) {
+  if (version < 7) return;
+  const size = mat.length;
+  const bits = versionBits(version);
+  for (let k = 0; k < 18; k += 1) {
+    const bit = (bits >> k) & 1;
+    const r = Math.floor(k / 3);
+    const c = (k % 3) + (size - 11);
+    mat[r][c] = bit;
+    mat[c][r] = bit;
+  }
+}
+
+function computePenalty(mat) {
+  const n = mat.length;
+  let score = 0;
+
+  // Rule 1: adjacent modules in row/col with same color
+  for (let r = 0; r < n; r += 1) {
+    let runR = 1;
+    let runC = 1;
+    for (let c = 1; c < n; c += 1) {
+      if (mat[r][c] === mat[r][c - 1]) {
+        runR += 1;
+        if (runR === 5) score += 3;
+        else if (runR > 5) score += 1;
+      } else runR = 1;
+      if (mat[c][r] === mat[c - 1][r]) {
+        runC += 1;
+        if (runC === 5) score += 3;
+        else if (runC > 5) score += 1;
+      } else runC = 1;
+    }
+  }
+
+  // Rule 2: 2x2 same-color blocks
+  for (let r = 0; r < n - 1; r += 1) {
+    for (let c = 0; c < n - 1; c += 1) {
+      const v = mat[r][c];
+      if (v === mat[r][c + 1] && v === mat[r + 1][c] && v === mat[r + 1][c + 1]) {
+        score += 3;
+      }
+    }
+  }
+
+  // Rule 4: dark ratio balance
+  let dark = 0;
+  for (let r = 0; r < n; r += 1) {
+    for (let c = 0; c < n; c += 1) dark += mat[r][c] === 1 ? 1 : 0;
+  }
+  const pct = (dark * 100) / (n * n);
+  score += Math.floor(Math.abs(pct - 50) / 5) * 10;
+  return score;
 }
 
 export function encodeQrMatrix(text) {
@@ -215,7 +300,9 @@ export function encodeQrMatrix(text) {
   }
   base[size - 8][8] = 1;
 
-  // Map data bit coordinates in zigzag order
+  // Reserve and place Version Information blocks (Versions >= 7) before mapping data bits
+  applyVersionInfo(base, version);
+
   const dataCoords = [];
   let up = true;
   for (let col = size - 1; col > 0; col -= 2) {
@@ -247,7 +334,6 @@ export function encodeQrMatrix(text) {
     (r, c) => (((r + c) % 2) + ((r * c) % 3)) % 2 === 0,
   ];
 
-  // Use mask 0, 2, 4, 6 heuristic (fast + clean patterns)
   let bestMat = null;
   let bestScore = Infinity;
 
@@ -259,17 +345,7 @@ export function encodeQrMatrix(text) {
     }
     applyFormat(mat, m);
 
-    let score = 0;
-    for (let r = 0; r < size; r += 1) {
-      let run = 1;
-      for (let c = 1; c < size; c += 1) {
-        if (mat[r][c] === mat[r][c - 1]) {
-          run += 1;
-          if (run === 5) score += 3;
-          else if (run > 5) score += 1;
-        } else run = 1;
-      }
-    }
+    const score = computePenalty(mat);
     if (score < bestScore) {
       bestScore = score;
       bestMat = mat;
@@ -281,58 +357,47 @@ export function encodeQrMatrix(text) {
 
 export function renderQrToCanvas(canvas, text, {
   size = 280,
-  fg = "#2b121b",
-  bg = "#fffaf6",
-  showHeart = true,
-  marginModules = 3,
+  fg = "#1a0910",
+  bg = "#ffffff",
+  marginModules = 4,
 } = {}) {
   if (!canvas) return false;
-  const mat = encodeQrMatrix(text);
+  let mat;
+  try {
+    mat = encodeQrMatrix(text);
+  } catch {
+    return false;
+  }
+
   const count = mat.length;
   const totalModules = count + marginModules * 2;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  canvas.width = Math.round(size * dpr);
-  canvas.height = Math.round(size * dpr);
+  const pxSize = Math.round(size * dpr);
+  const modulePx = Math.max(2, Math.floor(pxSize / totalModules));
+  const drawnSize = modulePx * totalModules;
+  const offset = Math.floor((pxSize - drawnSize) / 2);
+
+  canvas.width = pxSize;
+  canvas.height = pxSize;
   canvas.style.width = `${size}px`;
   canvas.style.height = `${size}px`;
 
   const ctx = canvas.getContext("2d");
   if (!ctx) return false;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, size, size);
+  ctx.fillRect(0, 0, pxSize, pxSize);
 
-  const cell = size / totalModules;
   ctx.fillStyle = fg;
   for (let r = 0; r < count; r += 1) {
+    const y = offset + (r + marginModules) * modulePx;
     for (let c = 0; c < count; c += 1) {
       if (mat[r][c] === 1) {
-        const x = (c + marginModules) * cell;
-        const y = (r + marginModules) * cell;
-        ctx.fillRect(x, y, Math.ceil(cell), Math.ceil(cell));
+        const x = offset + (c + marginModules) * modulePx;
+        ctx.fillRect(x, y, modulePx, modulePx);
       }
     }
-  }
-
-  if (showHeart) {
-    const badgeSize = size * 0.14;
-    const cx = size / 2;
-    const cy = size / 2;
-    ctx.fillStyle = bg;
-    ctx.beginPath();
-    ctx.arc(cx, cy, badgeSize * 0.62, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#b8324c";
-    const s = badgeSize * 0.036;
-    ctx.save();
-    ctx.translate(cx, cy - s * 1.5);
-    ctx.beginPath();
-    ctx.moveTo(0, 6 * s);
-    ctx.bezierCurveTo(-12 * s, -4 * s, -12 * s, -14 * s, 0, -6 * s);
-    ctx.bezierCurveTo(12 * s, -14 * s, 12 * s, -4 * s, 0, 6 * s);
-    ctx.fill();
-    ctx.restore();
   }
   return true;
 }
@@ -342,7 +407,7 @@ export function downloadQrPng(text, filename = "our-little-world-qr.png", title 
   card.width = 1200;
   card.height = 1480;
   const ctx = card.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return false;
 
   // Ivory keepsake card background
   ctx.fillStyle = "#fffaf6";
@@ -358,16 +423,17 @@ export function downloadQrPng(text, filename = "our-little-world-qr.png", title 
   ctx.fillStyle = "#8a2036";
   ctx.font = '600 26px "DM Sans", Arial, sans-serif';
   ctx.textAlign = "center";
-  ctx.fillText("OUR LITTLE WORLD", card.width / 2, 160);
+  ctx.fillText("OUR LITTLE WORLD ♥", card.width / 2, 160);
 
   ctx.fillStyle = "#2b121b";
   ctx.font = 'italic 54px Georgia, serif';
-  ctx.fillText(title.slice(0, 36), card.width / 2, 236);
+  ctx.fillText(String(title || "Our Little World").slice(0, 36), card.width / 2, 236);
 
-  // QR matrix
+  // High-contrast crisp QR matrix without center occlusion
   const qrSize = 820;
   const qrCanvas = document.createElement("canvas");
-  renderQrToCanvas(qrCanvas, text, { size: qrSize, fg: "#2b121b", bg: "#fffaf6", showHeart: true });
+  const ok = renderQrToCanvas(qrCanvas, text, { size: qrSize, fg: "#1a0910", bg: "#ffffff", marginModules: 4 });
+  if (!ok) return false;
   ctx.drawImage(qrCanvas, (card.width - qrSize) / 2, 310, qrSize, qrSize);
 
   // Footer
@@ -382,4 +448,5 @@ export function downloadQrPng(text, filename = "our-little-world-qr.png", title 
   link.download = filename;
   link.href = card.toDataURL("image/png");
   link.click();
+  return true;
 }
