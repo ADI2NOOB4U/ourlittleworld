@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   createWebsite,
   completeWebsiteDeletionJob,
+  deleteWebsiteByOwner,
   finalizeWebsiteDeletion,
   findWebsiteDeletionJobByOwner,
   markWebsitePendingDeletion,
@@ -130,7 +131,11 @@ export async function remove(req, res, next) {
         throw error;
       }
     }
-    await completeWebsiteDeletionJob(req.params.id, req.user.id);
+    if (job.legacy_schema) {
+      await deleteWebsiteByOwner(req.params.id, req.user.id);
+    } else {
+      await completeWebsiteDeletionJob(req.params.id, req.user.id);
+    }
     await revokeWebsiteUnlocks(req.params.id).catch(() => {});
     res.status(204).end();
   } catch (error) { next(error); }

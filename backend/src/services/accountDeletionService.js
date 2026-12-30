@@ -21,10 +21,18 @@ export async function deleteUserAccount(userId, { storage = createMediaStorageAd
     'SELECT id, storage_key FROM website_media WHERE owner_id = ?',
     [userId],
   );
-  const [deletionJobs] = await db.execute(
-    'SELECT storage_keys FROM website_deletion_jobs WHERE owner_id = ?',
-    [userId],
-  );
+  let deletionJobs = [];
+  let hasDeletionJobsTable = true;
+  try {
+    const [jobRows] = await db.execute(
+      'SELECT storage_keys FROM website_deletion_jobs WHERE owner_id = ?',
+      [userId],
+    );
+    deletionJobs = Array.isArray(jobRows) ? jobRows : [];
+  } catch (error) {
+    if (error?.code !== 'ER_NO_SUCH_TABLE' && error?.code !== 'ER_BAD_TABLE_ERROR') throw error;
+    hasDeletionJobsTable = false;
+  }
   const queuedKeys = deletionJobs.flatMap((job) => {
     const keys = typeof job.storage_keys === 'string' ? JSON.parse(job.storage_keys) : job.storage_keys;
     return Array.isArray(keys) ? keys : [];
@@ -49,7 +57,9 @@ export async function deleteUserAccount(userId, { storage = createMediaStorageAd
     await conn.beginTransaction();
     await conn.execute('DELETE FROM website_media WHERE owner_id = ?', [userId]);
     await conn.execute('DELETE FROM websites WHERE owner_id = ?', [userId]);
-    await conn.execute('DELETE FROM website_deletion_jobs WHERE owner_id = ?', [userId]);
+    if (hasDeletionJobsTable) {
+      await conn.execute('DELETE FROM website_deletion_jobs WHERE owner_id = ?', [userId]);
+    }
     await conn.execute('DELETE FROM users WHERE id = ?', [userId]);
     await conn.commit();
   } catch (error) {

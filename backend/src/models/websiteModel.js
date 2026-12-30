@@ -63,9 +63,33 @@ const LEGACY_IMAGE_EXPIRY_SQL = `(SELECT MIN(DATE_ADD(m.created_at, INTERVAL 10 
     AND m.category = 'images'
  ) AS earliest_image_expiry`;
 
+function isMissingDeletionStateError(error) {
+  const databaseMessage = String(error?.sqlMessage || error?.message || '');
+  return error?.code === 'ER_BAD_FIELD_ERROR' && databaseMessage.includes('deletion_state');
+}
+
+function isMissingDeletionJobsTableError(error) {
+  return error?.code === 'ER_NO_SUCH_TABLE' || error?.code === 'ER_BAD_TABLE_ERROR';
+}
+
+function stripDeletionStateFilter(sql) {
+  return sql.replace(/\s+AND\s+deletion_state\s*=\s*'active'/gi, '');
+}
+
+async function executeWithDeletionStateFallback(sql, params) {
+  try {
+    return await dbPool.execute(sql, params);
+  } catch (error) {
+    if (isMissingDeletionStateError(error) && /\bAND\s+deletion_state\s*=\s*'active'/i.test(sql)) {
+      return dbPool.execute(stripDeletionStateFilter(sql), params);
+    }
+    throw error;
+  }
+}
+
 async function executeWebsiteRead(sql, params) {
   let compatibleSql = sql;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     try {
       return await dbPool.execute(compatibleSql, params);
     } catch (error) {
@@ -79,13 +103,20 @@ async function executeWebsiteRead(sql, params) {
         continue;
       }
 
-      if (databaseMessage.includes('deletion_state')
-        && /\bFROM\s+websites\b/i.test(compatibleSql)
-        && /,\s*deletion_state(?=\s*,)/i.test(compatibleSql)) {
-        // Migration 016 adds deletion_state. A pre-016 website has no pending
-        // deletion marker, so synthesize the active state for read-only views.
-        compatibleSql = compatibleSql.replace(/,\s*deletion_state(?=\s*,)/i, ", 'active' AS deletion_state");
-        continue;
+      if (isMissingDeletionStateError(error) && /\bFROM\s+websites\b/i.test(compatibleSql)) {
+        let nextSql = compatibleSql;
+        if (/,\s*deletion_state(?=\s*,)/i.test(nextSql)) {
+          // Migration 016 adds deletion_state. A pre-016 website has no pending
+          // deletion marker, so synthesize the active state for read-only views.
+          nextSql = nextSql.replace(/,\s*deletion_state(?=\s*,)/i, ", 'active' AS deletion_state");
+        }
+        if (/\bAND\s+deletion_state\s*=\s*'active'/i.test(nextSql)) {
+          nextSql = stripDeletionStateFilter(nextSql);
+        }
+        if (nextSql !== compatibleSql) {
+          compatibleSql = nextSql;
+          continue;
+        }
       }
 
       throw error;
@@ -196,7 +227,7 @@ export async function updateWebsiteByOwner(id, ownerId, updates) {
   let draftConfig = updates.draftConfig;
   let passwordUpdate = null;
   if (draftConfig !== undefined) {
-    const [rows] = await dbPool.execute(
+    const [rows] = await executeWithDeletionStateFallback(
       `SELECT preview_password_hash, preview_password_enabled, preview_password_hint
        FROM websites WHERE id = ? AND owner_id = ? AND deletion_state = 'active' LIMIT 1`,
       [id, ownerId],
@@ -240,7 +271,7 @@ export async function updateWebsiteByOwner(id, ownerId, updates) {
   if (!assignments.length) return findWebsiteByOwner(id, ownerId);
 
   params.push(id, ownerId);
-  const [result] = await dbPool.execute(
+  const [result] = await executeWithDeletionStateFallback(
     `UPDATE websites SET ${assignments.join(', ')} WHERE id = ? AND owner_id = ? AND deletion_state = 'active'`,
     params,
   );
@@ -259,24 +290,36 @@ export async function deleteWebsiteByOwner(id, ownerId) {
 // Persist the pending state first; repeated calls can safely resume idempotent
 // object removal, and normal website queries exclude the pending row.
 export async function markWebsitePendingDeletion(id, ownerId) {
-  const [result] = await dbPool.execute(
-    `UPDATE websites SET deletion_state = 'pending'
-     WHERE id = ? AND owner_id = ? AND deletion_state IN ('active', 'pending')`,
-    [id, ownerId],
-  );
+  let result;
+  try {
+    [result] = await dbPool.execute(
+      `UPDATE websites SET deletion_state = 'pending'
+       WHERE id = ? AND owner_id = ? AND deletion_state IN ('active', 'pending')`,
+      [id, ownerId],
+    );
+  } catch (error) {
+    if (!isMissingDeletionStateError(error)) throw error;
+    const [rows] = await dbPool.execute('SELECT id FROM websites WHERE id = ? AND owner_id = ? LIMIT 1', [id, ownerId]);
+    return rows.length > 0;
+  }
   if (result.affectedRows) return true;
   const [rows] = await dbPool.execute('SELECT id FROM websites WHERE id = ? AND owner_id = ? LIMIT 1', [id, ownerId]);
   return rows.length > 0;
 }
 
 export async function findWebsiteDeletionJobByOwner(id, ownerId) {
-  const [rows] = await dbPool.execute(
-    'SELECT website_id, owner_id, title, storage_keys, created_at FROM website_deletion_jobs WHERE website_id = ? AND owner_id = ? LIMIT 1',
-    [id, ownerId],
-  );
-  const job = rows[0] || null;
-  if (job && typeof job.storage_keys === 'string') job.storage_keys = JSON.parse(job.storage_keys);
-  return job;
+  try {
+    const [rows] = await dbPool.execute(
+      'SELECT website_id, owner_id, title, storage_keys, created_at FROM website_deletion_jobs WHERE website_id = ? AND owner_id = ? LIMIT 1',
+      [id, ownerId],
+    );
+    const job = rows[0] || null;
+    if (job && typeof job.storage_keys === 'string') job.storage_keys = JSON.parse(job.storage_keys);
+    return job;
+  } catch (error) {
+    if (isMissingDeletionJobsTableError(error)) return null;
+    throw error;
+  }
 }
 
 export async function finalizeWebsiteDeletion(id, ownerId, storageKeys) {
@@ -307,6 +350,20 @@ export async function finalizeWebsiteDeletion(id, ownerId, storageKeys) {
     return { website_id: id, owner_id: ownerId, title, storage_keys: storageKeys };
   } catch (error) {
     await connection.rollback().catch(() => {});
+    if (isMissingDeletionStateError(error) || isMissingDeletionJobsTableError(error)) {
+      const [rows] = await dbPool.execute(
+        'SELECT title FROM websites WHERE id = ? AND owner_id = ? LIMIT 1',
+        [id, ownerId],
+      );
+      if (!rows.length) return null;
+      return {
+        website_id: id,
+        owner_id: ownerId,
+        title: String(rows[0].title || 'Untitled website').slice(0, 120),
+        storage_keys: storageKeys,
+        legacy_schema: true,
+      };
+    }
     throw error;
   } finally {
     connection.release();
@@ -314,11 +371,16 @@ export async function finalizeWebsiteDeletion(id, ownerId, storageKeys) {
 }
 
 export async function completeWebsiteDeletionJob(id, ownerId) {
-  const [result] = await dbPool.execute(
-    'DELETE FROM website_deletion_jobs WHERE website_id = ? AND owner_id = ?',
-    [id, ownerId],
-  );
-  return result.affectedRows > 0;
+  try {
+    const [result] = await dbPool.execute(
+      'DELETE FROM website_deletion_jobs WHERE website_id = ? AND owner_id = ?',
+      [id, ownerId],
+    );
+    return result.affectedRows > 0;
+  } catch (error) {
+    if (isMissingDeletionJobsTableError(error)) return false;
+    throw error;
+  }
 }
 
 export async function websiteExistsByOwner(id, ownerId) {
@@ -479,7 +541,7 @@ export function getGuestAccessFromConfig(rawConfig) {
 }
 
 export async function setWebsiteGuestAccessByOwner(id, ownerId, { enabled, regenerate = false, showToVisitors = undefined }) {
-  const [rows] = await dbPool.execute(
+  const [rows] = await executeWithDeletionStateFallback(
     "SELECT id, draft_config, published_config FROM websites WHERE id = ? AND owner_id = ? AND deletion_state = 'active' LIMIT 1",
     [id, ownerId],
   );
@@ -505,7 +567,7 @@ export async function setWebsiteGuestAccessByOwner(id, ownerId, { enabled, regen
   const draft = patchConfig(existing.draft_config);
   const published = existing.published_config ? patchConfig(existing.published_config) : null;
 
-  await dbPool.execute(
+  await executeWithDeletionStateFallback(
     `UPDATE websites
      SET draft_config = CAST(? AS JSON),
          published_config = ${published ? 'CAST(? AS JSON)' : 'NULL'}
@@ -518,7 +580,7 @@ export async function setWebsiteGuestAccessByOwner(id, ownerId, { enabled, regen
 }
 
 export async function setWebsitePreviewPasswordByOwner(id, ownerId, { enabled, password, hint }) {
-  const [rows] = await dbPool.execute(
+  const [rows] = await executeWithDeletionStateFallback(
     "SELECT id, preview_password_hash, preview_password_hint, draft_config, published_config FROM websites WHERE id = ? AND owner_id = ? AND deletion_state = 'active' LIMIT 1",
     [id, ownerId],
   );
@@ -538,7 +600,7 @@ export async function setWebsitePreviewPasswordByOwner(id, ownerId, { enabled, p
     ? sanitizePublishedConfig(existing.published_config, { passwordEnabled: Boolean(nextEnabled), passwordHint: nextHint || '' })
     : null;
 
-  await dbPool.execute(
+  await executeWithDeletionStateFallback(
     `UPDATE websites
      SET preview_password_hash = ?,
          preview_password_enabled = ?,
@@ -559,7 +621,7 @@ export async function publishWebsiteByOwner(id, ownerId) {
   const slug = website.slug || `${slugify(website.title)}-${crypto.randomBytes(4).toString('hex')}`;
 
   // Migrate any legacy plaintext password from draft_config on publish
-  const [draftRows] = await dbPool.execute(
+  const [draftRows] = await executeWithDeletionStateFallback(
     "SELECT draft_config FROM websites WHERE id = ? AND owner_id = ? AND deletion_state = 'active' LIMIT 1",
     [id, ownerId],
   );
@@ -573,7 +635,7 @@ export async function publishWebsiteByOwner(id, ownerId) {
     const legacyHash = await bcrypt.hash(legacyPassword, 10);
     pwEnabled = true;
     pwHint = rawDraft?.entry?.hint || pwHint;
-    await dbPool.execute(
+    await executeWithDeletionStateFallback(
       "UPDATE websites SET preview_password_hash = ?, preview_password_enabled = 1, preview_password_hint = ? WHERE id = ? AND owner_id = ? AND deletion_state = 'active'",
       [legacyHash, pwHint || null, id, ownerId],
     );
@@ -581,7 +643,7 @@ export async function publishWebsiteByOwner(id, ownerId) {
 
   const cleanDraft = sanitizePublishedConfig(rawDraft, { passwordEnabled: pwEnabled, passwordHint: pwHint });
   const cleanPublished = sanitizePublishedConfig(rawDraft, { passwordEnabled: pwEnabled, passwordHint: pwHint });
-  await dbPool.execute(
+  await executeWithDeletionStateFallback(
     `UPDATE websites
      SET slug = ?, status = 'published', draft_config = CAST(? AS JSON),
          published_config = CAST(? AS JSON), published_at = CURRENT_TIMESTAMP(3)
@@ -596,7 +658,7 @@ export async function publishWebsiteByOwner(id, ownerId) {
 }
 
 export async function unpublishWebsiteByOwner(id, ownerId) {
-  const [result] = await dbPool.execute(
+  const [result] = await executeWithDeletionStateFallback(
     `UPDATE websites
      SET status = 'draft', published_config = NULL, published_at = NULL
      WHERE id = ? AND owner_id = ? AND deletion_state = 'active'`,
@@ -611,7 +673,7 @@ export async function unpublishWebsiteByOwner(id, ownerId) {
 }
 
 export async function findPublishedWebsiteBySlug(slug) {
-  const [rows] = await dbPool.execute(
+  const [rows] = await executeWithDeletionStateFallback(
     `SELECT id, title, slug, published_config,
             preview_password_hash, preview_password_enabled, preview_password_hint,
             published_at, updated_at
