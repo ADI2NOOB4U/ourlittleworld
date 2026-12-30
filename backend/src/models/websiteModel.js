@@ -64,19 +64,34 @@ const LEGACY_IMAGE_EXPIRY_SQL = `(SELECT MIN(DATE_ADD(m.created_at, INTERVAL 10 
  ) AS earliest_image_expiry`;
 
 async function executeWebsiteRead(sql, params) {
-  try {
-    return await dbPool.execute(sql, params);
-  } catch (error) {
-    const databaseMessage = String(error?.sqlMessage || error?.message || '');
-    if (error?.code !== 'ER_BAD_FIELD_ERROR' || !databaseMessage.includes('m.media_purpose')) {
+  let compatibleSql = sql;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await dbPool.execute(compatibleSql, params);
+    } catch (error) {
+      const databaseMessage = String(error?.sqlMessage || error?.message || '');
+      if (error?.code !== 'ER_BAD_FIELD_ERROR') throw error;
+
+      if (databaseMessage.includes('m.media_purpose') && compatibleSql.includes(EARLIEST_IMAGE_EXPIRY_SQL)) {
+        // Migration 015 adds media_purpose. Preserve website reads on an older
+        // schema and treat legacy image rows as expiring media.
+        compatibleSql = compatibleSql.replace(EARLIEST_IMAGE_EXPIRY_SQL, LEGACY_IMAGE_EXPIRY_SQL);
+        continue;
+      }
+
+      if (databaseMessage.includes('deletion_state')
+        && /\bFROM\s+websites\b/i.test(compatibleSql)
+        && /,\s*deletion_state(?=\s*,)/i.test(compatibleSql)) {
+        // Migration 016 adds deletion_state. A pre-016 website has no pending
+        // deletion marker, so synthesize the active state for read-only views.
+        compatibleSql = compatibleSql.replace(/,\s*deletion_state(?=\s*,)/i, ", 'active' AS deletion_state");
+        continue;
+      }
+
       throw error;
     }
-
-    // Migration 015 adds media_purpose. Keep website reads and creation usable
-    // on an older schema while treating all legacy image rows as expiring media.
-    const compatibleSql = sql.replace(EARLIEST_IMAGE_EXPIRY_SQL, LEGACY_IMAGE_EXPIRY_SQL);
-    return dbPool.execute(compatibleSql, params);
   }
+  throw new Error('Website query compatibility retries were exhausted.');
 }
 
 function getLegacyPreviewPassword(rawConfig) {
@@ -149,7 +164,22 @@ export async function listWebsitesByOwner(ownerId) {
      ORDER BY updated_at DESC`,
     [ownerId],
   );
-  return rows;
+  let jobs = [];
+  try {
+    const [jobRows] = await dbPool.execute(
+      `SELECT website_id AS id, owner_id, title, NULL AS slug, 'draft' AS status,
+              0 AS preview_password_enabled, NULL AS preview_password_hint, 0 AS has_preview_password,
+              NULL AS published_at, created_at, created_at AS updated_at, 'pending' AS deletion_state,
+              NULL AS earliest_image_expiry
+       FROM website_deletion_jobs WHERE owner_id = ?`,
+      [ownerId],
+    );
+    jobs = Array.isArray(jobRows) ? jobRows : [];
+  } catch (error) {
+    // Keep dashboard listing available while migration 016 is pending.
+    if (error.code !== 'ER_NO_SUCH_TABLE' && error.code !== 'ER_BAD_TABLE_ERROR') throw error;
+  }
+  return [...jobs, ...rows].sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
 }
 
 export async function updateWebsiteByOwner(id, ownerId, updates) {
@@ -239,12 +269,56 @@ export async function markWebsitePendingDeletion(id, ownerId) {
   return rows.length > 0;
 }
 
-export async function finalizeWebsiteDeletion(id, ownerId) {
-  const [result] = await dbPool.execute(
-    `DELETE FROM websites WHERE id = ? AND owner_id = ? AND deletion_state = 'pending'`,
+export async function findWebsiteDeletionJobByOwner(id, ownerId) {
+  const [rows] = await dbPool.execute(
+    'SELECT website_id, owner_id, title, storage_keys, created_at FROM website_deletion_jobs WHERE website_id = ? AND owner_id = ? LIMIT 1',
     [id, ownerId],
   );
-  return result.affectedRows === 1;
+  const job = rows[0] || null;
+  if (job && typeof job.storage_keys === 'string') job.storage_keys = JSON.parse(job.storage_keys);
+  return job;
+}
+
+export async function finalizeWebsiteDeletion(id, ownerId, storageKeys) {
+  const connection = await dbPool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute(
+      `SELECT title FROM websites WHERE id = ? AND owner_id = ? AND deletion_state = 'pending' FOR UPDATE`,
+      [id, ownerId],
+    );
+    if (!rows.length) {
+      await connection.rollback();
+      return findWebsiteDeletionJobByOwner(id, ownerId);
+    }
+    const title = String(rows[0].title || 'Untitled website').slice(0, 120);
+    await connection.execute(
+      `INSERT INTO website_deletion_jobs (website_id, owner_id, title, storage_keys)
+       VALUES (?, ?, ?, CAST(? AS JSON))
+       ON DUPLICATE KEY UPDATE title = VALUES(title), storage_keys = VALUES(storage_keys)`,
+      [id, ownerId, title, JSON.stringify(storageKeys)],
+    );
+    const [result] = await connection.execute(
+      `DELETE FROM websites WHERE id = ? AND owner_id = ? AND deletion_state = 'pending'`,
+      [id, ownerId],
+    );
+    if (result.affectedRows !== 1) throw new Error('Website deletion could not be finalized.');
+    await connection.commit();
+    return { website_id: id, owner_id: ownerId, title, storage_keys: storageKeys };
+  } catch (error) {
+    await connection.rollback().catch(() => {});
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+export async function completeWebsiteDeletionJob(id, ownerId) {
+  const [result] = await dbPool.execute(
+    'DELETE FROM website_deletion_jobs WHERE website_id = ? AND owner_id = ?',
+    [id, ownerId],
+  );
+  return result.affectedRows > 0;
 }
 
 export async function websiteExistsByOwner(id, ownerId) {

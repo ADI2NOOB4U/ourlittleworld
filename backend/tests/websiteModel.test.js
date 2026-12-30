@@ -21,6 +21,17 @@ function withLegacyWebsiteSchema(run) {
       error.sqlMessage = error.message;
       throw error;
     }
+    if (String(sql).includes('FROM websites') && /,\s*deletion_state\s*,/i.test(String(sql))) {
+      const error = new Error("Unknown column 'websites.deletion_state' in 'field list'");
+      error.code = 'ER_BAD_FIELD_ERROR';
+      error.sqlMessage = error.message;
+      throw error;
+    }
+    if (String(sql).includes('FROM website_deletion_jobs')) {
+      const error = new Error("Table 'website_deletion_jobs' doesn't exist");
+      error.code = 'ER_NO_SUCH_TABLE';
+      throw error;
+    }
     if (String(sql).includes('FROM websites')) {
       return [[{
         id: 'site-1',
@@ -46,9 +57,14 @@ test('website list remains available before migration 015 adds media_purpose', a
     const websites = await listWebsitesByOwner('owner-1');
     assert.equal(websites.length, 1);
     assert.equal(websites[0].title, 'A little world');
-    assert.equal(statements.length, 2);
+    assert.equal(statements.length, 4);
     assert.match(statements[0].sql, /m\.media_purpose/);
     assert.doesNotMatch(statements[1].sql, /m\.media_purpose/);
+    assert.match(statements[2].sql, /'active' AS deletion_state/);
+    assert.match(statements[3].sql, /website_deletion_jobs/);
+    assert.match(statements[2].sql, /WHERE owner_id = \?/);
+    assert.doesNotMatch(statements[2].sql, /WHERE[\s\S]*status\s*=/i);
+    assert.doesNotMatch(statements[2].sql, /\bLIMIT\b/i);
   });
 });
 

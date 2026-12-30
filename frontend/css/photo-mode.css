@@ -333,6 +333,15 @@
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 0.55rem;
 }
+.pm-controls-grid > label,
+.pm-controls-grid select,
+.pm-controls-grid input:not([type="range"]) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.pm-controls-grid select,
+.pm-controls-grid input:not([type="range"]) { width: 100%; }
 .pm-range-field { display: grid; gap: 0.2rem; font-size: 0.78rem; }
 .pm-layer-list { display: grid; gap: 0.75rem; }
 .pm-layer-row {

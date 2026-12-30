@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import tls from 'node:tls';
 import {
+  assertLoginActivityRollbackSafe,
+  assertWebsiteDeletionRollbackSafe,
   applyMigration,
   buildMigrationConnectionOptions,
   rollbackMigration,
@@ -145,5 +147,37 @@ test('failed down migration reports partial-rollback risk and preserves the caus
     assert.match(error.message, /no automatic repair was performed/);
     assert.equal(error.cause.cause, rollbackError);
     return true;
+  });
+});
+
+test('migration 016 rollback refuses to discard pending website storage cleanup jobs', async () => {
+  await assert.rejects(
+    assertWebsiteDeletionRollbackSafe({
+      async execute(sql) {
+        assert.match(sql, /COUNT\(\*\).*website_deletion_jobs/);
+        return [[{ pending_jobs: 2 }], []];
+      },
+    }),
+    /Cannot roll back migration 016 while 2 website deletion job\(s\).*Retry those deletions/,
+  );
+  await assertWebsiteDeletionRollbackSafe({
+    async execute() { return [[{ pending_jobs: 0 }], []]; },
+  });
+});
+
+test('migration 012 rollback refuses to erase login activity or last-login timestamps', async () => {
+  let query = 0;
+  await assert.rejects(
+    assertLoginActivityRollbackSafe({
+      async execute(sql) {
+        query += 1;
+        assert.match(sql, query === 1 ? /FROM login_activity/ : /last_login_at IS NOT NULL/);
+        return [[query === 1 ? { event_count: 3 } : { last_login_count: 1 }], []];
+      },
+    }),
+    /Cannot roll back migration 012.*3 login activity event\(s\).*1 last-login timestamp/,
+  );
+  await assertLoginActivityRollbackSafe({
+    async execute() { return [[{ event_count: 0, last_login_count: 0 }], []]; },
   });
 });

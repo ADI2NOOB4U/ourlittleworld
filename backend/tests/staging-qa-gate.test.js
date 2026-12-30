@@ -225,5 +225,5 @@ test('staging blockers: admin cleanup returns 503 on abort, mediaController logs
 
   // 3. auth.js does not paint account label from stale sessionStorage before /api/auth/me confirms
   assert.doesNotMatch(authSrc, /const session = getCreatorSession\(\);\s*if \(session\) updateAccountLabel/);
-  assert.match(authSrc, /apiRequest\("\/api\/auth\/me"\)/);
+  assert.match(authSrc, /apiRequest\("\/api\/auth\/me"(?:,\s*\{ cache: "no-store" \})?\)/);
 });

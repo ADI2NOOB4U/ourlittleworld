@@ -142,6 +142,28 @@ export async function rollbackMigration(connection, id, sql) {
   }
 }
 
+export async function assertWebsiteDeletionRollbackSafe(connection) {
+  const [rows] = await connection.execute('SELECT COUNT(*) AS pending_jobs FROM website_deletion_jobs');
+  const pendingJobs = Number(rows[0]?.pending_jobs || 0);
+  if (pendingJobs > 0) {
+    throw new Error(
+      `Cannot roll back migration 016 while ${pendingJobs} website deletion job(s) still need storage cleanup. Retry those deletions before rolling back.`,
+    );
+  }
+}
+
+export async function assertLoginActivityRollbackSafe(connection) {
+  const [events] = await connection.execute('SELECT COUNT(*) AS event_count FROM login_activity');
+  const [users] = await connection.execute('SELECT COUNT(*) AS last_login_count FROM users WHERE last_login_at IS NOT NULL');
+  const eventCount = Number(events[0]?.event_count || 0);
+  const lastLoginCount = Number(users[0]?.last_login_count || 0);
+  if (eventCount > 0 || lastLoginCount > 0) {
+    throw new Error(
+      `Cannot roll back migration 012 because it would erase ${eventCount} login activity event(s) and ${lastLoginCount} last-login timestamp(s). Preserve or export this history before rolling back.`,
+    );
+  }
+}
+
 function migrationLockPath() {
   const checkoutKey = createHash('sha256').update(path.resolve(__dirname)).digest('hex').slice(0, 16);
   return path.join(os.tmpdir(), `ourlittleworld-migrate-${checkoutKey}.lock`);
@@ -174,6 +196,12 @@ export async function runMigrationCommand(action = 'up') {
       const downFile = files.find((file) => file.startsWith(latest) && file.endsWith('.down.sql'));
       if (!downFile) throw new Error(`Rollback file missing for ${latest}`);
       const sql = await fs.readFile(path.join(migrationDir, downFile), 'utf8');
+      if (latest === '016_website_deletion_state') {
+        await assertWebsiteDeletionRollbackSafe(connection);
+      }
+      if (latest === '012_login_activity') {
+        await assertLoginActivityRollbackSafe(connection);
+      }
       await rollbackMigration(connection, latest, sql);
       console.log(`Rolled back ${latest}`);
     } else {

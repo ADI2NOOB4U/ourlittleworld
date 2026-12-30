@@ -21,6 +21,7 @@ const PENDING_KEY = "our-little-world:pending-create";
 const API_BASE = getApiBase();
 let csrfToken = null;
 let inFlightCsrfPromise = null;
+let sessionRestorePromise = null;
 
 function setI18nText(node, key) {
   if (!node) return;
@@ -587,14 +588,15 @@ export function initCreatorAuth() {
   }
 
   function listCreatorDrafts(session) {
-    const prefix = `our-little-world:draft:creator:${session.id}:`;
+    const ownerIds = new Set([session.id, session.email ? createCreatorId(session.email) : null].filter(Boolean));
+    const prefixes = [...ownerIds].map((ownerId) => `our-little-world:draft:creator:${ownerId}:`);
     const items = [];
 
     try {
       if (typeof localStorage === "undefined") return items;
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index);
-        if (!key?.startsWith(prefix)) continue;
+        if (!key || !prefixes.some((prefix) => key.startsWith(prefix))) continue;
         try {
           const parsed = JSON.parse(localStorage.getItem(key));
           if (parsed && typeof parsed === "object") items.push({ key, config: parsed });
@@ -621,6 +623,7 @@ export function initCreatorAuth() {
   });
 
   async function openDashboard() {
+    if (sessionRestorePromise) await sessionRestorePromise;
     const session = getCreatorSession();
     if (!session) {
       openAuth({ intent: "dashboard" });
@@ -632,6 +635,10 @@ export function initCreatorAuth() {
     platformView.hidden = true;
     dashboardView.hidden = false;
     dashboardList.replaceChildren();
+    for (const selector of ["#dash-count-total", "#dash-count-published", "#dash-count-draft"]) {
+      const count = document.querySelector(selector);
+      if (count) count.textContent = "—";
+    }
 
     const welcomeEl = document.querySelector("#dashboard-welcome");
     if (welcomeEl && session.name) {
@@ -646,16 +653,39 @@ export function initCreatorAuth() {
     dashboardList.append(loading);
 
     try {
-      const { websites } = await apiRequest("/api/websites");
+      const response = await apiRequest("/api/websites", { cache: "no-store" });
       if (myToken !== dashboardLoadToken) return;
+      if (!response || !Array.isArray(response.websites)) {
+        const error = new Error("The account server returned an invalid website list.");
+        error.code = "INVALID_WEBSITE_LIST";
+        error.status = 502;
+        throw error;
+      }
 
       const seenIds = new Set();
       const uniqueWebsites = [];
-      for (const site of Array.isArray(websites) ? websites : []) {
+      for (const site of response.websites) {
         const key = site?.id || site?.slug;
         if (key && seenIds.has(key)) continue;
         if (key) seenIds.add(key);
         uniqueWebsites.push(site);
+      }
+      for (const { key, config } of listCreatorDrafts(session)) {
+        const websiteId = config.id || key.slice(key.lastIndexOf(":") + 1);
+        if (seenIds.has(websiteId)) continue;
+        seenIds.add(websiteId);
+        uniqueWebsites.push({
+          id: websiteId,
+          title: config.title || t("dashboard.untitled"),
+          slug: config.publishing?.slug || null,
+          status: config.publishing?.status === "published" ? "published" : "draft",
+          draft_config: config,
+          published_config: null,
+          created_at: config.metadata?.createdAt || config.metadata?.updatedAt || null,
+          updated_at: config.metadata?.updatedAt || config.metadata?.createdAt || null,
+          deletion_state: "active",
+          localDraftKey: key,
+        });
       }
 
       const publishedCount = uniqueWebsites.filter((w) => w.status === "published").length;
@@ -747,7 +777,19 @@ export function initCreatorAuth() {
         edit.className = "entry-button";
         edit.type = "button";
         setI18nText(edit, "dashboard.edit");
-        edit.addEventListener("click", () => openBackendEditor(website));
+        edit.addEventListener("click", () => {
+          if (!website.localDraftKey) {
+            openBackendEditor(website);
+            return;
+          }
+          const url = new URL(window.location.href);
+          url.searchParams.set("mode", "editor");
+          url.searchParams.set("creator", session.id);
+          url.searchParams.set("source", "draft");
+          url.searchParams.set("draftKey", website.localDraftKey);
+          url.hash = "#home";
+          window.location.href = url.toString();
+        });
 
         const preview = document.createElement("button");
         preview.className = "editor-reset";
@@ -756,7 +798,13 @@ export function initCreatorAuth() {
         preview.addEventListener("click", () => {
           const url = new URL(window.location.href);
           url.searchParams.set("mode", "preview");
-          url.searchParams.set("websiteId", website.id);
+          if (website.localDraftKey) {
+            url.searchParams.set("creator", session.id);
+            url.searchParams.set("draftKey", website.localDraftKey);
+            url.searchParams.delete("websiteId");
+          } else {
+            url.searchParams.set("websiteId", website.id);
+          }
           url.hash = "#home";
           window.location.href = url.toString();
         });
@@ -766,6 +814,16 @@ export function initCreatorAuth() {
         publish.type = "button";
         setI18nText(publish, website.status === "published" ? "dashboard.republish" : "editor.publish");
         publish.addEventListener("click", async () => {
+          if (website.localDraftKey) {
+            const url = new URL(window.location.href);
+            url.searchParams.set("mode", "editor");
+            url.searchParams.set("creator", session.id);
+            url.searchParams.set("source", "draft");
+            url.searchParams.set("draftKey", website.localDraftKey);
+            url.hash = "#home";
+            window.location.href = url.toString();
+            return;
+          }
           if (!confirmImageExpiryBeforeShare(website)) return;
           publish.disabled = true;
           try {
@@ -794,6 +852,15 @@ export function initCreatorAuth() {
         copy.addEventListener("click", async () => {
           if (!website.slug || website.status !== "published") return;
           if (!confirmImageExpiryBeforeShare(website)) return;
+          if (website.localDraftKey) {
+            const { portableUrl } = buildPublishedShareUrl(website.draft_config, {
+              draftKey: website.localDraftKey,
+              customBaseUrl: website.draft_config?.publishing?.customBaseUrl || "",
+            });
+            try { await navigator.clipboard.writeText(portableUrl); setI18nText(copy, "dashboard.linkCopied"); }
+            catch { window.prompt(t("dashboard.copyPublishedUrl"), portableUrl); }
+            return;
+          }
           const url = new URL(window.location.origin + window.location.pathname);
           url.searchParams.set("public", website.slug);
           try { await navigator.clipboard.writeText(url.toString()); setI18nText(copy, "dashboard.linkCopied"); }
@@ -807,6 +874,19 @@ export function initCreatorAuth() {
         duplicate.addEventListener("click", async () => {
           duplicate.disabled = true;
           try {
+            if (website.localDraftKey) {
+              const copySource = clone(website.draft_config);
+              copySource.title = `${copySource.title || t("dashboard.untitled")} (Copy)`;
+              copySource.publishing = { ...(copySource.publishing || {}), status: "draft", publishedUrl: null };
+              const createdDraft = createCreatorDraft(session, copySource.publishing?.templateId || "our-little-world", copySource);
+              const idMap = website.id ? await duplicateWebsiteMedia(website.id, createdDraft.websiteId) : null;
+              remapDuplicatedMedia(createdDraft.draft, idMap);
+              const saved = safeLocalSet(createdDraft.draftKey, JSON.stringify(createdDraft.draft));
+              if (!saved.ok) throw new Error(saved.error);
+              await openDashboard();
+              setDashboardMessage("dashboard.websiteDuplicated", "success");
+              return;
+            }
             await apiRequest(`/api/websites/${website.id}/duplicate`, { method: "POST", body: "{}" });
             await openDashboard();
             setDashboardMessage("dashboard.websiteDuplicated", "success");
@@ -826,7 +906,12 @@ export function initCreatorAuth() {
           remove.disabled = true;
           remove.textContent = t("dashboard.deleteStageWorking");
           try {
-            await apiRequest(`/api/websites/${website.id}`, { method: "DELETE" });
+            if (website.localDraftKey) {
+              if (website.id) await deleteWebsiteMedia(website.id);
+              deleteDraftFromStorage(website.localDraftKey);
+            } else {
+              await apiRequest(`/api/websites/${website.id}`, { method: "DELETE" });
+            }
             await openDashboard();
             setDashboardMessage("dashboard.websiteDeleted", "success");
           } catch (error) {
@@ -859,7 +944,8 @@ export function initCreatorAuth() {
         publish.setAttribute("role", "menuitem");
         duplicate.setAttribute("role", "menuitem");
         actions.append(remove);
-        menu.append(preview, publish, duplicate);
+        if (website.localDraftKey) menu.append(preview, duplicate);
+        else menu.append(preview, publish, duplicate);
 
         const closeMenu = ({ restoreFocus = false } = {}) => {
           menu.hidden = true;
@@ -889,7 +975,7 @@ export function initCreatorAuth() {
         moreWrap.append(moreBtn, menu);
 
         if (website.deletion_state === "pending") actions.append(remove);
-        else actions.append(edit, copy, moreWrap);
+        else actions.append(edit, copy, remove, moreWrap);
         card.append(thumb, meta, actions);
         dashboardList.append(card);
       }
@@ -1049,8 +1135,7 @@ export function initCreatorAuth() {
       del.type = "button";
       setI18nText(del, "dashboard.delete");
       del.addEventListener("click", async () => {
-        const confirmed = window.confirm(t("dashboard.confirmDeleteLocal", { title: config.title || t("dashboard.untitled") }));
-        if (!confirmed) return;
+        if (!await confirmWebsiteDeletion(config)) return;
         if (config.id) await deleteWebsiteMedia(config.id);
         deleteDraftFromStorage(key);
         openDashboard();
@@ -1154,7 +1239,7 @@ export function initCreatorAuth() {
           turnstileToken,
         }),
       });
-      setSession({ id: result.user.id, name: result.user.username || result.user.email.split("@")[0] || "Creator" });
+      setSession({ id: result.user.id, email: result.user.email, name: result.user.username || result.user.email.split("@")[0] || "Creator" });
       setAuthStatus("auth.loggedIn");
       continueAfterAuth();
     } catch (error) {
@@ -1349,7 +1434,7 @@ export function initCreatorAuth() {
         method: "POST",
         body: JSON.stringify({ email: verificationEmail, code }),
       });
-      setSession({ id: result.user.id, name: result.user.username || "Creator" });
+      setSession({ id: result.user.id, email: result.user.email, name: result.user.username || "Creator" });
       setAuthStatus("auth.emailVerified");
       continueAfterAuth();
     } catch (error) {
@@ -1479,7 +1564,7 @@ export function initCreatorAuth() {
         method: "POST",
         body: JSON.stringify({ credential: response.credential }),
       });
-      setSession({ id: result.user.id, name: result.user.username || "Creator" });
+      setSession({ id: result.user.id, email: result.user.email, name: result.user.username || "Creator" });
       setAuthStatus("auth.googleSignedIn");
       continueAfterAuth();
     } catch (error) {
@@ -1683,9 +1768,9 @@ export function initCreatorAuth() {
     if (!dashboardView.hidden) openDashboard();
   });
 
-  apiRequest("/api/auth/me")
+  sessionRestorePromise = apiRequest("/api/auth/me", { cache: "no-store" })
     .then((result) => {
-      setSession({ id: result.user.id, name: result.user.username || result.user.email.split("@")[0] || "Creator" });
+      setSession({ id: result.user.id, email: result.user.email, name: result.user.username || result.user.email.split("@")[0] || "Creator" });
     })
     .catch((error) => {
       if (error.status === 401) {

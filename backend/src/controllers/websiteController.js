@@ -1,8 +1,12 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   createWebsite,
+  completeWebsiteDeletionJob,
   finalizeWebsiteDeletion,
+  findWebsiteDeletionJobByOwner,
   markWebsitePendingDeletion,
   websiteHasExternalMediaReferences,
   duplicateWebsiteByOwner,
@@ -16,7 +20,6 @@ import {
   setWebsitePreviewPasswordByOwner,
   unpublishWebsiteByOwner,
   updateWebsiteByOwner,
-  websiteExistsByOwner,
 } from '../models/websiteModel.js';
 import {
   consumeInviteAttempt,
@@ -36,6 +39,8 @@ import {
   revokeWebsiteUnlocks,
   unlockCookieName,
 } from '../services/previewUnlockService.js';
+
+const storageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../storage');
 
 function websiteNotFound(res) {
   return res.status(404).json({ error: 'WEBSITE_NOT_FOUND', message: 'Website not found' });
@@ -98,20 +103,23 @@ export async function remove(req, res, next) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.id)) {
       return res.status(400).json({ error: 'INVALID_WEBSITE_ID', message: 'Website ID is invalid' });
     }
-    const owned = await findWebsiteByOwner(req.params.id, req.user.id);
-    if (!owned) {
-      // A pending deletion remains visible as a retry-only card and is hidden
-      // from all normal owner and public reads.
-      const pending = await markWebsitePendingDeletion(req.params.id, req.user.id);
-      if (!pending) return websiteNotFound(res);
+    let job = await findWebsiteDeletionJobByOwner(req.params.id, req.user.id);
+    if (!job) {
+      const owned = await findWebsiteByOwner(req.params.id, req.user.id);
+      if (!owned) {
+        const pending = await markWebsitePendingDeletion(req.params.id, req.user.id);
+        if (!pending) return websiteNotFound(res);
+      }
+      if (await websiteHasExternalMediaReferences(req.params.id, req.user.id)) {
+        return res.status(409).json({ error: 'WEBSITE_MEDIA_SHARED', message: 'This website has media referenced by another website. Remove those references before deleting it.' });
+      }
+      await markWebsitePendingDeletion(req.params.id, req.user.id);
+      const mediaKeys = await listWebsiteMediaKeysByOwner(req.params.id, req.user.id);
+      job = await finalizeWebsiteDeletion(req.params.id, req.user.id, mediaKeys);
+      if (!job) return websiteNotFound(res);
     }
-    if (await websiteHasExternalMediaReferences(req.params.id, req.user.id)) {
-      return res.status(409).json({ error: 'WEBSITE_MEDIA_SHARED', message: 'This website has media referenced by another website. Remove those references before deleting it.' });
-    }
-    await markWebsitePendingDeletion(req.params.id, req.user.id);
-    const mediaKeys = await listWebsiteMediaKeysByOwner(req.params.id, req.user.id);
-    const storage = createMediaStorageAdapter();
-    for (const key of mediaKeys) {
+    const storage = createMediaStorageAdapter(env.storage, storageRoot);
+    for (const key of job.storage_keys) {
       try {
         await storage.remove(key);
       } catch (cause) {
@@ -122,11 +130,7 @@ export async function remove(req, res, next) {
         throw error;
       }
     }
-    const deleted = await finalizeWebsiteDeletion(req.params.id, req.user.id);
-    if (!deleted) {
-      if (!(await websiteExistsByOwner(req.params.id, req.user.id))) return res.status(204).end();
-      return websiteNotFound(res);
-    }
+    await completeWebsiteDeletionJob(req.params.id, req.user.id);
     await revokeWebsiteUnlocks(req.params.id).catch(() => {});
     res.status(204).end();
   } catch (error) { next(error); }
