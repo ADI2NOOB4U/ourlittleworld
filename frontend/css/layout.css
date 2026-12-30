@@ -3762,6 +3762,7 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  min-height: 52px;
   padding: 0.85rem 1rem;
   cursor: pointer;
   user-select: none;

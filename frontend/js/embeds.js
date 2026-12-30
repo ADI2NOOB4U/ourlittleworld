@@ -94,10 +94,10 @@ export function parseMediaEmbed(rawUrl) {
     return null;
   }
 
-  // Spotify track / album / playlist
+  // Spotify track / album / playlist / episode
   if (host === "open.spotify.com") {
     const path = parsed.pathname.replace(/^\/intl-[a-z]{2}(?=\/)/i, "");
-    const match = path.match(/^\/(?:embed\/)?(track|album|playlist)\/([a-zA-Z0-9]{16,32})(?:\/|$)/);
+    const match = path.match(/^\/(?:embed\/)?(track|album|playlist|episode)\/([a-zA-Z0-9]{16,32})(?:\/|$)/);
     if (match && SPOTIFY_ID_RE.test(match[2])) {
       const [, kind, id] = match;
       return {

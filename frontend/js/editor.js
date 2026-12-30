@@ -34,7 +34,7 @@ import {
 import { createPhotoModeEditorSection, normalizePhotoModeConfig } from "./photo-mode.js";
 import { createVoiceNotesEditorSection, normalizeVoiceNotesConfig } from "./voice-notes.js";
 import { normalizeLanguage, t } from "./i18n.js";
-import { renderMediaEmbed } from "./embeds.js";
+import { parseMediaEmbed, renderMediaEmbed } from "./embeds.js";
 import { attachTabPillGlide, withButtonProgress } from "./cinematic-effects.js";
 import { createReferencePhotoEditor } from "./reference-photo.js";
 
@@ -164,6 +164,22 @@ function makeCheckbox(labelText, checked, onChange) {
   input.checked = Boolean(checked);
   input.addEventListener("change", () => onChange(input.checked));
   return el("label", { className: "editor-check" }, [input, document.createTextNode(` ${labelText}`)]);
+}
+
+function makeEditorFolder(title, subtitle, children, { open = false } = {}) {
+  const attrs = { className: "studio-folder" };
+  if (open) attrs.open = "open";
+  const bodyChildren = (Array.isArray(children) ? children : [children]).filter(Boolean);
+  return el("details", attrs, [
+    el("summary", { className: "studio-folder-summary" }, [
+      el("span", { className: "studio-folder-meta" }, [
+        el("strong", { textContent: title }),
+        subtitle ? el("small", { textContent: subtitle }) : null,
+      ]),
+      el("span", { className: "studio-folder-chevron", "aria-hidden": "true", textContent: "▾" }),
+    ]),
+    el("div", { className: "studio-folder-body" }, bodyChildren),
+  ]);
 }
 
 function moveItem(arr, index, delta) {
@@ -1228,49 +1244,65 @@ export function initEditor({
         });
 
         const isDefault = pl.defaultTrackId === track.id;
-        listWrap.append(el("div", { className: "studio-item-card" }, [
-          el("div", { className: "studio-item-head" }, [
-            el("strong", { textContent: track.title || `${t("editor.musicUi.track")} ${index + 1}` }),
+        const embedMeta = track.src ? parseMediaEmbed(track.src) : null;
+        const trackBadge = track.mediaId
+          ? "Audio"
+          : (embedMeta?.provider === "spotify"
+            ? "Spotify"
+            : (embedMeta?.provider === "youtube" ? "YouTube" : (track.src ? "Link" : "Upload / link")));
+        const trackTitleLabel = track.title || `${t("editor.musicUi.track")} ${index + 1}`;
+        listWrap.append(makeEditorFolder(
+          trackTitleLabel,
+          track.artist ? `${track.artist} · ${trackBadge}` : trackBadge,
+          [
             el("div", { className: "studio-item-actions" }, [
               el("button", { type: "button", className: "mini-btn", textContent: t("editor.musicUi.preview"), onClick: () => previewTrack(track) }),
               el("button", { type: "button", className: "mini-btn", textContent: "↑", disabled: index === 0 ? "disabled" : undefined, onClick: () => { if (moveItem(pl.tracks, index, -1)) { scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
               el("button", { type: "button", className: "mini-btn", textContent: "↓", disabled: index === pl.tracks.length - 1 ? "disabled" : undefined, onClick: () => { if (moveItem(pl.tracks, index, 1)) { scheduleUpdate({ immediateSave: true }); renderStudio(); } } }),
               el("button", { type: "button", className: "mini-btn is-danger", textContent: t("editor.form.delete"), onClick: async () => { stopPreview(); if (track.mediaId) await deleteMedia(track.mediaId); if (track.coverMediaId) await deleteMedia(track.coverMediaId); pl.tracks.splice(index, 1); if (pl.defaultTrackId === track.id) pl.defaultTrackId = pl.tracks[0]?.id || ""; scheduleUpdate({ immediateSave: true }); renderStudio(); } }),
             ]),
-          ]),
-          el("div", { className: "editor-grid" }, [
-            makeField(t("editor.musicUi.trackTitle"), makeTextInput(`st-tr-t-${track.id}`, track.title, t("editor.musicUi.songTitle"), (v) => { track.title = v; scheduleUpdate(); })),
-            makeField(t("editor.musicUi.artist"), makeTextInput(`st-tr-a-${track.id}`, track.artist, t("editor.musicUi.artistName"), (v) => { track.artist = v; scheduleUpdate(); })),
-          ]),
-          makeField(t("editor.musicUi.audioUrl"), makeTextInput(`st-tr-u-${track.id}`, track.src, t("editor.musicUi.audioUrlPlaceholder"), (v) => {
-            track.src = v;
-            if (v) track.mediaId = "";
-            if (v) renderMediaEmbed(embedPreview, v, { title: track.title || "", onInteract: pauseMusicForEmbed });
-            else embedPreview.replaceChildren();
-            scheduleUpdate();
-          })),
-          el("div", { className: "inline-upload-row" }, [
-            coverThumb,
-            el("label", { className: "editor-reset mini-upload-btn", for: `track-cover-${track.id}`, textContent: (track.coverMediaId || track.coverUrl) ? t("editor.musicUi.replaceCover") : t("editor.musicUi.addCover") }),
-            coverInput,
-            (track.coverMediaId || track.coverUrl) ? el("button", { type: "button", className: "mini-btn is-danger", textContent: t("editor.musicUi.removeCover"), onClick: async () => { if (track.coverMediaId) await deleteMedia(track.coverMediaId); track.coverMediaId = ""; track.coverUrl = ""; scheduleUpdate({ immediateSave: true }); renderStudio(); } }) : null,
-          ]),
-          el("div", { className: "inline-upload-row" }, [
-            el("label", { className: "editor-reset mini-upload-btn", for: `track-audio-${track.id}`, textContent: track.mediaId ? t("editor.musicUi.replaceAudio") : t("editor.musicUi.uploadAudio") }),
-            audioInput,
-            makeCheckbox(t("editor.musicUi.defaultTrack"), isDefault, (v) => {
-              pl.defaultTrackId = v ? track.id : "";
-              scheduleUpdate({ immediateSave: true });
-              renderStudio();
-            }),
-          ]),
-          audioHint,
-          embedPreview,
-          el("div", { className: "form-field" }, [
-            el("label", { textContent: t("editor.musicUi.assignSections") }),
-            sectionChecks,
-          ]),
-        ]));
+            el("div", { className: "editor-grid" }, [
+              makeField(t("editor.musicUi.trackTitle"), makeTextInput(`st-tr-t-${track.id}`, track.title, t("editor.musicUi.songTitle"), (v) => { track.title = v; scheduleUpdate(); })),
+              makeField(t("editor.musicUi.artist"), makeTextInput(`st-tr-a-${track.id}`, track.artist, t("editor.musicUi.artistName"), (v) => { track.artist = v; scheduleUpdate(); })),
+            ]),
+            makeField(t("editor.musicUi.audioUrl"), makeTextInput(`st-tr-u-${track.id}`, track.src, "Spotify, YouTube, or HTTPS audio link", (v) => {
+              track.src = v;
+              if (v) track.mediaId = "";
+              if (v) {
+                const ok = renderMediaEmbed(embedPreview, v, { title: track.title || "", onInteract: pauseMusicForEmbed });
+                if (ok) {
+                  config.features.music = true;
+                  pl.enabled = true;
+                }
+              } else {
+                embedPreview.replaceChildren();
+              }
+              scheduleUpdate();
+            })),
+            el("div", { className: "inline-upload-row" }, [
+              coverThumb,
+              el("label", { className: "editor-reset mini-upload-btn", for: `track-cover-${track.id}`, textContent: (track.coverMediaId || track.coverUrl) ? t("editor.musicUi.replaceCover") : t("editor.musicUi.addCover") }),
+              coverInput,
+              (track.coverMediaId || track.coverUrl) ? el("button", { type: "button", className: "mini-btn is-danger", textContent: t("editor.musicUi.removeCover"), onClick: async () => { if (track.coverMediaId) await deleteMedia(track.coverMediaId); track.coverMediaId = ""; track.coverUrl = ""; scheduleUpdate({ immediateSave: true }); renderStudio(); } }) : null,
+            ]),
+            el("div", { className: "inline-upload-row" }, [
+              el("label", { className: "editor-reset mini-upload-btn", for: `track-audio-${track.id}`, textContent: track.mediaId ? t("editor.musicUi.replaceAudio") : t("editor.musicUi.uploadAudio") }),
+              audioInput,
+              makeCheckbox(t("editor.musicUi.defaultTrack"), isDefault, (v) => {
+                pl.defaultTrackId = v ? track.id : "";
+                scheduleUpdate({ immediateSave: true });
+                renderStudio();
+              }),
+            ]),
+            audioHint,
+            embedPreview,
+            el("div", { className: "form-field" }, [
+              el("label", { textContent: t("editor.musicUi.assignSections") }),
+              sectionChecks,
+            ]),
+          ],
+          { open: index === 0 || pl.tracks.length === 1 },
+        ));
       });
     }
 
@@ -1325,71 +1357,84 @@ export function initEditor({
     }
 
     return el("div", { className: "studio-section" }, [
-      el("p", { className: "editor-section-note", textContent: t("editor.musicUi.assignmentNote") }),
-      el("div", { className: "editor-grid" }, [
-        makeCheckbox(t("editor.musicUi.enableMusic"), config.features.music && pl.enabled !== false, (v) => {
-          config.features.music = v;
-          pl.enabled = v;
-          if (!v) stopPreview();
-          scheduleUpdate();
-        }),
-        makeCheckbox(t("editor.musicUi.autoplay"), pl.autoplay, (v) => {
-          pl.autoplay = v;
-          scheduleUpdate();
-        }),
-      ]),
-      el("fieldset", {}, [
-        el("legend", { textContent: t("editor.musicUi.musicOnPage", { count: `${pageCount}` }) }),
-        makeField(t("editor.musicUi.selectPage"), pageSel),
-        pageAtLimit
-          ? el("p", { className: "field-hint", textContent: t("editor.musicUi.limitReachedHint") })
-          : null,
-        pageAssignmentsList,
-        el("div", { className: "inline-upload-row" }, [
-          reuseSel,
+      makeEditorFolder(
+        `${t("editor.musicUi.track")} (${pl.tracks.length})`,
+        "Upload audio or paste Spotify / YouTube links",
+        [
           el("button", {
             type: "button",
-            className: "mini-btn",
-            disabled: (pageAtLimit || !reusableTracks.length) ? "disabled" : undefined,
-            textContent: t("editor.musicUi.assignSong"),
+            className: "entry-button full-width-btn",
+            disabled: pageAtLimit ? "disabled" : undefined,
+            textContent: pageAtLimit ? t("editor.musicUi.pageLimit") : t("editor.musicUi.addTrack"),
             onClick: () => {
-              if (pageAtLimit || !reuseSel.value) return;
-              const target = pl.tracks.find((t) => t.id === reuseSel.value);
-              if (!target) return;
-              if (!Array.isArray(target.sectionAssignments)) target.sectionAssignments = [];
-              if (!target.sectionAssignments.includes(selectedPageId)) {
-                target.sectionAssignments.push(selectedPageId);
-                scheduleUpdate({ immediateSave: true });
-                renderStudio();
-              }
+              if (pageAtLimit) return;
+              const newTrack = {
+                id: makeId("track"),
+                title: "",
+                artist: "",
+                src: "",
+                mediaId: "",
+                coverMediaId: "",
+                coverUrl: "",
+                sectionAssignments: [selectedPageId],
+              };
+              pl.tracks.push(newTrack);
+              if (!pl.defaultTrackId) pl.defaultTrackId = newTrack.id;
+              scheduleUpdate({ immediateSave: true });
+              renderStudio();
             },
           }),
-        ]),
-      ]),
-      el("button", {
-        type: "button",
-        className: "entry-button full-width-btn",
-        disabled: pageAtLimit ? "disabled" : undefined,
-        textContent: pageAtLimit ? t("editor.musicUi.pageLimit") : t("editor.musicUi.addTrack"),
-        onClick: () => {
-          if (pageAtLimit) return;
-          const newTrack = {
-            id: makeId("track"),
-            title: "",
-            artist: "",
-            src: "",
-            mediaId: "",
-            coverMediaId: "",
-            coverUrl: "",
-            sectionAssignments: [selectedPageId],
-          };
-          pl.tracks.push(newTrack);
-          if (!pl.defaultTrackId) pl.defaultTrackId = newTrack.id;
-          scheduleUpdate({ immediateSave: true });
-          renderStudio();
-        },
-      }),
-      listWrap,
+          listWrap,
+        ],
+        { open: true },
+      ),
+      makeEditorFolder(
+        t("editor.musicUi.musicOnPage", { count: `${pageCount}` }),
+        t("editor.musicUi.selectPage"),
+        [
+          makeField(t("editor.musicUi.selectPage"), pageSel),
+          pageAtLimit
+            ? el("p", { className: "field-hint", textContent: t("editor.musicUi.limitReachedHint") })
+            : null,
+          pageAssignmentsList,
+          el("div", { className: "inline-upload-row" }, [
+            reuseSel,
+            el("button", {
+              type: "button",
+              className: "mini-btn",
+              disabled: (pageAtLimit || !reusableTracks.length) ? "disabled" : undefined,
+              textContent: t("editor.musicUi.assignSong"),
+              onClick: () => {
+                if (pageAtLimit || !reuseSel.value) return;
+                const target = pl.tracks.find((t) => t.id === reuseSel.value);
+                if (!target) return;
+                if (!Array.isArray(target.sectionAssignments)) target.sectionAssignments = [];
+                if (!target.sectionAssignments.includes(selectedPageId)) {
+                  target.sectionAssignments.push(selectedPageId);
+                  scheduleUpdate({ immediateSave: true });
+                  renderStudio();
+                }
+              },
+            }),
+          ]),
+        ],
+      ),
+      makeEditorFolder(
+        t("editor.musicUi.enableMusic"),
+        t("editor.musicUi.assignmentNote"),
+        [
+          makeCheckbox(t("editor.musicUi.enableMusic"), config.features.music && pl.enabled !== false, (v) => {
+            config.features.music = v;
+            pl.enabled = v;
+            if (!v) stopPreview();
+            scheduleUpdate();
+          }),
+          makeCheckbox(t("editor.musicUi.autoplay"), pl.autoplay, (v) => {
+            pl.autoplay = v;
+            scheduleUpdate();
+          }),
+        ],
+      ),
     ]);
   }
 
@@ -1736,63 +1781,76 @@ export function initEditor({
     });
 
     return el("div", { className: "studio-section" }, [
-      el("fieldset", {}, [
-        el("legend", { textContent: t("editor.games.memoryMatch") }),
-        makeCheckbox(t("editor.games.enableMemoryMatch"), config.features.memoryGame, (v) => { config.features.memoryGame = v; mg.enabled = v; scheduleUpdate(); }),
-        makeField(t("editor.games.artworkMode"), modeSel),
-        el("div", { className: "inline-upload-row" }, [
-          el("label", { className: "editor-reset mini-upload-btn", for: "st-mg-upload", textContent: t("editor.games.uploadCardPhotos") }),
-          mgUploadInput,
-          mgUploadStatus,
-        ]),
-        mgMediaStrip,
-        makeField(t("editor.games.externalPhotoUrls"), makeTextarea("st-mg-urls", (mg.photoUrls || []).join("\n"), 2, "https://…", (v) => {
-          mg.photoUrls = v.split(/\n|,/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
-          scheduleUpdate();
-        })),
-        makeField(t("editor.games.completionReveal"), makeTextarea("st-mg-reveal", mg.revealMessage, 2, t("editor.games.defaultRevealPlaceholder"), (v) => { mg.revealMessage = v; scheduleUpdate(); })),
-      ]),
-      el("fieldset", {}, [
-        el("legend", { textContent: t("editor.games.loveQuiz") }),
-        makeCheckbox(t("editor.games.enableLoveQuiz"), config.features.loveQuiz !== false, (v) => { config.features.loveQuiz = v; lq.enabled = v; scheduleUpdate(); }),
-        makeField(t("editor.games.finalSuccessMessage"), makeTextInput("st-lq-succ", lq.successMessage, t("editor.games.defaultSuccessPlaceholder"), (v) => { lq.successMessage = v; scheduleUpdate(); })),
-        el("button", {
-          type: "button",
-          className: "editor-reset full-width-btn",
-          textContent: t("editor.games.addQuestion"),
-          onClick: () => {
-            lq.questions.push({ id: makeId("q"), prompt: "", options: ["", "", "", ""], correctIndex: 0 });
-            scheduleUpdate({ immediateSave: true });
-            renderStudio();
-          },
-        }),
-        quizList,
-      ]),
-      el("fieldset", {}, [
-        el("legend", { textContent: t("editor.games.catchHearts") }),
-        makeCheckbox(t("editor.games.enableCatchHearts"), config.features.catchHearts !== false, (v) => { config.features.catchHearts = v; ch.enabled = v; scheduleUpdate(); }),
-        el("div", { className: "editor-grid" }, [
-          makeField(t("editor.games.difficulty"), diffSel),
-          makeField(t("editor.games.duration"), durInput),
-        ]),
-        makeField(t("editor.games.endMessage"), makeTextInput("st-ch-end", ch.endMessage, t("editor.games.defaultEndPlaceholder"), (v) => { ch.endMessage = v; scheduleUpdate(); })),
-      ]),
-      el("fieldset", {}, [
-        el("legend", { textContent: t("editor.games.unscramble") }),
-        makeCheckbox(t("editor.games.enableUnscramble"), config.features.unscrambleGame !== false, (v) => { config.features.unscrambleGame = v; ug.enabled = v; scheduleUpdate(); }),
-        makeField(t("editor.games.finalMessage"), makeTextInput("st-ug-fin", ug.finalMessage, t("editor.games.defaultFinalPlaceholder"), (v) => { ug.finalMessage = v; scheduleUpdate(); })),
-        el("button", {
-          type: "button",
-          className: "editor-reset full-width-btn",
-          textContent: t("editor.games.addWord"),
-          onClick: () => {
-            ug.words.push({ id: makeId("w"), word: "", hint: "" });
-            scheduleUpdate({ immediateSave: true });
-            renderStudio();
-          },
-        }),
-        wordList,
-      ]),
+      makeEditorFolder(
+        t("editor.games.memoryMatch"),
+        config.features.memoryGame ? "Enabled" : "Off",
+        [
+          makeCheckbox(t("editor.games.enableMemoryMatch"), config.features.memoryGame, (v) => { config.features.memoryGame = v; mg.enabled = v; scheduleUpdate(); }),
+          makeField(t("editor.games.artworkMode"), modeSel),
+          el("div", { className: "inline-upload-row" }, [
+            el("label", { className: "editor-reset mini-upload-btn", for: "st-mg-upload", textContent: t("editor.games.uploadCardPhotos") }),
+            mgUploadInput,
+            mgUploadStatus,
+          ]),
+          mgMediaStrip,
+          makeField(t("editor.games.externalPhotoUrls"), makeTextarea("st-mg-urls", (mg.photoUrls || []).join("\n"), 2, "https://…", (v) => {
+            mg.photoUrls = v.split(/\n|,/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
+            scheduleUpdate();
+          })),
+          makeField(t("editor.games.completionReveal"), makeTextarea("st-mg-reveal", mg.revealMessage, 2, t("editor.games.defaultRevealPlaceholder"), (v) => { mg.revealMessage = v; scheduleUpdate(); })),
+        ],
+        { open: true },
+      ),
+      makeEditorFolder(
+        t("editor.games.loveQuiz"),
+        `${(lq.questions || []).length} questions`,
+        [
+          makeCheckbox(t("editor.games.enableLoveQuiz"), config.features.loveQuiz !== false, (v) => { config.features.loveQuiz = v; lq.enabled = v; scheduleUpdate(); }),
+          makeField(t("editor.games.finalSuccessMessage"), makeTextInput("st-lq-succ", lq.successMessage, t("editor.games.defaultSuccessPlaceholder"), (v) => { lq.successMessage = v; scheduleUpdate(); })),
+          el("button", {
+            type: "button",
+            className: "editor-reset full-width-btn",
+            textContent: t("editor.games.addQuestion"),
+            onClick: () => {
+              lq.questions.push({ id: makeId("q"), prompt: "", options: ["", "", "", ""], correctIndex: 0 });
+              scheduleUpdate({ immediateSave: true });
+              renderStudio();
+            },
+          }),
+          quizList,
+        ],
+      ),
+      makeEditorFolder(
+        t("editor.games.catchHearts"),
+        config.features.catchHearts !== false ? "Enabled" : "Off",
+        [
+          makeCheckbox(t("editor.games.enableCatchHearts"), config.features.catchHearts !== false, (v) => { config.features.catchHearts = v; ch.enabled = v; scheduleUpdate(); }),
+          el("div", { className: "editor-grid" }, [
+            makeField(t("editor.games.difficulty"), diffSel),
+            makeField(t("editor.games.duration"), durInput),
+          ]),
+          makeField(t("editor.games.endMessage"), makeTextInput("st-ch-end", ch.endMessage, t("editor.games.defaultEndPlaceholder"), (v) => { ch.endMessage = v; scheduleUpdate(); })),
+        ],
+      ),
+      makeEditorFolder(
+        t("editor.games.unscramble"),
+        `${(ug.words || []).length} words`,
+        [
+          makeCheckbox(t("editor.games.enableUnscramble"), config.features.unscrambleGame !== false, (v) => { config.features.unscrambleGame = v; ug.enabled = v; scheduleUpdate(); }),
+          makeField(t("editor.games.finalMessage"), makeTextInput("st-ug-fin", ug.finalMessage, t("editor.games.defaultFinalPlaceholder"), (v) => { ug.finalMessage = v; scheduleUpdate(); })),
+          el("button", {
+            type: "button",
+            className: "editor-reset full-width-btn",
+            textContent: t("editor.games.addWord"),
+            onClick: () => {
+              ug.words.push({ id: makeId("w"), word: "", hint: "" });
+              scheduleUpdate({ immediateSave: true });
+              renderStudio();
+            },
+          }),
+          wordList,
+        ],
+      ),
     ]);
   }
 
@@ -1834,128 +1892,150 @@ export function initEditor({
     fgDefaultSel.addEventListener("change", () => { fg.defaultFlower = fgDefaultSel.value; scheduleUpdate(); });
 
     return el("div", { className: "studio-section" }, [
-      el("fieldset", {}, [
-        el("legend", { textContent: t("editor.surprisesUi.flowerGarden") }),
-        makeCheckbox(t("editor.surprisesUi.enableFlowerGarden"), config.features.flowerGarden, (v) => {
-          config.features.flowerGarden = v;
-          fg.enabled = v;
-          scheduleUpdate();
-        }),
-        makeCheckbox(t("editor.surprisesUi.multilingualPetals"), fg.showLanguages !== false, (v) => {
-          fg.showLanguages = v;
-          scheduleUpdate();
-        }),
-        makeCheckbox(t("editor.surprisesUi.autoBloom"), fg.autoBloom !== false, (v) => {
-          fg.autoBloom = v;
-          scheduleUpdate();
-        }),
-        el("div", { className: "editor-grid" }, [
-          makeField(t("editor.surprisesUi.palette"), fgPaletteSel),
-          makeField(t("editor.surprisesUi.defaultFlower"), fgDefaultSel),
-        ]),
-        makeField(t("editor.surprisesUi.captionMessage"), makeTextInput("st-fg-sub", fg.subtitle, t("editor.surprisesUi.subtitlePlaceholder"), (v) => { fg.subtitle = v; scheduleUpdate(); })),
-        el("div", { className: "form-field" }, [
-          el("label", { textContent: t("editor.surprisesUi.availableFlowers") }),
-          flowerChecks,
-        ]),
-      ]),
-      el("fieldset", {}, [
-        el("legend", { textContent: t("editor.surprisesUi.proposal") }),
-        makeCheckbox(t("editor.surprisesUi.enableProposal"), config.features.proposal, (v) => {
-          config.features.proposal = v;
-          config.features.surprise = v;
-          p.enabled = v;
-          scheduleUpdate();
-        }),
-        makeField(t("editor.surprisesUi.proposalQuestion"), makeTextInput("st-p-q", p.title, t("editor.surprisesUi.proposalPlaceholder"), (v) => { p.title = v; scheduleUpdate(); })),
-        makeField(t("editor.surprisesUi.supportNote"), makeTextInput("st-p-copy", p.copy, t("editor.surprisesUi.supportPlaceholder"), (v) => { p.copy = v; scheduleUpdate(); })),
-        el("div", { className: "editor-grid" }, [
-          makeField(t("editor.surprisesUi.yes"), makeTextInput("st-p-yes", p.yesLabel, t("editor.surprisesUi.yesPlaceholder"), (v) => { p.yesLabel = v; scheduleUpdate(); })),
-          makeField(t("editor.surprisesUi.no"), makeTextInput("st-p-no", p.noLabel, t("editor.surprisesUi.noPlaceholder"), (v) => { p.noLabel = v; scheduleUpdate(); })),
-        ]),
-        makeCheckbox(t("editor.surprisesUi.runaway"), p.runawayEnabled !== false, (v) => { p.runawayEnabled = v; scheduleUpdate(); }),
-        makeCheckbox(t("editor.surprisesUi.punchAnimation"), p.characterEnabled !== false, (v) => { p.characterEnabled = v; scheduleUpdate(); }),
-        makeCheckbox(t("editor.surprisesUi.particleBurst"), p.burstEnabled !== false, (v) => { p.burstEnabled = v; scheduleUpdate(); }),
-        makeField(t("editor.surprisesUi.dodgeMessages"), makeTextarea("st-p-msgs", (p.dodgeMessages || []).join("\n"), 2, t("editor.surprisesUi.dodgePlaceholder"), (v) => {
-          p.dodgeMessages = v.split(/\n|,/).map((s) => s.trim()).filter(Boolean);
-          scheduleUpdate();
-        })),
-        makeField(t("editor.surprisesUi.acceptanceMessage"), makeTextarea("st-p-acc", p.acceptanceMessage, 2, t("editor.surprisesUi.acceptancePlaceholder"), (v) => { p.acceptanceMessage = v; scheduleUpdate(); })),
-        makeField(t("editor.surprisesUi.certificateTitle"), makeTextInput("st-p-cert", p.certificateTitle, t("editor.surprisesUi.certificatePlaceholder"), (v) => { p.certificateTitle = v; scheduleUpdate(); })),
-        makeField(t("editor.surprisesUi.specialMessage"), makeTextInput("st-p-spec", p.certificateSpecialMessage, t("editor.surprisesUi.specialPlaceholder"), (v) => { p.certificateSpecialMessage = v; scheduleUpdate(); })),
-        makeField(t("editor.surprisesUi.finalMessage"), makeTextInput("st-p-fin", p.certificateFinalMessage, t("editor.surprisesUi.congratulationsPlaceholder"), (v) => { p.certificateFinalMessage = v; scheduleUpdate(); })),
-        makeField(t("editor.surprisesUi.thumbprint"), makeTextInput("st-p-thumb", p.thumbprintFunnyMessage, t("editor.surprisesUi.thumbprintPlaceholder"), (v) => { p.thumbprintFunnyMessage = v; scheduleUpdate(); })),
-        makeField(t("editor.surprisesUi.disclaimer"), makeTextInput("st-p-disc", p.certificateDisclaimer, t("editor.surprisesUi.disclaimerPlaceholder"), (v) => { p.certificateDisclaimer = v; scheduleUpdate(); })),
-      ]),
-      el("fieldset", {}, [
-        el("legend", { textContent: t("editor.surprisesUi.heartRose") }),
-        makeCheckbox(t("editor.surprisesUi.enableHeartRose"), config.features.heartRose !== false, (v) => { config.features.heartRose = v; scheduleUpdate(); }),
-        makeField(t("editor.surprisesUi.roseMessage"), makeTextInput("st-hr-msg", config.heartRose?.message, t("editor.surprisesUi.roseMessagePlaceholder"), (v) => { config.heartRose.message = v; scheduleUpdate(); })),
-      ]),
-      el("fieldset", {}, [
-        el("legend", { textContent: t("editor.surprisesUi.referencePhotoTitle") }),
-        makeField(t("editor.surprisesUi.referencePhotoTitle"), createReferencePhotoEditor({
-          value: config.poseCamera?.referencePhotoUrl || "",
-          labels: {
-            title: t("editor.surprisesUi.referencePhotoTitle"),
-            placeholder: t("editor.surprisesUi.referencePhotoPlaceholder"),
-            apply: t("editor.surprisesUi.referencePhotoApply"),
-            clear: t("editor.surprisesUi.referencePhotoClear"),
-            loading: t("editor.surprisesUi.referencePhotoLoading"),
-            loaded: t("editor.surprisesUi.referencePhotoLoaded"),
-            cleared: t("editor.surprisesUi.referencePhotoCleared"),
-            failed: t("editor.surprisesUi.referencePhotoFailed"),
-            previewAlt: t("editor.surprisesUi.referencePhotoPreviewAlt"),
-          },
-          onApply: (url) => { config.poseCamera.referencePhotoUrl = url; scheduleUpdate(); },
-          onClear: () => { delete config.poseCamera.referencePhotoUrl; scheduleUpdate(); },
-        })),
-        makeCheckbox(t("editor.surprisesUi.enablePoseCamera"), config.features.poseCamera !== false, (v) => { config.features.poseCamera = v; scheduleUpdate(); }),
-        el("p", { className: "field-hint", textContent: t("editor.surprisesUi.referencePhotoCameraHint") }),
-      ]),
-      el("fieldset", {}, [
-        el("legend", { textContent: t("editor.surprisesUi.robloxVideo") }),
-        makeCheckbox(t("editor.surprisesUi.enableRoblox"), config.features.robloxSurprise !== false, (v) => { config.features.robloxSurprise = v; scheduleUpdate(); }),
-        makeField(t("editor.surprisesUi.videoUrl"), makeTextInput("st-rbx-url", config.robloxVideo?.src, "https://…/video.mp4", (v) => { config.robloxVideo.src = v; scheduleUpdate(); })),
-        makeField(t("editor.surprisesUi.videoCaption"), makeTextInput("st-rbx-cap", config.robloxVideo?.caption, t("editor.surprisesUi.funnyClipPlaceholder"), (v) => { config.robloxVideo.caption = v; scheduleUpdate(); })),
-      ]),
-      el("fieldset", {}, [
-        el("legend", { textContent: t("editor.surprisesUi.littleExtras") }),
-        makeCheckbox(t("editor.surprisesUi.enableExtras"), config.features.optionalSurprises !== false, (v) => { config.features.optionalSurprises = v; scheduleUpdate(); }),
-        makeCheckbox(t("editor.surprisesUi.virtualHug"), config.optionalSurprises?.virtualHugEnabled !== false, (v) => { config.optionalSurprises.virtualHugEnabled = v; scheduleUpdate(); }),
-        makeCheckbox(t("editor.surprisesUi.scratchCard"), config.optionalSurprises?.scratchCardEnabled !== false, (v) => { config.optionalSurprises.scratchCardEnabled = v; scheduleUpdate(); }),
-        makeField(t("editor.surprisesUi.scratchMessage"), makeTextInput("st-sc-msg", config.optionalSurprises?.scratchCardMessage, t("editor.surprisesUi.scratchPlaceholder"), (v) => { config.optionalSurprises.scratchCardMessage = v; scheduleUpdate(); })),
-        makeCheckbox(t("editor.surprisesUi.randomCompliments"), config.optionalSurprises?.complimentsEnabled !== false, (v) => { config.optionalSurprises.complimentsEnabled = v; scheduleUpdate(); }),
-        makeField(
-          t("editor.surprisesUi.customReminders"),
-          makeTextarea(
-            "st-custom-reminders",
-            Array.isArray(config.optionalSurprises?.compliments) ? config.optionalSurprises.compliments.join("\n") : "",
-            4,
-            t("editor.surprisesUi.reminderPlaceholder"),
-            (v) => {
-              config.optionalSurprises = config.optionalSurprises || {};
-              config.optionalSurprises.compliments = v.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-              scheduleUpdate();
+      makeEditorFolder(
+        t("editor.surprisesUi.flowerGarden"),
+        config.features.flowerGarden ? "Enabled" : "Off",
+        [
+          makeCheckbox(t("editor.surprisesUi.enableFlowerGarden"), config.features.flowerGarden, (v) => {
+            config.features.flowerGarden = v;
+            fg.enabled = v;
+            scheduleUpdate();
+          }),
+          makeCheckbox(t("editor.surprisesUi.multilingualPetals"), fg.showLanguages !== false, (v) => {
+            fg.showLanguages = v;
+            scheduleUpdate();
+          }),
+          makeCheckbox(t("editor.surprisesUi.autoBloom"), fg.autoBloom !== false, (v) => {
+            fg.autoBloom = v;
+            scheduleUpdate();
+          }),
+          el("div", { className: "editor-grid" }, [
+            makeField(t("editor.surprisesUi.palette"), fgPaletteSel),
+            makeField(t("editor.surprisesUi.defaultFlower"), fgDefaultSel),
+          ]),
+          makeField(t("editor.surprisesUi.captionMessage"), makeTextInput("st-fg-sub", fg.subtitle, t("editor.surprisesUi.subtitlePlaceholder"), (v) => { fg.subtitle = v; scheduleUpdate(); })),
+          el("div", { className: "form-field" }, [
+            el("label", { textContent: t("editor.surprisesUi.availableFlowers") }),
+            flowerChecks,
+          ]),
+        ],
+        { open: true },
+      ),
+      makeEditorFolder(
+        t("editor.surprisesUi.proposal"),
+        config.features.proposal ? "Enabled" : "Off",
+        [
+          makeCheckbox(t("editor.surprisesUi.enableProposal"), config.features.proposal, (v) => {
+            config.features.proposal = v;
+            config.features.surprise = v;
+            p.enabled = v;
+            scheduleUpdate();
+          }),
+          makeField(t("editor.surprisesUi.proposalQuestion"), makeTextInput("st-p-q", p.title, t("editor.surprisesUi.proposalPlaceholder"), (v) => { p.title = v; scheduleUpdate(); })),
+          makeField(t("editor.surprisesUi.supportNote"), makeTextInput("st-p-copy", p.copy, t("editor.surprisesUi.supportPlaceholder"), (v) => { p.copy = v; scheduleUpdate(); })),
+          el("div", { className: "editor-grid" }, [
+            makeField(t("editor.surprisesUi.yes"), makeTextInput("st-p-yes", p.yesLabel, t("editor.surprisesUi.yesPlaceholder"), (v) => { p.yesLabel = v; scheduleUpdate(); })),
+            makeField(t("editor.surprisesUi.no"), makeTextInput("st-p-no", p.noLabel, t("editor.surprisesUi.noPlaceholder"), (v) => { p.noLabel = v; scheduleUpdate(); })),
+          ]),
+          makeCheckbox(t("editor.surprisesUi.runaway"), p.runawayEnabled !== false, (v) => { p.runawayEnabled = v; scheduleUpdate(); }),
+          makeCheckbox(t("editor.surprisesUi.punchAnimation"), p.characterEnabled !== false, (v) => { p.characterEnabled = v; scheduleUpdate(); }),
+          makeCheckbox(t("editor.surprisesUi.particleBurst"), p.burstEnabled !== false, (v) => { p.burstEnabled = v; scheduleUpdate(); }),
+          makeField(t("editor.surprisesUi.dodgeMessages"), makeTextarea("st-p-msgs", (p.dodgeMessages || []).join("\n"), 2, t("editor.surprisesUi.dodgePlaceholder"), (v) => {
+            p.dodgeMessages = v.split(/\n|,/).map((s) => s.trim()).filter(Boolean);
+            scheduleUpdate();
+          })),
+          makeField(t("editor.surprisesUi.acceptanceMessage"), makeTextarea("st-p-acc", p.acceptanceMessage, 2, t("editor.surprisesUi.acceptancePlaceholder"), (v) => { p.acceptanceMessage = v; scheduleUpdate(); })),
+          makeField(t("editor.surprisesUi.certificateTitle"), makeTextInput("st-p-cert", p.certificateTitle, t("editor.surprisesUi.certificatePlaceholder"), (v) => { p.certificateTitle = v; scheduleUpdate(); })),
+          makeField(t("editor.surprisesUi.specialMessage"), makeTextInput("st-p-spec", p.certificateSpecialMessage, t("editor.surprisesUi.specialPlaceholder"), (v) => { p.certificateSpecialMessage = v; scheduleUpdate(); })),
+          makeField(t("editor.surprisesUi.finalMessage"), makeTextInput("st-p-fin", p.certificateFinalMessage, t("editor.surprisesUi.congratulationsPlaceholder"), (v) => { p.certificateFinalMessage = v; scheduleUpdate(); })),
+          makeField(t("editor.surprisesUi.thumbprint"), makeTextInput("st-p-thumb", p.thumbprintFunnyMessage, t("editor.surprisesUi.thumbprintPlaceholder"), (v) => { p.thumbprintFunnyMessage = v; scheduleUpdate(); })),
+          makeField(t("editor.surprisesUi.disclaimer"), makeTextInput("st-p-disc", p.certificateDisclaimer, t("editor.surprisesUi.disclaimerPlaceholder"), (v) => { p.certificateDisclaimer = v; scheduleUpdate(); })),
+        ],
+      ),
+      makeEditorFolder(
+        t("editor.surprisesUi.heartRose"),
+        config.features.heartRose !== false ? "Liquid Heart · Enabled" : "Off",
+        [
+          makeCheckbox(t("editor.surprisesUi.enableHeartRose"), config.features.heartRose !== false, (v) => { config.features.heartRose = v; scheduleUpdate(); }),
+          makeField(t("editor.surprisesUi.roseMessage"), makeTextInput("st-hr-msg", config.heartRose?.message, t("editor.surprisesUi.roseMessagePlaceholder"), (v) => { config.heartRose.message = v; scheduleUpdate(); })),
+        ],
+      ),
+      makeEditorFolder(
+        t("editor.surprisesUi.referencePhotoTitle"),
+        config.features.poseCamera !== false ? "Enabled" : "Off",
+        [
+          makeField(t("editor.surprisesUi.referencePhotoTitle"), createReferencePhotoEditor({
+            value: config.poseCamera?.referencePhotoUrl || "",
+            labels: {
+              title: t("editor.surprisesUi.referencePhotoTitle"),
+              placeholder: t("editor.surprisesUi.referencePhotoPlaceholder"),
+              apply: t("editor.surprisesUi.referencePhotoApply"),
+              clear: t("editor.surprisesUi.referencePhotoClear"),
+              loading: t("editor.surprisesUi.referencePhotoLoading"),
+              loaded: t("editor.surprisesUi.referencePhotoLoaded"),
+              cleared: t("editor.surprisesUi.referencePhotoCleared"),
+              failed: t("editor.surprisesUi.referencePhotoFailed"),
+              previewAlt: t("editor.surprisesUi.referencePhotoPreviewAlt"),
             },
+            onApply: (url) => { config.poseCamera.referencePhotoUrl = url; scheduleUpdate(); },
+            onClear: () => { delete config.poseCamera.referencePhotoUrl; scheduleUpdate(); },
+          })),
+          makeCheckbox(t("editor.surprisesUi.enablePoseCamera"), config.features.poseCamera !== false, (v) => { config.features.poseCamera = v; scheduleUpdate(); }),
+          el("p", { className: "field-hint", textContent: t("editor.surprisesUi.referencePhotoCameraHint") }),
+        ],
+      ),
+      makeEditorFolder(
+        t("editor.surprisesUi.robloxVideo"),
+        config.features.robloxSurprise !== false ? "Enabled" : "Off",
+        [
+          makeCheckbox(t("editor.surprisesUi.enableRoblox"), config.features.robloxSurprise !== false, (v) => { config.features.robloxSurprise = v; scheduleUpdate(); }),
+          makeField(t("editor.surprisesUi.videoUrl"), makeTextInput("st-rbx-url", config.robloxVideo?.src, "https://…/video.mp4", (v) => { config.robloxVideo.src = v; scheduleUpdate(); })),
+          makeField(t("editor.surprisesUi.videoCaption"), makeTextInput("st-rbx-cap", config.robloxVideo?.caption, t("editor.surprisesUi.funnyClipPlaceholder"), (v) => { config.robloxVideo.caption = v; scheduleUpdate(); })),
+        ],
+      ),
+      makeEditorFolder(
+        t("editor.surprisesUi.littleExtras"),
+        config.features.optionalSurprises !== false ? "Enabled" : "Off",
+        [
+          makeCheckbox(t("editor.surprisesUi.enableExtras"), config.features.optionalSurprises !== false, (v) => { config.features.optionalSurprises = v; scheduleUpdate(); }),
+          makeCheckbox(t("editor.surprisesUi.virtualHug"), config.optionalSurprises?.virtualHugEnabled !== false, (v) => { config.optionalSurprises.virtualHugEnabled = v; scheduleUpdate(); }),
+          makeCheckbox(t("editor.surprisesUi.scratchCard"), config.optionalSurprises?.scratchCardEnabled !== false, (v) => { config.optionalSurprises.scratchCardEnabled = v; scheduleUpdate(); }),
+          makeField(t("editor.surprisesUi.scratchMessage"), makeTextInput("st-sc-msg", config.optionalSurprises?.scratchCardMessage, t("editor.surprisesUi.scratchPlaceholder"), (v) => { config.optionalSurprises.scratchCardMessage = v; scheduleUpdate(); })),
+          makeCheckbox(t("editor.surprisesUi.randomCompliments"), config.optionalSurprises?.complimentsEnabled !== false, (v) => { config.optionalSurprises.complimentsEnabled = v; scheduleUpdate(); }),
+          makeField(
+            t("editor.surprisesUi.customReminders"),
+            makeTextarea(
+              "st-custom-reminders",
+              Array.isArray(config.optionalSurprises?.compliments) ? config.optionalSurprises.compliments.join("\n") : "",
+              4,
+              t("editor.surprisesUi.reminderPlaceholder"),
+              (v) => {
+                config.optionalSurprises = config.optionalSurprises || {};
+                config.optionalSurprises.compliments = v.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+                scheduleUpdate();
+              },
+            ),
+            t("editor.surprisesUi.reminderHint"),
           ),
-          t("editor.surprisesUi.reminderHint"),
-        ),
-      ]),
-      el("fieldset", {}, [
-        el("legend", { textContent: t("editor.surprisesUi.museumRooms") }),
-        makeCheckbox(t("editor.surprisesUi.enableMuseum"), config.museum?.enabled !== false, (v) => { config.museum.enabled = v; scheduleUpdate(); }),
-        ...(config.museum?.rooms || []).map((room) => {
-          const defaultRoom = demoWebsite.museum.rooms.find(
-            (item) => item.id === room.id && item.title === room.title,
-          );
-          const roomTitle = defaultRoom ? t(`editor.surprisesUi.roomTitles.${room.id}`) : room.title;
-          return makeField(
-            roomTitle,
-            makeTextarea(`st-mus-${room.id}`, room.content, 2, t("editor.surprisesUi.roomContent", { title: roomTitle }), (v) => { room.content = v; scheduleUpdate(); }),
-          );
-        }),
-      ]),
+        ],
+      ),
+      makeEditorFolder(
+        t("editor.surprisesUi.museumRooms"),
+        `${(config.museum?.rooms || []).length} rooms`,
+        [
+          makeCheckbox(t("editor.surprisesUi.enableMuseum"), config.museum?.enabled !== false, (v) => { config.museum.enabled = v; scheduleUpdate(); }),
+          ...(config.museum?.rooms || []).map((room) => {
+            const defaultRoom = demoWebsite.museum.rooms.find(
+              (item) => item.id === room.id && item.title === room.title,
+            );
+            const roomTitle = defaultRoom ? t(`editor.surprisesUi.roomTitles.${room.id}`) : room.title;
+            return makeField(
+              roomTitle,
+              makeTextarea(`st-mus-${room.id}`, room.content, 2, t("editor.surprisesUi.roomContent", { title: roomTitle }), (v) => { room.content = v; scheduleUpdate(); }),
+            );
+          }),
+        ],
+      ),
     ]);
   }
 
