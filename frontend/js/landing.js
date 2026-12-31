@@ -172,7 +172,11 @@ export function initLanding({ onExploreSample, onCreateWorld, onOpenAccount } = 
   // 5. Primary CTAs & Explore actions
   platformView.querySelectorAll("[data-action='explore-sample']").forEach((btn) => {
     btn.addEventListener("click", () => {
-      onExploreSample?.(btn.dataset.themePreset || null);
+      onExploreSample?.({
+        themePreset: btn.dataset.themePreset || null,
+        sampleVariant: btn.dataset.sampleVariant || "blank",
+        sampleParentRole: btn.dataset.sampleParentRole || null,
+      });
     });
   });
 

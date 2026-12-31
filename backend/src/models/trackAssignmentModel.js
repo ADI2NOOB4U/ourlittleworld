@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { dbPool } from '../config/database.js';
 import { formatTrack } from './trackModel.js';
 
-export const MAX_TRACKS_PER_PAGE = 5;
+export const MAX_TRACKS_PER_PAGE = 10;
 
 function formatAssignmentRow(row) {
   return {
@@ -87,7 +87,7 @@ export async function assignTrackToPage({ websiteId, ownerId, pageId, trackId })
       return { error: 'DUPLICATE_ASSIGNMENT', status: 409, message: 'This song is already assigned to this page.' };
     }
 
-    // Enforce strict 5-track limit per page
+    // Enforce 10-track limit per page
     const [countRows] = await conn.execute(
       'SELECT COUNT(*) AS cnt, COALESCE(MAX(display_position), -1) + 1 AS next_pos FROM website_track_assignments WHERE website_id = ? AND page_id = ?',
       [websiteId, pageId],
@@ -98,7 +98,7 @@ export async function assignTrackToPage({ websiteId, ownerId, pageId, trackId })
       return {
         error: 'PAGE_TRACK_LIMIT',
         status: 409,
-        message: "You've reached the 5-song limit for this page. Remove a song to add another.",
+        message: "You've reached the 10-song limit for this page. Remove a song to add another.",
       };
     }
 

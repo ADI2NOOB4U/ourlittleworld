@@ -33,7 +33,9 @@ import {
 } from "./relationships.js";
 import { createPhotoModeEditorSection, normalizePhotoModeConfig } from "./photo-mode.js";
 import { createVoiceNotesEditorSection, normalizeVoiceNotesConfig } from "./voice-notes.js";
-import { normalizeLanguage, t } from "./i18n.js";
+import { getLanguage, normalizeLanguage, t } from "./i18n.js";
+import { getNatureDemoItems } from "../data/nature-demo.js";
+import { getParentStoryChapters } from "../data/parents-demo.js";
 import { parseMediaEmbed, renderMediaEmbed } from "./embeds.js";
 import { attachTabPillGlide, withButtonProgress } from "./cinematic-effects.js";
 import { createReferencePhotoEditor } from "./reference-photo.js";
@@ -561,6 +563,7 @@ export function initEditor({
       c.relationship = normalizeRelationshipConfig({ type: relSel.value, customLabel: customRelInput.value });
       customRelWrap.hidden = c.relationship.type !== "custom";
       scheduleUpdate();
+      renderStudio();
     });
     const applyRelSuggestionsBtn = el("button", {
       type: "button",
@@ -574,13 +577,70 @@ export function initEditor({
         c.entry.copy = s.entryCopy;
         c.home.eyebrow = s.homeEyebrow;
         c.home.intro = s.homeIntro;
+        if (s.homeHandwritten) c.home.handwrittenNote = s.homeHandwritten;
         c.loveLetter.title = s.letterTitle;
         c.loveLetter.greeting = s.letterGreeting;
+        if (s.letterCopy) c.loveLetter.copy = s.letterCopy;
         c.loveLetter.closing = s.letterClosing;
+        const storyTab = Array.isArray(c.tabs) ? c.tabs.find((item) => item.id === "our-story") : null;
+        if (storyTab && s.storyLabel) {
+          storyTab.label = s.storyLabel;
+          storyTab.title = s.storyLabel;
+        }
+        const surprisesTab = Array.isArray(c.tabs) ? c.tabs.find((item) => item.id === "surprises") : null;
+        if (surprisesTab && s.surprisesLabel) {
+          surprisesTab.label = s.surprisesLabel;
+          surprisesTab.title = s.surprisesLabel;
+        }
+        const letterTab = Array.isArray(c.tabs) ? c.tabs.find((item) => item.id === "love-letter") : null;
+        if (letterTab && s.letterTitle) {
+          letterTab.label = s.letterTitle;
+          letterTab.title = s.letterTitle;
+        }
+        if (s.heartRoseMessage && c.heartRose) {
+          c.heartRose.message = s.heartRoseMessage;
+        }
+        if (c.optionalSurprises) {
+          if (s.hugMessage) c.optionalSurprises.virtualHugMessage = s.hugMessage;
+          if (s.scratchMessage) c.optionalSurprises.scratchCardMessage = s.scratchMessage;
+          if (Array.isArray(s.compliments)) c.optionalSurprises.compliments = [...s.compliments];
+        }
+        if (s.proposal && c.proposal) {
+          c.proposal = { ...c.proposal, ...s.proposal };
+        }
+        if (s.museumRooms && Array.isArray(c.museum?.rooms)) {
+          c.museum.rooms = c.museum.rooms.map((room) => ({
+            ...room,
+            title: s.museumRooms[room.id] || room.title,
+          }));
+        }
+        if (s.group === "nature") {
+          c.home.showCounter = false;
+          c.home.handwrittenNote = t("editor.form.natureHandwrittenDefault");
+          if (c.flowerGarden) c.flowerGarden.showLanguages = false;
+        } else if (s.group === "father-to-mother" || s.group === "mother-to-father") {
+          c.home.showCounter = true;
+          if (c.features) c.features.robloxSurprise = false;
+        }
         scheduleUpdate({ immediateSave: true });
         renderStudio();
       },
     });
+    const isFatherToMother = c.relationship.type === "father-to-mother";
+    const isMotherToFather = c.relationship.type === "mother-to-father";
+    const isSpouseParents = isFatherToMother || isMotherToFather;
+    const firstPersonLabel = isFatherToMother
+      ? t("editor.form.fatherNameLabel")
+      : isMotherToFather
+        ? t("editor.form.motherNameLabel")
+        : t("editor.form.yourName");
+    const secondPersonLabel = isFatherToMother
+      ? t("editor.form.motherNameLabel")
+      : isMotherToFather
+        ? t("editor.form.fatherNameLabel")
+        : t("editor.form.partnerName");
+    const pairHeadingLabel = isSpouseParents ? t("editor.form.familyHeadingLabel") : t("editor.form.coupleName");
+    const startDateLabel = isSpouseParents ? t("editor.form.familyStartDate") : t("editor.form.relationshipStart");
     const langSel = el("select", { id: "st-default-lang" }, [
       el("option", { value: "en", textContent: "English" }),
       el("option", { value: "hi", textContent: "हिन्दी (Hindi)" }),
@@ -609,17 +669,17 @@ export function initEditor({
         }), t("editor.form.browserTitleHint")),
       ]),
       el("div", { className: "editor-grid" }, [
-        makeField(t("editor.form.yourName"), makeTextInput("st-first", c.names.first, t("editor.form.exampleAlex"), (v) => {
+        makeField(firstPersonLabel, makeTextInput("st-first", c.names.first, t("editor.form.exampleAlex"), (v) => {
           c.names.first = v;
           scheduleUpdate();
         })),
-        makeField(t("editor.form.partnerName"), makeTextInput("st-second", c.names.second, t("editor.form.exampleMaya"), (v) => {
+        makeField(secondPersonLabel, makeTextInput("st-second", c.names.second, t("editor.form.exampleMaya"), (v) => {
           c.names.second = v;
           scheduleUpdate();
         })),
       ]),
       el("div", { className: "editor-grid" }, [
-        makeField(t("editor.form.coupleName"), makeTextInput("st-couple", c.identity.coupleName, t("editor.form.exampleCouple"), (v) => {
+        makeField(pairHeadingLabel, makeTextInput("st-couple", c.identity.coupleName, t("editor.form.exampleCouple"), (v) => {
           c.identity.coupleName = v;
           scheduleUpdate();
         })),
@@ -629,7 +689,7 @@ export function initEditor({
         })),
       ]),
       el("div", { className: "editor-grid" }, [
-        makeField(t("editor.form.relationshipStart"), makeDateInput("st-start", c.dates.started, (v) => {
+        makeField(startDateLabel, makeDateInput("st-start", c.dates.started, (v) => {
           c.dates.started = v;
           scheduleUpdate();
         })),
@@ -787,19 +847,57 @@ export function initEditor({
     const storyLayoutSel = el("select", { id: "st-story-layout" }, [
       el("option", { value: "timeline", textContent: t("editor.form.storyTimeline") }),
       el("option", { value: "storybook", textContent: t("editor.form.storyStorybook") }),
+      el("option", { value: "starlit-cards", textContent: t("editor.form.storyStarlitCards") }),
     ]);
-    storyLayoutSel.value = story.layout === "storybook" ? "storybook" : "timeline";
+    storyLayoutSel.value = ["storybook", "starlit-cards"].includes(story.layout) ? story.layout : "timeline";
     storyLayoutSel.addEventListener("change", () => {
-      story.layout = storyLayoutSel.value === "storybook" ? "storybook" : "timeline";
+      story.layout = ["storybook", "starlit-cards"].includes(storyLayoutSel.value) ? storyLayoutSel.value : "timeline";
       scheduleUpdate();
     });
 
+    const storyTab = Array.isArray(config.tabs) ? config.tabs.find((item) => item.id === "our-story") : null;
+    const isParentContext = ["father-to-mother", "mother-to-father", "parents"].includes(config.relationship?.group);
+    const parentChaptersHint = el("small", { className: "field-hint" });
+
     return el("div", { className: "studio-section" }, [
+      storyTab ? el("div", { className: "editor-grid" }, [
+        makeField(t("editor.form.storyHeading"), makeTextInput("st-story-heading", storyTab.title || "", t("editor.form.storyHeadingPlaceholder"), (v) => {
+          storyTab.title = v;
+          storyTab.label = v || t("nav.story");
+          scheduleUpdate();
+        })),
+        makeField(t("editor.form.storyDescription"), makeTextInput("st-story-desc-main", storyTab.copy || "", t("editor.form.storyDescriptionPlaceholder"), (v) => {
+          storyTab.copy = v;
+          scheduleUpdate();
+        })),
+      ]) : null,
       el("div", { className: "editor-grid" }, [
         makeCheckbox(t("editor.form.showTimeline"), story.enabled !== false, (v) => { story.enabled = v; scheduleUpdate(); }),
         makeCheckbox(t("editor.form.chronologicalOrder"), story.chronological !== false, (v) => { story.chronological = v; scheduleUpdate(); }),
       ]),
       makeField(t("editor.form.storyLayout"), storyLayoutSel),
+      isParentContext ? el("button", {
+        type: "button",
+        id: "st-load-parent-chapters",
+        className: "editor-reset full-width-btn",
+        textContent: t("editor.form.loadParentChapters"),
+        onClick: () => {
+          const perspective = config.relationship?.type === "mother-to-father" ? "mother-to-father" : "father-to-mother";
+          const existingTitles = new Set(story.entries.map((entry) => entry.title));
+          const toAdd = getParentStoryChapters(perspective, getLanguage())
+            .filter((ch) => !existingTitles.has(ch.title))
+            .map((ch) => ({ ...ch, id: makeId("story") }));
+          if (toAdd.length) {
+            story.entries.push(...toAdd);
+            story.enabled = true;
+            scheduleUpdate({ immediateSave: true });
+            renderStudio();
+          } else {
+            parentChaptersHint.textContent = t("editor.form.parentChaptersLoaded", { count: 0 });
+          }
+        },
+      }) : null,
+      parentChaptersHint,
       el("button", {
         type: "button",
         className: "entry-button full-width-btn",
@@ -828,6 +926,7 @@ export function initEditor({
     const layoutSel = el("select", { id: "st-mem-layout" }, [
       el("option", { value: "grid", textContent: t("editor.form.balancedGrid") }),
       el("option", { value: "scrapbook", textContent: t("editor.form.scrapbookLights") }),
+      el("option", { value: "string-lights", textContent: t("editor.form.stringLightsStyle") }),
       el("option", { value: "editorial", textContent: t("editor.form.editorialFeature") }),
       el("option", { value: "masonry", textContent: t("editor.form.compactColumns") }),
     ]);
@@ -1023,6 +1122,29 @@ export function initEditor({
       getMediaUrl,
     });
 
+    const loadNatureBtn = el("button", {
+      type: "button",
+      id: "st-load-nature-demo",
+      className: "editor-reset full-width-btn",
+      textContent: t("editor.form.loadNaturePhotos"),
+      onClick: () => {
+        const existingUrls = new Set(memories.items.map((item) => item.url).filter(Boolean));
+        const natureItems = getNatureDemoItems(getLanguage())
+          .filter((item) => !existingUrls.has(item.url))
+          .map((item) => ({ ...item, id: makeId("mem") }));
+        if (natureItems.length) {
+          memories.items.push(...natureItems);
+          config.features.memories = true;
+          memoryUploadStatus = t("editor.form.naturePhotosLoaded", { count: natureItems.length });
+          scheduleUpdate({ immediateSave: true });
+          renderStudio();
+        } else {
+          memoryUploadStatus = t("editor.form.naturePhotosLoaded", { count: 0 });
+          uploadMsg.textContent = memoryUploadStatus;
+        }
+      },
+    });
+
     const photosFolder = el("details", { className: "studio-folder", open: "open" }, [
       el("summary", { className: "studio-folder-summary" }, [
         el("span", { className: "studio-folder-meta" }, [
@@ -1043,6 +1165,7 @@ export function initEditor({
         })),
         el("div", { className: "upload-drop-area" }, [
           el("label", { className: "entry-button full-width-btn", for: "st-mem-upload", textContent: t("editor.form.uploadPhotos") }),
+          loadNatureBtn,
           fileInput,
           uploadTip,
           uploadMsg,
@@ -1142,6 +1265,9 @@ export function initEditor({
           }
         });
 
+        const MAX_SONGS_PER_SITE = 10;
+        const MAX_PER_PAGE = 10;
+        const PRIMARY_ROUTE_IDS = ["home", "our-story", "memories", "music", "surprises", "surprise", "love-letter"];
         const sectionChecks = el("div", { className: "assign-dropdown" });
         const summaryText = () => {
           const assigned = MUSIC_SECTIONS.filter((sec) => Array.isArray(track.sectionAssignments) && track.sectionAssignments.includes(sec.id));
@@ -1160,6 +1286,7 @@ export function initEditor({
 
         const dropdownList = el("div", { className: "assign-dropdown-list", role: "listbox", "aria-multiselectable": "true" });
         const dropdownHeadCount = el("strong", { className: "assign-dropdown-head-count" });
+        const quickChipsWrap = el("div", { className: "music-route-chips", role: "group", "aria-label": t("editor.musicUi.quickRouteTabs") });
         const syncDropdownMeta = () => {
           const assignedCount = MUSIC_SECTIONS.filter((sec) => Array.isArray(track.sectionAssignments) && track.sectionAssignments.includes(sec.id)).length;
           dropdownTriggerText.textContent = summaryText();
@@ -1168,10 +1295,37 @@ export function initEditor({
 
         const renderSectionOptions = () => {
           dropdownList.replaceChildren();
+          quickChipsWrap.replaceChildren();
+          MUSIC_SECTIONS.filter((sec) => PRIMARY_ROUTE_IDS.includes(sec.id)).forEach((sec) => {
+            const active = Array.isArray(track.sectionAssignments) && track.sectionAssignments.includes(sec.id);
+            const countOnSec = pl.tracks.filter((tr) => Array.isArray(tr.sectionAssignments) && tr.sectionAssignments.includes(sec.id)).length;
+            const disabled = !active && countOnSec >= MAX_PER_PAGE;
+            const chip = el("button", {
+              type: "button",
+              className: `chip-toggle music-route-chip${active ? " is-active" : ""}`,
+              "aria-pressed": String(active),
+              disabled: disabled ? "disabled" : undefined,
+              textContent: sec.label,
+              onClick: () => {
+                if (!Array.isArray(track.sectionAssignments)) track.sectionAssignments = [];
+                if (active) {
+                  track.sectionAssignments = track.sectionAssignments.filter((s) => s !== sec.id);
+                } else {
+                  if (countOnSec >= MAX_PER_PAGE) return;
+                  if (!track.sectionAssignments.includes(sec.id)) track.sectionAssignments.push(sec.id);
+                }
+                scheduleUpdate({ immediateSave: true });
+                const sub = trackFolderEl.querySelector(".studio-folder-meta small");
+                if (sub) sub.textContent = computeTrackSubtitle();
+                renderSectionOptions();
+              },
+            });
+            quickChipsWrap.append(chip);
+          });
           MUSIC_SECTIONS.forEach((sec) => {
             const active = Array.isArray(track.sectionAssignments) && track.sectionAssignments.includes(sec.id);
             const countOnSec = pl.tracks.filter((tr) => Array.isArray(tr.sectionAssignments) && tr.sectionAssignments.includes(sec.id)).length;
-            const disabled = !active && countOnSec >= 5;
+            const disabled = !active && countOnSec >= MAX_PER_PAGE;
             const cb = el("input", {
               type: "checkbox",
               disabled: disabled ? "disabled" : undefined,
@@ -1179,16 +1333,16 @@ export function initEditor({
             cb.checked = active;
             const row = el("label", {
               className: `assign-dropdown-option${active ? " is-active" : ""}${disabled ? " is-disabled" : ""}`,
-              title: disabled ? "You've reached the 5-song limit for this page." : `${sec.label}: ${countOnSec}/5`,
+              title: disabled ? t("editor.musicUi.limitReachedHint") : `${sec.label}: ${countOnSec}/${MAX_PER_PAGE}`,
             }, [
               cb,
               el("span", { className: "assign-option-name", textContent: sec.label }),
-              el("small", { className: "assign-option-count", textContent: `(${countOnSec}/5)` }),
+              el("small", { className: "assign-option-count", textContent: `(${countOnSec}/${MAX_PER_PAGE})` }),
             ]);
             cb.addEventListener("change", () => {
               if (!Array.isArray(track.sectionAssignments)) track.sectionAssignments = [];
               if (cb.checked) {
-                if (countOnSec >= 5) {
+                if (countOnSec >= MAX_PER_PAGE) {
                   cb.checked = false;
                   return;
                 }
@@ -1197,6 +1351,8 @@ export function initEditor({
                 track.sectionAssignments = track.sectionAssignments.filter((s) => s !== sec.id);
               }
               scheduleUpdate({ immediateSave: true });
+              const sub = trackFolderEl.querySelector(".studio-folder-meta small");
+              if (sub) sub.textContent = computeTrackSubtitle();
               syncDropdownMeta();
               renderSectionOptions();
             });
@@ -1230,7 +1386,6 @@ export function initEditor({
           dropdownTrigger.setAttribute("aria-expanded", String(opening));
           if (opening) renderSectionOptions();
         });
-        renderSectionOptions();
         sectionChecks.append(dropdownTrigger, dropdownPanel);
 
         const isDefault = pl.defaultTrackId === track.id;
@@ -1244,7 +1399,14 @@ export function initEditor({
         };
         const computeTrackSubtitle = () => {
           const badge = computeTrackBadge();
-          return track.artist ? `${track.artist} · ${badge}` : badge;
+          const routedLabels = MUSIC_SECTIONS
+            .filter((sec) => Array.isArray(track.sectionAssignments) && track.sectionAssignments.includes(sec.id))
+            .map((sec) => sec.label);
+          const routeSummary = routedLabels.length
+            ? (routedLabels.length <= 2 ? routedLabels.join(", ") : `${routedLabels[0]}, ${routedLabels[1]} +${routedLabels.length - 2}`)
+            : "";
+          const base = track.artist ? `${track.artist} · ${badge}` : badge;
+          return routeSummary ? `${base} · ${routeSummary}` : base;
         };
         const trackTitleLabel = track.title || `${t("editor.musicUi.track")} ${index + 1}`;
         const trackFolderEl = makeEditorFolder(
@@ -1300,17 +1462,24 @@ export function initEditor({
             audioHint,
             embedPreview,
             el("div", { className: "form-field" }, [
-              el("label", { textContent: t("editor.musicUi.assignSections") }),
+              el("label", { textContent: t("editor.musicUi.quickRouteTabs") }),
+              quickChipsWrap,
+            ]),
+            el("div", { className: "form-field" }, [
+              el("label", { textContent: t("editor.musicUi.allSections") }),
               sectionChecks,
             ]),
           ],
           { open: index === 0 || pl.tracks.length === 1 },
         );
+        renderSectionOptions();
         listWrap.append(trackFolderEl);
       });
     }
 
-    const MAX_PER_PAGE = 5;
+    const MAX_SONGS_PER_SITE = 10;
+    const MAX_PER_PAGE = 10;
+    const siteAtLimit = pl.tracks.length >= MAX_SONGS_PER_SITE;
     if (!config._editorMusicPage) config._editorMusicPage = "home";
     const selectedPageId = config._editorMusicPage;
     const assignedToPage = pl.tracks.filter(
@@ -1360,18 +1529,31 @@ export function initEditor({
       });
     }
 
+    const playerStyleSel = el("select", { id: "st-music-player-style" }, [
+      el("option", { value: "turntable", textContent: t("editor.musicUi.playerTurntable") }),
+      el("option", { value: "classic", textContent: t("editor.musicUi.playerClassic") }),
+    ]);
+    playerStyleSel.value = pl.playerStyle === "classic" ? "classic" : "turntable";
+    playerStyleSel.addEventListener("change", () => {
+      pl.playerStyle = playerStyleSel.value === "classic" ? "classic" : "turntable";
+      scheduleUpdate();
+    });
+
     return el("div", { className: "studio-section" }, [
       makeEditorFolder(
-        `${t("editor.musicUi.track")} (${pl.tracks.length})`,
-        "Upload audio or paste Spotify / YouTube links",
+        t("editor.musicUi.siteSongsTitle", { count: `${pl.tracks.length}` }),
+        t("editor.musicUi.siteSongsSubtitle"),
         [
           el("button", {
             type: "button",
+            id: "st-music-add-song",
             className: "entry-button full-width-btn",
-            disabled: pageAtLimit ? "disabled" : undefined,
-            textContent: pageAtLimit ? t("editor.musicUi.pageLimit") : t("editor.musicUi.addTrack"),
+            disabled: siteAtLimit ? "disabled" : undefined,
+            textContent: siteAtLimit
+              ? t("editor.musicUi.siteLimit")
+              : t("editor.musicUi.addTrack", { count: `${pl.tracks.length}` }),
             onClick: () => {
-              if (pageAtLimit) return;
+              if (pl.tracks.length >= MAX_SONGS_PER_SITE) return;
               const newTrack = {
                 id: makeId("track"),
                 title: "",
@@ -1380,7 +1562,7 @@ export function initEditor({
                 mediaId: "",
                 coverMediaId: "",
                 coverUrl: "",
-                sectionAssignments: [selectedPageId],
+                sectionAssignments: pageCount < MAX_PER_PAGE ? [selectedPageId] : [],
               };
               pl.tracks.push(newTrack);
               if (!pl.defaultTrackId) pl.defaultTrackId = newTrack.id;
@@ -1388,6 +1570,9 @@ export function initEditor({
               renderStudio();
             },
           }),
+          siteAtLimit
+            ? el("p", { className: "field-hint", textContent: t("editor.musicUi.siteLimitReachedHint") })
+            : null,
           listWrap,
         ],
         { open: true },
@@ -1424,9 +1609,22 @@ export function initEditor({
         ],
       ),
       makeEditorFolder(
-        t("editor.musicUi.enableMusic"),
-        t("editor.musicUi.assignmentNote"),
+        t("editor.musicUi.playerSettingsTitle"),
+        t("editor.musicUi.playerSettingsSubtitle"),
         [
+          makeField(t("editor.musicUi.playerStyle"), playerStyleSel),
+          makeField(t("editor.musicUi.vinylTopLabel"), makeTextInput("st-vinyl-top", pl.vinylTopText ?? "our little recap", t("editor.musicUi.vinylTopPlaceholder"), (v) => {
+            pl.vinylTopText = v;
+            scheduleUpdate();
+          })),
+          makeField(t("editor.musicUi.vinylCenterLabel"), makeTextInput("st-vinyl-center", pl.vinylCenterText || "", t("editor.musicUi.vinylCenterPlaceholder"), (v) => {
+            pl.vinylCenterText = v;
+            scheduleUpdate();
+          })),
+          makeField(t("editor.musicUi.vinylBottomLabel"), makeTextInput("st-vinyl-bottom", pl.vinylBottomText ?? "these memories make me smile", t("editor.musicUi.vinylBottomPlaceholder"), (v) => {
+            pl.vinylBottomText = v;
+            scheduleUpdate();
+          })),
           makeCheckbox(t("editor.musicUi.enableMusic"), config.features.music && pl.enabled !== false, (v) => {
             config.features.music = v;
             pl.enabled = v;
@@ -1671,7 +1869,9 @@ export function initEditor({
         ? ["editor.form.deepWine", "editor.form.deepWineDescription"]
         : preset.id === "warm-cream"
           ? ["editor.form.warmCream", "editor.form.warmCreamDescription"]
-          : ["editor.form.midnightNavy", "editor.form.midnightNavyDescription"];
+          : preset.id === "starlit-sapphire"
+            ? ["editor.form.starlitSapphire", "editor.form.starlitSapphireDescription"]
+            : ["editor.form.midnightNavy", "editor.form.midnightNavyDescription"];
       const btn = el("button", {
         type: "button",
         className: `theme-card-option${preset.id === activeId ? " is-active" : ""}`,
@@ -2057,7 +2257,9 @@ export function initEditor({
           makeField(t("editor.surprisesUi.certificateTitle"), makeTextInput("st-p-cert", p.certificateTitle, t("editor.surprisesUi.certificatePlaceholder"), (v) => { p.certificateTitle = v; scheduleUpdate(); })),
           makeField(t("editor.surprisesUi.specialMessage"), makeTextInput("st-p-spec", p.certificateSpecialMessage, t("editor.surprisesUi.specialPlaceholder"), (v) => { p.certificateSpecialMessage = v; scheduleUpdate(); })),
           makeField(t("editor.surprisesUi.finalMessage"), makeTextInput("st-p-fin", p.certificateFinalMessage, t("editor.surprisesUi.congratulationsPlaceholder"), (v) => { p.certificateFinalMessage = v; scheduleUpdate(); })),
+          makeCheckbox(t("editor.surprisesUi.thumbprintEnabled"), p.thumbprintEnabled !== false, (v) => { p.thumbprintEnabled = v; scheduleUpdate(); }),
           makeField(t("editor.surprisesUi.thumbprint"), makeTextInput("st-p-thumb", p.thumbprintFunnyMessage, t("editor.surprisesUi.thumbprintPlaceholder"), (v) => { p.thumbprintFunnyMessage = v; scheduleUpdate(); })),
+          makeCheckbox(t("editor.surprisesUi.recipientSignEnabled"), p.recipientSignEnabled !== false, (v) => { p.recipientSignEnabled = v; scheduleUpdate(); }),
           makeField(t("editor.surprisesUi.disclaimer"), makeTextInput("st-p-disc", p.certificateDisclaimer, t("editor.surprisesUi.disclaimerPlaceholder"), (v) => { p.certificateDisclaimer = v; scheduleUpdate(); })),
         ],
       ),

@@ -77,7 +77,12 @@ export async function create(req, res, next) {
       trackOrder,
     });
     res.status(201).json({ track });
-  } catch (error) { next(error); }
+  } catch (error) {
+    if (error?.code === 'WEBSITE_TRACK_LIMIT') {
+      return res.status(409).json({ error: 'WEBSITE_TRACK_LIMIT', message: error.message });
+    }
+    next(error);
+  }
 }
 
 export async function update(req, res, next) {

@@ -566,7 +566,8 @@ export function seekTo(seconds) {
   audio.currentTime = Math.min(audio.duration, Math.max(0, Number(seconds) || 0));
 }
 
-export const MAX_TRACKS_PER_PAGE = 5;
+export const MAX_TRACKS_PER_WEBSITE = 10;
+export const MAX_TRACKS_PER_PAGE = 10;
 
 export function getTracksForPage(route, fallbackTabId = null) {
   const list = (playlistConfig?.tracks || []).filter((t) => t.src || t.mediaId);

@@ -29,7 +29,7 @@ function localizedDefault(value, defaultValue, key) {
   return value === defaultValue ? t(key) : value;
 }
 
-function createCertificate(config, names, dateValue) {
+function createCertificate(config, names, dateValue, websiteKey = "") {
   const certificate = document.createElement("article");
   certificate.className = "proposal-certificate";
 
@@ -144,12 +144,92 @@ function createCertificate(config, names, dateValue) {
   const signatures = document.createElement("div");
   signatures.className = "certificate-signatures";
   signatures.setAttribute("aria-label", t("games.proposal.signaturesAria"));
+  const canRecipientSign = config.recipientSignEnabled !== false;
+  const signStorageKey = `our-little-world:proposal-sign:${websiteKey || "default"}`;
   [
     names.first || t("games.proposal.defaultSignatureOne"),
     names.second || t("games.proposal.defaultSignatureTwo"),
-  ].forEach((name) => {
+  ].forEach((name, sigIndex) => {
     const signature = document.createElement("div");
     signature.className = "certificate-signature";
+    if (canRecipientSign && sigIndex === 1) {
+      const signBox = document.createElement("div");
+      signBox.className = "certificate-sign-box";
+
+      const canvas = document.createElement("canvas");
+      canvas.className = "certificate-sign-canvas";
+      canvas.width = 240;
+      canvas.height = 72;
+      canvas.setAttribute("aria-label", t("games.proposal.signPrompt"));
+
+      const controls = document.createElement("div");
+      controls.className = "certificate-sign-controls";
+      const statusHint = document.createElement("span");
+      statusHint.className = "certificate-sign-status";
+      statusHint.textContent = t("games.proposal.signPrompt");
+      const clearBtn = createButton(t("games.proposal.signClear"), "certificate-sign-clear");
+
+      const ctx = canvas.getContext?.("2d");
+      if (ctx) {
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = 2.1;
+        ctx.strokeStyle = "#5c2030";
+        try {
+          const savedData = window.localStorage?.getItem(signStorageKey);
+          if (savedData && savedData.startsWith("data:image/png")) {
+            const img = new Image();
+            img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            img.src = savedData;
+            statusHint.textContent = t("games.proposal.signSaved");
+            signBox.classList.add("is-signed");
+          }
+        } catch {}
+
+        let drawing = false;
+        const getPos = (ev) => {
+          const rect = canvas.getBoundingClientRect();
+          const sx = canvas.width / Math.max(1, rect.width);
+          const sy = canvas.height / Math.max(1, rect.height);
+          return { x: (ev.clientX - rect.left) * sx, y: (ev.clientY - rect.top) * sy };
+        };
+        canvas.addEventListener("pointerdown", (ev) => {
+          drawing = true;
+          canvas.setPointerCapture?.(ev.pointerId);
+          const p = getPos(ev);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+        });
+        canvas.addEventListener("pointermove", (ev) => {
+          if (!drawing) return;
+          const p = getPos(ev);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+        });
+        const finishSign = () => {
+          if (!drawing) return;
+          drawing = false;
+          signBox.classList.add("is-signed");
+          statusHint.textContent = t("games.proposal.signSaved");
+          try {
+            window.localStorage?.setItem(signStorageKey, canvas.toDataURL("image/png"));
+          } catch {}
+        };
+        canvas.addEventListener("pointerup", finishSign);
+        canvas.addEventListener("pointercancel", finishSign);
+      }
+
+      clearBtn.addEventListener("click", () => {
+        ctx?.clearRect(0, 0, canvas.width, canvas.height);
+        signBox.classList.remove("is-signed");
+        statusHint.textContent = t("games.proposal.signPrompt");
+        try { window.localStorage?.removeItem(signStorageKey); } catch {}
+      });
+
+      controls.append(statusHint, clearBtn);
+      signBox.append(canvas, controls);
+      signature.append(signBox);
+    }
     const line = document.createElement("span");
     line.setAttribute("aria-hidden", "true");
     const label = document.createElement("small");
@@ -181,7 +261,10 @@ function createCertificate(config, names, dateValue) {
   });
 
   actions.append(replay, print);
-  certificate.append(crest, divider, title, special, namesLine, dateLine, acceptance, verifyWrap, finalMsg, signatures, disclaimer, actions);
+  const children = [crest, divider, title, special, namesLine, dateLine, acceptance];
+  if (config.thumbprintEnabled !== false) children.push(verifyWrap);
+  children.push(finalMsg, signatures, disclaimer, actions);
+  certificate.append(...children);
 
   return certificate;
 }
@@ -755,7 +838,7 @@ export function initProposal({ websiteKey, config, names, mount }) {
         day: "numeric",
       });
 
-      const certificate = createCertificate(config, names, dateValue);
+      const certificate = createCertificate(config, names, dateValue, websiteKey);
       certificate.addEventListener("click", (event) => {
         if (event.target.classList.contains("proposal-replay")) renderQuestion();
       });

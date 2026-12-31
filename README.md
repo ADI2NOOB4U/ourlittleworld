@@ -61,28 +61,33 @@ soundtracks, games and hand-built animation, written in vanilla HTML, CSS and Ja
 <p align="center">
   <img src="frontend/assets/screenshots/homepage.png" alt="Our Little World landing page" width="49%">
   <img src="frontend/assets/screenshots/creator-dashboard.png" alt="Creator dashboard" width="49%">
-  <img src="frontend/assets/screenshots/website-editor.png" alt="Website editor" width="49%">
+  <img src="frontend/assets/screenshots/website-editor.png" alt="Creator Studio website editor" width="49%">
   <img src="frontend/assets/screenshots/recipient-experience.png" alt="Recipient experience" width="49%">
-  <img src="frontend/assets/screenshots/recipient-entry.png" alt="Recipient entry screen" width="49%">
-  <img src="frontend/assets/screenshots/mobile-homepage.png" alt="Mobile view" width="30%">
+  <img src="frontend/assets/screenshots/recipient-entry.png" alt="Recipient entry passcode screen" width="49%">
+  <img src="frontend/assets/screenshots/memories-scrapbook-lights.png" alt="Memories in Scrapbook Clips and Diwali Lights format" width="49%">
+  <img src="frontend/assets/screenshots/proposal-certificate-sign.png" alt="Rose Proposal certificate with fingerprint stamp and interactive recipient signature" width="49%">
+  <img src="frontend/assets/screenshots/mobile-homepage.png" alt="Landing page mobile view" width="24%">
+  <img src="frontend/assets/screenshots/starlit-home-mobile.png" alt="Starlit Sapphire and Gold theme on mobile" width="24%">
+  <img src="frontend/assets/screenshots/starlit-story-cards.png" alt="Our Story Starlit Story Cards illustrated option" width="24%">
+  <img src="frontend/assets/screenshots/memories-string-lights.png" alt="Memories String Lights Starlit Polaroids option" width="24%">
 </p>
 
 ---
 
 ## Overview
 
-A love letter in a chat thread gets buried. **Our Little World** gives it a place: a small website made for one person, built without writing code.
+A love letter in a chat thread gets buried. **Our Little World** gives it a dedicated keepsake home: a private, customizable website crafted for two without writing code.
 
-**For** anyone preparing an anniversary, birthday, proposal or just-because gift.
+**For** anyone preparing an anniversary, birthday, proposal, long-distance keepsake, or just-because surprise.
 
 **How it works today**
 
-1. Create an account.
-2. Start from a template and edit it in the Creator Studio.
-3. Copy a share link. The website's content travels inside the link itself.
+1. Create or sign in to an account (Email + OTP / Password Reset or Google Sign-In, protected by Cloudflare Turnstile).
+2. Choose a template & theme in **Creator Studio**, customize chapters, photos, voice notes, music, love letters, and surprises with autosave.
+3. Publish privately to a live hosted link (`?public=<slug>`) + ISO QR code or portable link (`?w=`), protected with an optional secret word and guest passcode.
 
 > [!IMPORTANT]
-> **Current scope.** The platform runs with a **Render Express 5 backend**, **TiDB Cloud** database, **Redis** sessions/rate limits, and private **Backblaze B2** media storage. Ordinary uploaded images follow a 10-day retention policy; handwritten letter keepsakes and voice notes are exempt until deleted by the creator. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Production architecture:** Served on **Cloudflare Workers** (`dist/` built via `node scripts/build-dist.mjs`, proxying `/api/*`) backed by a **Render Express 5 API**, **TiDB Cloud** database, **Redis** sessions/rate limits/unlock tokens, private **Backblaze B2** media storage (`STORAGE_DRIVER`), and **Resend** transactional email. Ordinary uploaded images follow a 10-day retention policy; handwritten letter keepsakes and voice notes are exempt until deleted by the creator. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
@@ -92,49 +97,44 @@ A love letter in a chat thread gets buried. **Our Little World** gives it a plac
 <tr>
 <td width="50%" valign="top">
 
-### Creator Studio
-- Dashboard: open, preview, copy link, rename, duplicate, delete
-- Twelve editor panels with live preview
-- Debounced autosave with a save-status indicator
-- Storage-full errors reported in the editor
-- JSON export and import
-- Per-section and whole-site reset
+### Creator Studio & Accounts
+- Dashboard: create, open, preview, publish, copy URL/QR, rename, duplicate, multi-select delete & bulk delete all websites
+- Lazy-loaded **Creator Studio** folders with live preview and server-backed autosave
+- Active sessions management, Email OTP verification, Google OAuth, and Password Reset
+- JSON export and import plus per-section and whole-site reset
+- Dedicated **Admin Console** ([`frontend/admin.html`](frontend/admin.html)) for allowlisted administrators, audit logs & retention inspection
 
 </td>
 <td width="50%" valign="top">
 
-### Storytelling
-- Love letter with wax-seal opening
-- Story timeline with photos
-- Memory gallery: grid, editorial or masonry, with swipeable lightbox
-- Relationship day counter and date countdowns
-- Relationship Museum (five rooms)
-- Soundtrack assignable per section
+### Storytelling, Memories & Keepsakes
+- **Love Letter**: wax-sealed envelope, typed message, **handwritten PDF/image pages** (non-expiring), `both` mode, **typed + interactive drawn signature pad**, preview jump, and **3D New Year fireworks** with tap haptics
+- **Our Story** (3 display modes): **Classic Timeline**, **Storybook Chapters (Narrative)** with chapter numbers & drop-caps, and **Starlit Story Cards (Illustrated)** with crescent-moon sky, star-dot pills (`place`/mood + date) & dotted arc ornament
+- **Memories** (5 layouts + Studio): **Balanced Grid**, **Scrapbook · Clips & Diwali Lights** (clothespins, twine, warm twinkling Diwali bulbs & signed gallery note), **String Lights · Starlit Polaroids** (`STRING 01` cards), **Editorial Feature**, and **Compact Columns**, plus **Photo Mode Studio** (12 layouts incl. Two-Picture Overlay & Custom Photo Creator) & swipeable lightbox
+- **Voice Notes & Soundtrack**: up to 3-min private in-browser voice recordings (`MediaRecorder`, zero autoplay), uploaded MP3/M4A/WAV/OGG, HTTPS audio, YouTube/Spotify embeds, section playlists, Jukebox player, and **instant built-in default ambient music** as passcode entry begins
+- Relationship day counter, date countdowns & 5-room **Relationship Museum**
 
 </td>
 </tr>
 <tr>
 <td valign="top">
 
-### Play and surprises
-- Memory Match, Love Quiz, Catch My Heart, Unscramble
-- Flower Garden with 50 languages
-- Proposal with printable certificate
-- Heart burst and animated rose
-- Virtual hug, scratch card, compliments
-- Pose-matching camera (stays on device)
-- Video surprise (your own MP4 URL)
+### Play, Surprises & Companion
+- **Rose Proposal**: runaway `"No"` button, envelope reveal & printable certificate with **toggleable fingerprint verification stamp** and **interactive Recipient Signature Canvas** so the viewer can sign directly
+- **Mini-Games**: Memory Match, Love Quiz, Catch My Heart, and Unscramble (supports keyboard + touch)
+- **Interactive Moments**: Flower Garden (50 languages), Heart Burst & Rose, **5-tier Virtual Hug Meter** (keyboard + hold), Secret Scratch Card (keyboard + pointer), Compliments & Just Us
+- **Camera & Video**: Pose Recreation camera collage (stays strictly on-device; optional HTTPS reference photo) + MP4 Video Surprise
+- **Long-Distance Companion**: in-app Bonus Corner & standalone [`long-distance.html`](frontend/long-distance.html) hub
 
 </td>
 <td valign="top">
 
-### Look and sharing
-- Templates: Love Letter, Our Story, Scrapbook, Proposal
-- Themes: Deep Wine, Warm Cream, Midnight Navy
-- Three type pairings, three atmospheres, custom accents
-- Self-contained share link with optional custom base URL
-- Optional secret-word entry screen
-- Offline banner and slow-load screen
+### Look, Themes, Localization & Sharing
+- **4 Color Schemes**: **Deep Wine & Champagne**, **Warm Cream & Dusty Rose**, **Midnight Navy & Soft Blush**, and **Starlit Sapphire & Gold** (`starlit-sapphire`)
+- **Customization Studio**: 3 typography pairings, 3 atmospheres, fine-tuned custom accents, ornamental dividers toggle, and **40-effect Animation Studio** + **3D Depth Mode**
+- **Bilingual EN / हिन्दी**: instant switcher (`olw_lang`) with `Noto Sans Devanagari` across app, Studio, SEO guides & legal pages
+- **Sharing & Privacy**: server-hosted `?public=<slug>` links, scannable ISO/IEC 18004 QR codes, portable `?w=` links, Glass-Break Intro (`tapsRequired`), secret-word entry lock (`bcrypt` + scoped HttpOnly cookie) + optional Guest Passcode
+- **Cookie Consent**: shown cleanly on landing/creator pages only (skipped on shared QR / recipient links)
 
 </td>
 </tr>
@@ -160,22 +160,25 @@ No animation library. Every effect uses CSS keyframes, the Web Animations API, S
 
 | Animation | What happens (trigger) | Technology | Source |
 |---|---|---|---|
-| **Scroll film** | Landing-page scroll scrubs 180 frames | Canvas, `ImageBitmap`, rAF | [`scroll-film.js`](js/scroll-film.js) |
-| **Wax-seal letter** | Seal pours, stamps; drag or tap to break it | State machine, CSS | [`letter-experience.js`](js/letter-experience.js) |
-| **Heart burst and rose** | Three taps burst hearts and grow a rose | DOM particles, SVG, CSS | [`extras.js`](js/extras.js) |
-| **Flower Garden** | 50 petals bloom, each carrying a phrase | Generated SVG, canvas particles | [`flower-garden.js`](js/flower-garden.js) |
-| **Runaway "No"** | Button springs away; occasionally gets punched | rAF spring, inline SVG, CSS | [`proposal.js`](js/proposal.js) |
-| **Envelope and certificate** | "Yes" opens an envelope onto a certificate | Web Animations API | [`proposal.js`](js/proposal.js) |
-| **Thumbprint stamp** | Press and hold the certificate | Pointer events, CSS | [`proposal.js`](js/proposal.js) |
-| **Scratch card** | Drag to reveal a message | Canvas compositing | [`extras.js`](js/extras.js) |
-| **Hug meter** | Hold a button to fill the bar | CSS width transition | [`extras.js`](js/extras.js) |
-| **Falling hearts** | Catch hearts, dodge stones | Canvas game loop | [`catch-hearts.js`](js/catch-hearts.js) |
-| **Card flip and match** | Tap pairs of cards | CSS | [`memory-game.js`](js/memory-game.js) |
-| **Entry heartbeat, tab reveals** | Unlocking and changing tabs | Web Animations API | [`motion.js`](js/motion.js) |
-| **Tab transitions** | Changing tabs | View Transitions API, with fallback | [`navigation.js`](js/navigation.js) |
-| **Hero cycle, scroll reveals** | Landing page | Timers, `IntersectionObserver` | [`landing.js`](js/landing.js) |
-| **Synthesized sound** | Chimes, wax cracks, stamps, paper | Web Audio oscillators and noise | [`sfx.js`](js/sfx.js) |
-| **Music crossfade** | Moving between sections | `<audio>` volume ramp | [`music.js`](js/music.js) |
+| **Scroll film** | Landing-page scroll scrubs 180 frames | Canvas, `ImageBitmap`, rAF | [`scroll-film.js`](frontend/js/scroll-film.js) |
+| **Wax-seal letter** | Seal pours, stamps; drag or tap to break it | State machine, CSS | [`letter-experience.js`](frontend/js/letter-experience.js) |
+| **3D New Year fireworks** | Launches behind Love Letter with tap haptics | Canvas / 3D particles | [`new-year-3d.js`](frontend/js/new-year-3d.js) |
+| **Glass-break intro** | Interactive crack lines & shatter shards before entry | Canvas 2D, Web Audio | [`glass-intro.js`](frontend/js/glass-intro.js) |
+| **Heart burst and rose** | Three taps burst hearts and grow a rose | DOM particles, SVG, CSS | [`extras.js`](frontend/js/extras.js) |
+| **Flower Garden** | 50 petals bloom, each carrying a phrase | Generated SVG, canvas particles | [`flower-garden.js`](frontend/js/flower-garden.js) |
+| **Runaway "No"** | Button springs away; occasionally gets punched | rAF spring, inline SVG, CSS | [`proposal.js`](frontend/js/proposal.js) |
+| **Envelope and certificate** | "Yes" opens an envelope onto a certificate | Web Animations API | [`proposal.js`](frontend/js/proposal.js) |
+| **Thumbprint & signature** | Press and hold stamp; draw recipient signature on canvas | Pointer events, Canvas 2D | [`proposal.js`](frontend/js/proposal.js) |
+| **Scrapbook Diwali lights** | Clips & twinkling warm bulbs over tilted Polaroids | CSS keyframes, SVG | [`app.js`](frontend/js/app.js) |
+| **Scratch card** | Drag or keyboard toggle to reveal a message | Canvas compositing | [`extras.js`](frontend/js/extras.js) |
+| **Hug meter** | Hold pointer or `Space`/`Enter` across 5 tiers | CSS width transition | [`extras.js`](frontend/js/extras.js) |
+| **Falling hearts** | Catch hearts, dodge stones | Canvas game loop | [`catch-hearts.js`](frontend/js/catch-hearts.js) |
+| **Card flip and match** | Tap pairs of cards | CSS | [`memory-game.js`](frontend/js/memory-game.js) |
+| **Entry heartbeat, tab reveals** | Unlocking and changing tabs | Web Animations API | [`motion.js`](frontend/js/motion.js) |
+| **Tab transitions** | Changing tabs | View Transitions API, with fallback | [`navigation.js`](frontend/js/navigation.js) |
+| **Hero cycle, scroll reveals** | Landing page | Timers, `IntersectionObserver` | [`landing.js`](frontend/js/landing.js) |
+| **Synthesized sound** | Chimes, wax cracks, stamps, paper | Web Audio oscillators and noise | [`sfx.js`](frontend/js/sfx.js) |
+| **Music crossfade & entry** | Instant WAV default on passcode entry; crossfade per route | `<audio>` WAV Blob & ramp | [`music.js`](frontend/js/music.js) |
 
 ### Animation lifecycles
 
@@ -305,13 +308,11 @@ flowchart LR
 
 ### Performance and accessibility
 
-- **Reduced motion:** a global CSS override, plus explicit JavaScript branches for the letter, proposal, hearts, particles, scroll film, landing page and transitions.
-- **Cleanup:** games, proposal, garden, camera and scroll film cancel their timers, frames, listeners or streams.
-- **Bounded work:** capped particle counts, device-pixel-ratio limits on canvases, and a 14 (mobile) or 24 (desktop) frame decoded cache.
-- **Keyboard:** letter seal, petals, card games, quiz, word puzzle and catch game are operable from the keyboard.
-- **Audio:** effects are generated in code, so no sound files ship. Music uses `preload="none"`.
-
-**Known gaps:** the hug meter and scratch card are pointer-only. The scroll-film frames total about 51 MB (loaded progressively).
+- **Reduced motion:** global CSS overrides, plus explicit JavaScript branches for the letter, proposal, hearts, Diwali bulbs, particles, scroll film, landing page, and transitions.
+- **Cleanup:** games, proposal, garden, camera, 3D New Year fireworks, and scroll film cancel their timers, frames, listeners, or streams cleanly.
+- **Bounded work:** capped particle counts, device-pixel-ratio limits on canvases, lazy-loaded Studio & inactive i18n dictionary, and a bounded bitmap frame cache.
+- **Keyboard & touch:** letter seal, petals, card games, quiz, word puzzle, hug meter, scratch card, and catch game are operable via keyboard and touch.
+- **Audio:** sound effects use synthesized Web Audio; entry lock provides a lightweight generated WAV melody when unlocked custom songs are pending or omitted, while uploaded audio uses `preload="none"` until played.
 
 ---
 
@@ -322,107 +323,44 @@ flowchart LR
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#f5ebe6','primaryTextColor':'#3d0f1c','primaryBorderColor':'#8e3b4f','lineColor':'#b55d6e'}}}%%
 flowchart LR
-    U([Creator or recipient]) --> FE
-    subgraph Browser
-        FE[Static frontend<br/>ES modules]
-        LS[(localStorage<br/>drafts)]
-        IDB[(IndexedDB<br/>media)]
-        FE <--> LS
-        FE <--> IDB
+    U([Creator or recipient]) --> CF
+    subgraph Edge
+        CF[Cloudflare Workers<br/>dist/ static frontend + /api/* proxy]
     end
-    FE -->|auth only| API
-    subgraph Server
-        API[Express API] --> MW[CORS, Helmet, CSRF, validation]
-        MW --> SVC[Auth, session and<br/>rate-limit services]
-        SVC --> DB[(MySQL<br/>users)]
-        SVC --> R[(Redis<br/>sessions, limits)]
+    CF --> API
+    subgraph Backend
+        API[Render Express 5 API] --> MW[CORS, Helmet, CSRF, Turnstile, Zod]
+        MW --> SVC[Auth, Websites, Media Retention,<br/>Preview Unlock, Admin Audit]
+        SVC --> DB[(TiDB Cloud / MySQL 8.4)]
+        SVC --> R[(Redis<br/>sessions, OTP, limits, unlock tokens)]
+        SVC --> B2[(Backblaze B2 / Local<br/>private media objects)]
+        SVC --> MAIL[Resend<br/>OTP & password reset]
     end
 ```
 
-### Authentication
+### Authentication & verification
 
-```mermaid
-sequenceDiagram
-    participant B as Browser
-    participant A as API
-    participant M as MySQL
-    participant R as Redis
-    B->>A: GET /api/auth/csrf
-    A-->>B: CSRF token and cookie
-    alt Register
-        B->>A: POST /api/auth/register
-        A->>M: Check email, store bcrypt hash
-    else Log in
-        B->>A: POST /api/auth/login
-        A->>R: Count attempt
-        A->>M: Find user and verify password
-    end
-    A->>R: Create session
-    A-->>B: HttpOnly session cookie
-    B->>A: GET /api/auth/me
-    A->>R: Read and extend session
-    A-->>B: User profile
-```
+Email OTP verification, Google Sign-In, Cloudflare Turnstile checks, server-backed Redis sessions (`HttpOnly` cookies), CSRF token rotation, and password recovery via email OTP are all implemented end-to-end. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/API.md](docs/API.md).
 
-Email verification is **not** implemented; the database column exists but nothing sets it.
-
-### Creating and publishing
+### Creating, saving, and publishing
 
 ```mermaid
 flowchart TD
-    A[Creator] --> B[Pick template]
+    A[Creator] --> B[Pick template & theme]
     B --> C[Creator Studio]
-    C -->|350 ms debounce| D[(localStorage)]
-    C --> E[Live preview]
-    C --> F[Publish]
-    F --> G[Mark draft published]
-    G --> H[Remove local media IDs]
-    H --> I[Keep only differences from defaults]
-    I --> J[Base64url into ?w= link]
-    J --> K[Recipient]
+    C -->|AUTOSAVE| LS[(localStorage backup)]
+    C -->|PUT /api/websites/:id| DB[(TiDB Cloud draft)]
+    C --> D[Live preview]
+    C --> E[Publish]
+    E -->|POST /api/websites/:id/publish| PUB[Server-hosted ?public=slug + ISO QR]
+    E --> SHARE[Or portable ?w= base64url link]
 ```
 
-### Recipient access
+### Recipient access & media handling
 
-```mermaid
-flowchart TD
-    A[Open shared link] --> B[Decode content in browser]
-    B --> C[Merge with defaults]
-    C --> D{Entry screen and secret word on?}
-    D -- No --> G[Website]
-    D -- Yes --> E[Tap to begin]
-    E --> F{Word matches, checked in browser?}
-    F -- No --> E
-    F -- Yes --> G
-```
-
-No account is needed to view. The secret word is a **playful gate, not security**.
-
-### Media handling
-
-```mermaid
-flowchart TD
-    A[Choose file] --> B{Type and size valid?}
-    B -- No --> X[Show error]
-    B -- Yes --> C{Image?}
-    C -- Yes --> D[Canvas resize to 1600 px max<br/>if the result is smaller]
-    C -- No --> E[Keep audio as is]
-    D --> F[(IndexedDB)]
-    E --> F
-    F --> G[Object URL]
-    G --> H[Gallery, timeline, cards or player]
-```
-
-Limits: images 10 MB (JPG, PNG, WEBP), audio 25 MB. A server-side storage adapter exists in `backend/src/services/` but **no API route uses it yet**.
-
-### Sharing
-
-```mermaid
-flowchart LR
-    A[Website config] --> B[Portable link] --> C[Copy and send by any app]
-    A --> D[Local preview link] --> E[This browser only]
-    A --> F[JSON export] --> G[Import elsewhere]
-```
+- **Hosted publishing (`?public=<slug>`):** Unlocked via `/api/public/websites/:slug/unlock` using `bcrypt` passcode verification (or optional Guest Passcode). Issues a website-scoped `HttpOnly` unlock cookie (`olw_wu_<id>`) checked on `/api/public/media/:mediaId` and playlist endpoints.
+- **Media storage (`STORAGE_DRIVER`):** Supports private **Backblaze B2** (`b2` / S3-compatible) in production and local storage in development. Uploaded images generate responsive WebP/optimized variants (max 10 MB; 10-day automatic retention). Uploaded MP3/M4A/WAV/OGG audio (max 25 MB), handwritten letter keepsakes (PDF/image), and in-browser WebM/MP4/OGG/WAV voice notes (max 3 min) are stored privately and **exempt** from 10-day image expiry.
+- **Portable `?w=` links:** Compact self-contained URL sharing for drafts without server-stored private blobs (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
 ---
 
@@ -430,53 +368,26 @@ flowchart LR
 
 ```text
 ourlittleworld/
-├── index.html                      # App shell: landing, auth, dashboard, studio, website
-├── *-website-*.html, digital-love-letters.html, couple-website-inspiration.html
-│                                   # Five static SEO guide pages
-├── css/
-│   ├── base.css                    # Design tokens, themes, base styles
-│   ├── layout.css                  # Components and section layouts
-│   ├── animations.css              # Keyframes and reduced-motion rules
-│   └── platform.css                # Landing page and guides
-├── js/
-│   ├── app.js                      # Entry point: routing modes, rendering, lightbox
-│   ├── auth.js                     # Account UI, API client, dashboard
-│   ├── editor.js                   # Creator Studio
-│   ├── storage.js                  # localStorage, IndexedDB, share-link codec
-│   ├── navigation.js               # Hash routing and view transitions
-│   ├── landing.js                  # Landing page interactions
-│   ├── loader.js                   # Load screen and offline banner
-│   ├── dates.js                    # Counters and countdowns
-│   ├── music.js · sfx.js           # Soundtrack and synthesized effects
-│   ├── motion.js · scroll-film.js  # Transitions and the scroll film
-│   ├── letter-experience.js        # Wax-seal letter
-│   ├── proposal.js                 # Proposal and certificate
-│   ├── flower-garden.js            # SVG flowers
-│   ├── extras.js                   # Heart rose, scratch, hug, compliments
-│   ├── pose-camera.js              # On-device camera
-│   └── memory-game.js · love-quiz.js · catch-hearts.js · unscramble-game.js
-├── data/
-│   ├── content.js                  # Defaults, templates, themes, languages, schema merge
-│   └── tracks.js                   # Default track map
-├── assets/
-│   ├── icons/ · social/            # Favicon, touch icon, share images
-│   ├── images/scroll-film/         # 180 JPEG frames
-│   └── audio/ · fonts/ · video/    # Placeholders
+├── frontend/
+│   ├── index.html                   # App shell: landing, auth, dashboard, studio, recipient website
+│   ├── admin.html                   # Admin Console (users, media retention, login activity, audit logs)
+│   ├── long-distance.html           # Standalone Long-Distance Companion hub
+│   ├── privacy.html · terms.html · cookies.html · community-guidelines.html · content-rules.html
+│   ├── *-website-*.html · digital-love-letters.html · couple-website-inspiration.html
+│   ├── css/                         # base.css (4 themes + tokens), layout.css, platform.css, feature CSS
+│   ├── js/                          # ES modules: app, auth, editor, music, proposal, letter-experience, etc.
+│   ├── data/                        # content.js, bonus-corner-data.js, tracks.js, i18n/{en,hi}.js
+│   ├── assets/                      # scroll-film frames, screenshots, social cards, icons
+│   └── tests/                       # Frontend unit & regression tests (node --test)
 ├── backend/
-│   ├── src/
-│   │   ├── server.js               # Express app and health check
-│   │   ├── config/                 # Environment, MySQL, Redis
-│   │   ├── middleware/             # Auth, CSRF, validation, errors
-│   │   ├── routes/ · controllers/  # Auth endpoints
-│   │   ├── models/                 # User queries
-│   │   └── services/               # Auth, sessions, rate limit, media adapter
-│   ├── database/                   # Migration runner, SQL, seed notice
-│   ├── storage/                    # Reserved private media root
-│   ├── tests/                      # Unit and integration tests
-│   └── .env.example
-├── docs/                           # Backend setup, performance, PRD stub
-├── docker-compose.yml              # MySQL 8.4 and Redis 7
-└── robots.txt · sitemap.xml
+│   ├── src/                         # Express 5 API: config, middleware, routes, controllers, models, services
+│   ├── database/                    # SQL migrations (001–016 up/down) & runner
+│   └── tests/                       # Backend security, integration, retention & static-build tests
+├── worker/ · wrangler.jsonc         # Cloudflare Worker static routing & /api/* proxy
+├── scripts/                         # build-dist.mjs & dev rehearsal tooling
+├── docs/                            # ARCHITECTURE.md, API.md, LOCAL_DEVELOPMENT.md, TROUBLESHOOTING.md
+├── DEVELOPMENT.md · SECURITY.md · LEGAL_READINESS_AUDIT.md
+└── docker-compose.yml · render.yaml
 ```
 
 ---
@@ -485,19 +396,13 @@ ourlittleworld/
 
 | Layer | Technology | Role |
 |---|---|---|
-| Frontend | HTML, CSS, JavaScript ES modules | No framework, no build step |
-| Browser APIs | localStorage, IndexedDB, Canvas, SVG, Web Audio, Web Animations, View Transitions, MediaDevices | Storage, rendering, sound, camera |
-| Fonts | Cormorant Garamond, DM Sans, Caveat (Google Fonts) | Typography |
-| Backend | Node.js, Express 5 | REST API |
-| Database | MySQL 8.4 via `mysql2` 3 | User accounts |
-| Sessions and limits | Redis 7 via `ioredis` 5 | Server-side sessions, login throttling |
-| Security | `bcryptjs` 3, `helmet` 8, `cors` 2, `cookie-parser` 1 | Hashing, headers, origins, cookies |
-| Validation | Zod 4 | Request schemas |
-| Config | `dotenv` 17 | Environment variables |
-| Testing | `node:test` | Unit and integration |
-| Local services | Docker Compose | MySQL and Redis |
-
-Email and cloud storage: none yet.
+| Frontend & Edge | Vanilla HTML/CSS/ES modules, Cloudflare Workers (`wrangler.jsonc`) | Responsive UI, built via `node scripts/build-dist.mjs` |
+| Typography | Cormorant Garamond, DM Sans, Caveat, Noto Sans Devanagari | English + Hindi editorial & handwritten type system |
+| Backend | Node.js 22, Express 5 | REST API (Auth, Websites, Media, Public Unlock, Consent, Admin) |
+| Database | TiDB Cloud / MySQL 8.4 (`mysql2` 3) | Users, websites, media metadata, tracks, consents, audit logs |
+| Cache & Security | Redis 7 (`ioredis`), `bcryptjs`, `helmet`, `cors`, Turnstile, Zod 4 | Sessions, OTPs, rate limits, scoped unlock tokens, validation |
+| Object Storage & Mail | Backblaze B2 (`@aws-sdk/client-s3`), Resend | Private encrypted-at-rest media + automated email delivery |
+| Testing | `node:test`, Playwright | Frontend, backend, security & headless Chromium E2E checks |
 
 ---
 
@@ -524,7 +429,7 @@ docker compose up -d mysql redis
 docker compose ps
 ```
 
-Wait until both report healthy. Without Docker, see [Backend Setup](docs/BACKEND_SETUP.md). The passwords in `docker-compose.yml` are development placeholders: change them, and match them in `backend/.env`.
+Wait until both report healthy. Without Docker, see [Local Development Setup](docs/LOCAL_DEVELOPMENT.md). The passwords in `docker-compose.yml` are development placeholders: change them, and match them in `backend/.env`.
 
 ### 3. Configure the backend
 
@@ -560,46 +465,42 @@ Open <http://127.0.0.1:3001/api/health>. Expected:
 > [!WARNING]
 > Do this once after **every backend start**, before signing up or logging in. The health check opens the Redis connection; without it the first auth request can fail with a 500.
 
-### 6. Serve the frontend
+### 6. Build and serve the frontend
 
 In a second terminal, from the repository root:
 
 ```bash
-python3 -m http.server 8765 --bind 127.0.0.1    # macOS / Linux
+node scripts/build-dist.mjs
+npx wrangler dev
 ```
 
-```powershell
-py -m http.server 8765 --bind 127.0.0.1         # Windows
-```
-
-Open <http://127.0.0.1:8765>. Use `127.0.0.1` rather than `localhost`, so cookies reach the API.
+Or preview the built static `dist/` directory locally (`node scripts/build-dist.mjs` copies `frontend/` cleanly and bundles Worker routing). See [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md) for Windows PowerShell and Turnstile/rehearsal options.
 
 ### Tests
 
 ```bash
-cd backend
-npm test
+node --test frontend/tests/*.test.js
+cd backend && npm test
 ```
 
-The integration test skips unless the API, MySQL and Redis are reachable.
+The backend integration tests gracefully skip unless live MySQL and Redis instances are reachable.
 
 ### Deploying
 
-The frontend is static. The `api-base` meta tag in `index.html` points to the local API by default; set it for your environment (empty for same-origin). Also set `NODE_ENV=production`, `ALLOWED_FRONTEND_ORIGINS` and strong secrets, and serve over HTTPS. Update the canonical URLs, Open Graph tags, `robots.txt` and `sitemap.xml` to your real domain.
+Push to `main` runs GitHub Actions CI (`.github/workflows/ci.yml`), while `node scripts/build-dist.mjs` + `npx wrangler deploy` deploys the frontend Worker (`wrangler.jsonc`) and Render deploys `backend/` (`render.yaml`).
 
 <details>
 <summary><b>Troubleshooting</b></summary>
 
 | Symptom | Likely cause and fix |
 |---|---|
-| First sign-up or login returns 500 | Open `/api/health`, then retry |
+| First sign-up or login is slow or times out | Render cold start (~3s+ shows a localized connecting message; wait briefly or open `/api/health`) |
 | "Cannot reach the account server" | Backend not running, or wrong `api-base` |
 | Origin errors | Add the frontend origin to `ALLOWED_FRONTEND_ORIGINS` |
-| Signed out right after login | Mixed `localhost` and `127.0.0.1` |
-| "Invalid or missing CSRF token" after a long session | Reload the page |
-| Health shows `degraded` | Check `docker compose ps` and `.env` values |
-| Port already in use | Change the Compose mapping and `.env` together |
-| Photos missing on another device | Expected: uploads stay local. Use HTTPS media URLs |
+| Signed out right after login | Mixed `localhost` and `127.0.0.1`, or third-party cookie/CORS blocking without Worker `/api/*` proxy |
+| "Invalid or missing CSRF token" after a long session | Reload the page; client retries CSRF fetch once automatically |
+| Health shows `degraded` | Check `docker compose ps` and `backend/.env` values |
+| 503 on Admin retention cleanup | Run pending database migrations (`001`–`016`, specifically `015` before retention cleanup) |
 
 </details>
 
@@ -607,36 +508,20 @@ The frontend is static. The `api-base` meta tag in `index.html` points to the lo
 
 ## API and database
 
-| Method | Endpoint | Auth | Purpose |
-|---|---|---|---|
-| `GET` | `/api/health` | None | MySQL and Redis status |
-| `GET` | `/api/auth/csrf` | None | Issue CSRF token |
-| `POST` | `/api/auth/register` | CSRF | Create account and session |
-| `POST` | `/api/auth/login` | CSRF | Log in (rate limited) |
-| `POST` | `/api/auth/logout` | Session and CSRF | End session |
-| `GET` | `/api/auth/me` | Session | Current user |
+Full endpoint contracts and schema details are documented in [docs/API.md](docs/API.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md):
 
-```mermaid
-erDiagram
-    users {
-        char id PK
-        varchar username
-        varchar email UK
-        varchar password_hash
-        tinyint email_verified
-        varchar account_status
-        datetime created_at
-        datetime updated_at
-    }
-    schema_migrations {
-        varchar id PK
-        datetime applied_at
-    }
-```
+| Route Group | Base Path | Purpose |
+|---|---|---|
+| **Auth** | `/api/auth/*` | CSRF, registration, OTP verification, Google Sign-In, login, logout, password reset, session listing |
+| **Websites** | `/api/websites/*` | Authenticated CRUD, publish/unpublish, passcode updates, guest passcodes, tracks & section assignments |
+| **Public** | `/api/public/*` | Public website fetch, passcode `/unlock` (`olw_wu_<id>`), protected media streaming, track list |
+| **Media** | `/api/media/*` | Authenticated image/audio/handwritten-PDF/voice-note upload, signature checks, deletion |
+| **Consent & Feedback** | `/api/consent/*`, `/api/feedback` | Versioned essential cookie consent persistence & public reports |
+| **Admin** | `/api/admin/*` | Allowlist-guarded user management, login logs, audit logs, media & manual retention cleanup |
 
-- **Migrations:** paired `.up.sql` / `.down.sql` files, tracked in `schema_migrations`. `npm run db:rollback` reverts the latest one (the only current rollback **drops the users table**).
-- **Ownership:** there are no server-side website or media records, so no server-side ownership checks exist for them yet.
-- **Sessions:** stored in Redis, not MySQL.
+- **Migrations:** paired `.up.sql` / `.down.sql` files (`001` through `016`), tracked in `schema_migrations`.
+- **Ownership & Isolation:** every website, track, media item, and preview-unlock cookie enforces strict server-side owner/website ID scoping.
+- **Sessions:** stored in Redis with per-website O(1) unlock-token versioning on password changes or unpublishing.
 
 ---
 
@@ -644,19 +529,17 @@ erDiagram
 
 **In place**
 
-- Passwords hashed with bcrypt (cost 12) and a strength policy
-- Random server-side sessions in an `HttpOnly` cookie; `Secure` and strict same-site in production
-- CSRF protection on state-changing requests
-- Login throttling
-- Schema validation, parameterised queries, request size limit
-- Origin allow-list and security headers on the API
-- Camera opens only on request and images stay on the device
+- Passwords & entry passcodes hashed with `bcrypt` and strict ownership checks on every website, track, and media route
+- Random server-side sessions in `HttpOnly`, `Secure` (`SameSite`) cookies + CSRF validation on mutating requests
+- Private media streamed behind unlock tokens (`olw_wu_<id>`) scoped to `/api/public` with O(1) Redis token revocation on password change or unpublish
+- Upload magic-byte verification (JPEG/PNG/WebP/PDF/audio), failsafe 10-day retention (exempting handwritten letters & voice notes), and fail-closed schema checks
+- Schema validation (Zod), parameterized SQL queries, rate limits, Cloudflare Turnstile checks, and strict CSP/Permissions headers (`camera=(self)`, `microphone=(self)`)
+- On-device camera & canvas signatures never leave the user's device unless intentionally saved as part of a website draft
 
 **Know before you share**
 
-- A share link is **encoded, not encrypted**. Anyone with it can read its contents.
-- The secret word is not protection. Do not reuse a real password.
-- Drafts and media are stored in the browser; avoid shared computers.
+- Portable `?w=` links are **encoded, not encrypted**; use hosted `?public=<slug>` publishing with a unique passcode when you want server-enforced private access and protected media gating.
+- Optional **Guest Passcode display** is view-only and shows visitors the guest code explicitly when enabled.
 
 **Production architecture:** Cloudflare Workers (`wrangler.jsonc` + `node scripts/build-dist.mjs`) serves the static frontend and proxies `/api/*` to the Render Express 5 API (`render.yaml`), backed by TiDB Cloud (MySQL-compatible), Redis (sessions, OTPs, rate limits, scoped preview-unlock tokens), Backblaze B2 (private S3-compatible media storage), and Resend (email OTP & password reset). Includes full **English & Hindi (हिन्दी)** bilingual interface support.
 
@@ -678,9 +561,9 @@ erDiagram
 
 **Extending it**
 
-- *New theme:* add to `themePresets` in `data/content.js` and matching tokens in `css/base.css`.
-- *New template:* add to `STARTER_TEMPLATES`, plus its landing-page card.
-- *New activity:* create a module with an init and cleanup function, then register its route in `navigation.js`, its panel in `index.html` and its flag in `content.js`.
+- *New theme:* add to `themePresets` in `frontend/data/content.js`, matching tokens in `frontend/css/base.css`, and localized preset names in `frontend/data/i18n/{en,hi}.js`.
+- *New template:* add to `STARTER_TEMPLATES` & `STARTER_TEMPLATES_HI`, plus its landing-page card.
+- *New activity:* create a module with an init and cleanup function, then register its route in `frontend/js/navigation.js`, its panel in `frontend/index.html`, and its flag in `frontend/data/content.js`.
 
 ---
 
@@ -690,7 +573,7 @@ erDiagram
 - **Ideas:** open an issue describing the moment it should create for the user.
 - **Code:** please discuss first, since no license has been set. Then fork, branch, make a focused change, run `npm test`, check mobile and reduced motion, and open a pull request.
 
-**Guidelines:** vanilla ES modules, minimal dependencies, clean up listeners and timers, use `textContent` for user content, never commit `.env` or personal media. See [performance guidelines](docs/PERFORMANCE.md).
+**Guidelines:** vanilla ES modules, minimal dependencies, clean up listeners and timers, use `textContent` for user content, never commit `.env` or personal media. See [Architecture Guide](docs/ARCHITECTURE.md).
 
 ---
 

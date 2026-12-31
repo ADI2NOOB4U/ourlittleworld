@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import { dbPool } from '../config/database.js';
 
+export const MAX_TRACKS_PER_WEBSITE = 10;
+
 async function assertTrackMediaOwnership(websiteId, ownerId, ids) {
   const mediaIds = [...new Set(ids.filter(Boolean))];
   if (!mediaIds.length) return;
@@ -90,14 +92,20 @@ export async function createTrack({
   trackOrder = null,
 }) {
   await assertTrackMediaOwnership(websiteId, ownerId, [audioMediaId, coverMediaId]);
+  const [countRows] = await dbPool.execute(
+    'SELECT COUNT(*) AS cnt, COALESCE(MAX(track_order), -1) + 1 AS next_order FROM website_tracks WHERE website_id = ? AND owner_id = ?',
+    [websiteId, ownerId],
+  );
+  if (Number(countRows[0]?.cnt || 0) >= MAX_TRACKS_PER_WEBSITE) {
+    const error = new Error('You can add up to 10 songs per website. Remove a song before adding another.');
+    error.status = 409;
+    error.code = 'WEBSITE_TRACK_LIMIT';
+    throw error;
+  }
   const id = crypto.randomUUID();
   let order = trackOrder;
   if (order === null || order === undefined) {
-    const [maxRows] = await dbPool.execute(
-      'SELECT COALESCE(MAX(track_order), -1) + 1 AS next_order FROM website_tracks WHERE website_id = ? AND owner_id = ?',
-      [websiteId, ownerId],
-    );
-    order = Number(maxRows[0]?.next_order || 0);
+    order = Number(countRows[0]?.next_order || 0);
   }
   await dbPool.execute(
     `INSERT INTO website_tracks

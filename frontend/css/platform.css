@@ -1967,11 +1967,18 @@
   box-shadow: 0 0 24px rgba(214, 69, 96, 0.55);
 }
 
-/* 4-Template Distinct Motifs */
+/* 4+ Starter Templates Distinct Motifs */
 @media (min-width: 60rem) {
   .lp-template-grid-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(14.5rem, 1fr));
   }
+}
+
+.demo-sandbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
 }
 
 .tpl-motif {
@@ -2041,4 +2048,64 @@
   background: radial-gradient(circle at 35% 32%, #e2536e, #6e1328);
   color: #f8f0ec;
   font-size: 1.25rem;
+}
+
+.preview-sapphire {
+  background:
+    radial-gradient(circle at 72% 24%, rgba(232, 196, 104, 0.28), transparent 46%),
+    radial-gradient(circle at 22% 76%, rgba(45, 138, 178, 0.34), transparent 55%),
+    #081c33;
+  color: #eef5ff;
+}
+
+.motif-nature .tpl-moon {
+  position: absolute;
+  top: 0.65rem;
+  right: 26%;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: #e8c468;
+  box-shadow: 0 0 18px rgba(232, 196, 104, 0.55);
+}
+
+.motif-nature .tpl-peak {
+  position: absolute;
+  bottom: 0.6rem;
+  width: 0;
+  height: 0;
+  border-style: solid;
+}
+
+.motif-nature .tpl-peak.p1 {
+  left: 24%;
+  border-width: 0 2.1rem 3.1rem 2.1rem;
+  border-color: transparent transparent #185a94 transparent;
+}
+
+.motif-nature .tpl-peak.p2 {
+  right: 22%;
+  border-width: 0 1.65rem 2.35rem 1.65rem;
+  border-color: transparent transparent rgba(154, 212, 224, 0.45) transparent;
+}
+
+.motif-parents .tpl-home-arch {
+  width: 3.6rem;
+  height: 3.1rem;
+  border: 2px solid rgba(142, 59, 79, 0.55);
+  border-radius: 1.8rem 1.8rem 0.35rem 0.35rem;
+}
+
+.motif-parents.is-wine .tpl-home-arch {
+  border-color: rgba(232, 196, 162, 0.65);
+}
+
+.motif-parents .tpl-home-heart {
+  position: absolute;
+  color: #8e3b4f;
+  font-size: 1.15rem;
+}
+
+.motif-parents.is-wine .tpl-home-heart {
+  color: #e8c4a2;
 }

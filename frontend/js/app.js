@@ -1,4 +1,6 @@
 import { demoWebsite, themePresets, normalizeWebsiteConfig } from "../data/content.js";
+import { buildNatureDemoWebsite } from "../data/nature-demo.js";
+import { buildParentsDemoWebsite } from "../data/parents-demo.js";
 import { initNavigation, showTab, refreshNavigationTabs } from "./navigation.js?v=2";
 import {
   initMusic,
@@ -50,7 +52,7 @@ import {
   normalizePhotoModeConfig,
 } from "./photo-mode.js";
 import { renderVoiceNotesPlayer } from "./voice-notes.js";
-import { initI18n, mountLanguageSelector, onLanguageChange, setSeoMeta, t } from "./i18n.js";
+import { getLanguage, initI18n, mountLanguageSelector, onLanguageChange, setSeoMeta, t } from "./i18n.js";
 import { initGlassBreakIntro } from "./glass-intro.js";
 import { initTouchHearts } from "./touch-hearts.js?v=2";
 import { trackEvent } from "./analytics.js";
@@ -70,6 +72,7 @@ const params = new URLSearchParams(window.location.search);
 const editorMode = params.get("mode") === "editor";
 const viewParam = params.get("view");
 const actionParam = params.get("action");
+const sampleParam = params.get("sample");
 const publishedToken = params.get("w");
 const publishedFlag = params.get("published") === "1";
 const publicSlug = params.get("public");
@@ -81,9 +84,13 @@ const creatorSession = creatorAuth.getSession();
 const requestedDraftKey = params.get("draftKey");
 const creatorId = params.get("creator") || creatorSession?.id;
 const previewMode = params.get("mode") === "preview";
+const isSampleDemo = !isPublishedView && !websiteId && !editorMode && !previewMode && !requestedDraftKey;
+let sampleVariant = isSampleDemo && (sampleParam === "nature" || sampleParam === "parents") ? sampleParam : "blank";
+let sampleParentRole = params.get("role") === "mother-to-father" ? "mother-to-father" : "father-to-mother";
+let glassIntroShown = false;
 const hasRomanticHash = /^#(our-story|memories|music|voice-notes|game-zone|memory-match|love-quiz|catch-hearts|unscramble-love|surprises|heart-rose|flower-garden|pose-camera|roblox-surprise|optional-surprises|just-us|bonus-corner|surprise|love-letter)$/.test(window.location.hash);
 const hasPublicHash = /^#(feedback|contact|support)$/.test(window.location.hash);
-let inLandingMode = !isPublishedView && !editorMode && !previewMode && !requestedDraftKey && !params.get("creator") && viewParam !== "world" && (!hasRomanticHash || hasPublicHash);
+let inLandingMode = !isPublishedView && !editorMode && !previewMode && !requestedDraftKey && !params.get("creator") && viewParam !== "world" && !(sampleParam === "nature" || sampleParam === "parents") && (!hasRomanticHash || hasPublicHash);
 const draftKey = requestedDraftKey || (creatorId
   ? `our-little-world:draft:creator:${creatorId}:${websiteId || demoWebsite.publishing.slug}`
   : `our-little-world:draft:public-template:${websiteId || demoWebsite.publishing.slug}`);
@@ -507,8 +514,96 @@ function renderStoryTimeline() {
   }
 
   const ordered = config.story.chronological !== false ? sortEntriesByDate(rawEntries) : rawEntries;
-  const storyLayout = config.story?.layout === "storybook" ? "storybook" : "timeline";
+  const storyLayout = ["storybook", "starlit-cards"].includes(config.story?.layout) ? config.story.layout : "timeline";
   wrap.dataset.layout = storyLayout;
+
+  if (storyLayout === "starlit-cards") {
+    const deck = document.createElement("div");
+    deck.className = "story-starlit-cards";
+
+    ordered.forEach((entry, idx) => {
+      const card = document.createElement("article");
+      card.className = `starlit-story-card style-${entry.style || "classic"}`;
+
+      const sky = document.createElement("div");
+      sky.className = "starlit-card-sky";
+      sky.setAttribute("aria-hidden", "true");
+      sky.innerHTML = '<svg viewBox="0 0 400 120" preserveAspectRatio="none"><circle cx="230" cy="24" r="1.1" fill="currentColor" opacity="0.45"/><circle cx="285" cy="18" r="1.4" fill="currentColor" opacity="0.7"/><circle cx="322" cy="52" r="1" fill="currentColor" opacity="0.45"/><circle cx="372" cy="28" r="1.3" fill="currentColor" opacity="0.65"/><path d="M388 18 l-24 14" stroke="rgba(232,196,104,0.35)" stroke-width="1" stroke-linecap="round"/><path d="M342 22 A14 14 0 1 0 356 38 A11 11 0 1 1 342 22z" fill="rgba(232,196,104,0.82)"/></svg>';
+
+      const inner = document.createElement("div");
+      inner.className = "starlit-card-inner";
+
+      const chEyebrow = document.createElement("p");
+      chEyebrow.className = "starlit-chapter-eyebrow";
+      chEyebrow.textContent = `${t("recipient.chapterPrefix")} ${String(idx + 1).padStart(2, "0")}`;
+      inner.append(chEyebrow);
+
+      if (entry.title) {
+        const title = document.createElement("h3");
+        title.className = "starlit-card-title";
+        title.textContent = entry.title;
+        inner.append(title);
+      }
+
+      if (entry.description) {
+        const desc = document.createElement("p");
+        desc.className = "starlit-card-copy";
+        desc.textContent = entry.description;
+        inner.append(desc);
+      }
+
+      const tags = [];
+      if (entry.date) tags.push(formatDisplayDate(entry.date));
+      if (entry.place) {
+        String(entry.place).split(/[·,]/).map((s) => s.trim()).filter(Boolean).forEach((s) => tags.push(s));
+      }
+      if (tags.length) {
+        const pillRow = document.createElement("div");
+        pillRow.className = "starlit-pill-row";
+        tags.forEach((labelText) => {
+          const pill = document.createElement("span");
+          pill.className = "starlit-pill";
+          const dot = document.createElement("i");
+          dot.setAttribute("aria-hidden", "true");
+          const txt = document.createElement("span");
+          txt.textContent = labelText;
+          pill.append(dot, txt);
+          pillRow.append(pill);
+        });
+        inner.append(pillRow);
+      }
+
+      if (entry.photoUrl || entry.photoId) {
+        const fig = document.createElement("figure");
+        fig.className = "starlit-card-photo";
+        const img = document.createElement("img");
+        img.className = "timeline-photo";
+        img.alt = entry.title || "Story chapter photo";
+        img.loading = "lazy";
+        const safePhotoUrl = entry.photoUrl ? sanitizeSafeImageUrl(entry.photoUrl) : "";
+        if (safePhotoUrl) img.src = safePhotoUrl;
+        else if (entry.photoUrl) fig.remove();
+        else getMediaUrl(entry.photoId).then((url) => {
+          if (url) img.src = url;
+          else fig.remove();
+        });
+        img.addEventListener("error", () => fig.remove());
+        fig.append(img);
+        inner.append(fig);
+      }
+
+      const arc = document.createElement("div");
+      arc.className = "starlit-arc-ornament";
+      arc.setAttribute("aria-hidden", "true");
+      inner.append(arc);
+
+      card.append(sky, inner);
+      deck.append(card);
+    });
+
+    wrap.replaceChildren(deck);
+    return;
+  }
 
   if (storyLayout === "storybook") {
     const book = document.createElement("div");
@@ -664,7 +759,9 @@ function renderMemoriesGallery() {
   const pm = normalizePhotoModeConfig(config.memories?.photoMode);
   const layout = config.memories?.layout || "grid";
   const isScrapbook = layout === "scrapbook";
-  const showDiwaliLights = isScrapbook && config.memories?.diwaliLights !== false;
+  const isStringLights = layout === "string-lights";
+  const isHanging = isScrapbook || isStringLights;
+  const showDiwaliLights = isHanging && config.memories?.diwaliLights !== false;
   gallery.dataset.layout = layout;
   gallery.dataset.diwaliLights = String(showDiwaliLights);
   gallery.dataset.photoTemplate = pm.selectedTemplate || "";
@@ -805,7 +902,14 @@ function renderMemoriesGallery() {
       }
     });
 
-    if (isScrapbook) {
+    if (isHanging) {
+      if (isStringLights) {
+        const stringBadge = document.createElement("span");
+        stringBadge.className = "string-lights-eyebrow";
+        stringBadge.textContent = `${t("recipient.stringPrefix")} ${String(idx + 1).padStart(2, "0")}`;
+        fig.append(stringBadge);
+      }
+
       const wire = document.createElement("span");
       wire.className = "scrapbook-wire";
       wire.setAttribute("aria-hidden", "true");
@@ -915,20 +1019,43 @@ window.addEventListener("our-world:musicstate", (event) => {
   const jukeboxArtist = document.querySelector("#jukebox-track-artist");
   const jukeboxCover = document.querySelector("#jukebox-cover");
   const jukeboxDisc = document.querySelector(".jukebox-card .soundtrack-disc");
+  const turntableStage = document.querySelector("#vinyl-turntable-stage");
+  const musicPanel = document.querySelector("#music");
+  const vinylPlayBtn = document.querySelector("#vinyl-play-btn");
+  const vinylMuteBtn = document.querySelector("#vinyl-mute-btn");
   const jukeboxPlay = document.querySelector("#jukebox-play");
   const seekEl = document.querySelector("#jukebox-seek");
   const curEl = document.querySelector("#jukebox-cur");
   const durEl = document.querySelector("#jukebox-dur");
-  const { message, state, trackId, currentTime, duration } = event.detail || {};
-  document.documentElement.dataset.musicPlaying = String(state === "playing");
+  const { message, state, trackId, currentTime, duration, muted } = event.detail || {};
+  const isPlaying = state === "playing";
+  document.documentElement.dataset.musicPlaying = String(isPlaying);
   musicControl?.classList.toggle("is-loading", state === "loading");
-  jukeboxDisc?.classList.toggle("is-spinning", state === "playing");
-  if (jukeboxPlay) jukeboxPlay.textContent = t(state === "playing" ? "recipient.pause" : "recipient.play");
+  jukeboxDisc?.classList.toggle("is-spinning", isPlaying);
+  turntableStage?.classList.toggle("is-playing", isPlaying);
+  musicPanel?.classList.toggle("is-playing", isPlaying);
+  if (vinylPlayBtn) {
+    vinylPlayBtn.querySelector(".vinyl-icon-play")?.toggleAttribute("hidden", isPlaying);
+    vinylPlayBtn.querySelector(".vinyl-icon-pause")?.toggleAttribute("hidden", !isPlaying);
+    vinylPlayBtn.setAttribute("aria-label", t(isPlaying ? "recipient.pause" : "recipient.play"));
+  }
+  if (vinylMuteBtn) {
+    const isMuted = Boolean(muted);
+    vinylMuteBtn.setAttribute("aria-pressed", String(isMuted));
+    vinylMuteBtn.setAttribute("aria-label", t(isMuted ? "recipient.unmute" : "recipient.mute"));
+    vinylMuteBtn.querySelector(".vinyl-icon-sound")?.toggleAttribute("hidden", isMuted);
+    vinylMuteBtn.querySelector(".vinyl-icon-muted")?.toggleAttribute("hidden", !isMuted);
+  }
+  if (jukeboxPlay) jukeboxPlay.textContent = t(isPlaying ? "recipient.pause" : "recipient.play");
   if (trackId) {
     const found = (config.playlist?.tracks || []).find((t) => t.id === trackId);
     if (jukeboxTitle && found?.title) {
       jukeboxTitle.removeAttribute("data-i18n");
       jukeboxTitle.textContent = found.title;
+    }
+    const vinylCenterEl = document.querySelector("#vinyl-center-text");
+    if (vinylCenterEl && !config.playlist?.vinylCenterText?.trim() && found?.title && !config.identity?.coupleName && !config.names?.first) {
+      vinylCenterEl.textContent = found.title;
     }
     if (jukeboxArtist) {
       jukeboxArtist.textContent = found?.artist || "";
@@ -980,9 +1107,18 @@ window.addEventListener("our-world:musicstate", (event) => {
   statusEl.textContent = message || (state === "playing" ? t("recipient.playing") : state === "loading" ? t("recipient.loading") : t("recipient.readyToPlay"));
 });
 
-// Wire Jukebox controls to singleton music controller
+// Wire Jukebox & Vinyl Turntable controls to singleton music controller
 document.querySelector("#jukebox-play")?.addEventListener("click", () => {
   document.querySelector("#music-play")?.click();
+});
+document.querySelector("#vinyl-play-btn")?.addEventListener("click", () => {
+  document.querySelector("#music-play")?.click();
+});
+document.querySelector("#vinyl-platter-trigger")?.addEventListener("click", () => {
+  document.querySelector("#music-play")?.click();
+});
+document.querySelector("#vinyl-mute-btn")?.addEventListener("click", () => {
+  document.querySelector("#music-mute")?.click();
 });
 document.querySelector("#jukebox-prev")?.addEventListener("click", () => playPrev());
 document.querySelector("#jukebox-next")?.addEventListener("click", () => playNext());
@@ -1204,6 +1340,37 @@ function getWebsiteTitle() {
     : config.identity?.browserTitle || config.title || "Our Little World";
 }
 
+function syncSampleVariantBar() {
+  const bar = document.querySelector("#sample-variant-bar");
+  if (!bar) return;
+  const visible = isSampleDemo && !inLandingMode && !publicUnavailable;
+  bar.hidden = !visible;
+  if (!visible) return;
+  bar.querySelectorAll("[data-sample-variant]").forEach((btn) => {
+    const active = btn.dataset.sampleVariant === sampleVariant;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  const roleRow = document.querySelector("#sample-parent-role-pills");
+  if (roleRow) {
+    roleRow.hidden = sampleVariant !== "parents";
+    roleRow.querySelectorAll("[data-parent-role]").forEach((btn) => {
+      const active = btn.dataset.parentRole === sampleParentRole;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  }
+  const hint = document.querySelector("#sample-variant-hint");
+  if (hint) {
+    const hintKey = sampleVariant === "nature"
+      ? "sampleMode.hintNature"
+      : sampleVariant === "parents"
+        ? (sampleParentRole === "mother-to-father" ? "sampleMode.hintParentsMomToDad" : "sampleMode.hintParentsDadToMom")
+        : "sampleMode.hintBlank";
+    hint.textContent = t(hintKey);
+  }
+}
+
 /* =========================================================
    MAIN RENDER
    ========================================================= */
@@ -1212,6 +1379,32 @@ function renderWebsite() {
   document.title = getWebsiteTitle();
   applyTheme(config.theme, config.appearance);
   setPlaylistConfig(config.playlist, config.tracks);
+  syncSampleVariantBar();
+
+  const musicSection = document.querySelector("#music");
+  if (musicSection) {
+    musicSection.dataset.playerStyle = config.playlist?.playerStyle === "classic" ? "classic" : "turntable";
+  }
+  const vinylTopEl = document.querySelector("#vinyl-top-text");
+  if (vinylTopEl) {
+    vinylTopEl.textContent = (config.playlist?.vinylTopText ?? "our little recap").trim() || " ";
+  }
+  const vinylCenterEl = document.querySelector("#vinyl-center-text");
+  if (vinylCenterEl) {
+    const namesJoined = [config.names?.first, config.names?.second].filter(Boolean).join(" & ");
+    vinylCenterEl.textContent = (config.playlist?.vinylCenterText || "").trim()
+      || config.identity?.coupleName
+      || namesJoined
+      || config.title
+      || "Our Little World";
+  }
+  const vinylBottomEl = document.querySelector("#vinyl-bottom-text");
+  if (vinylBottomEl) {
+    vinylBottomEl.textContent = (config.playlist?.vinylBottomText ?? "these memories make me smile").trim() || " ";
+  }
+
+  const isNatureMode = config.relationship?.group === "nature";
+  const isParentsMode = ["father-to-mother", "mother-to-father", "parents"].includes(config.relationship?.group);
 
   const brandTitle = document.querySelector("#brand-title");
   const brandMark = document.querySelector(".brand-mark");
@@ -1347,6 +1540,80 @@ function renderWebsite() {
       return link;
     }));
 
+  // Adapt quick home cards and flower study copy for nature/landscape or parents sites
+  const storyTabCfg = config.tabs.find((item) => item.id === "our-story");
+  const surprisesTabCfg = config.tabs.find((item) => item.id === "surprises");
+  const letterTabCfg = config.tabs.find((item) => item.id === "love-letter");
+  const tileStory = document.querySelector('.home-quick-grid a[href="#our-story"]');
+  if (tileStory) {
+    const titleEl = tileStory.querySelector(".tile-body strong");
+    const copyEl = tileStory.querySelector(".tile-body small");
+    const defaultStoryTab = demoWebsite.tabs.find((item) => item.id === "our-story");
+    if (titleEl) titleEl.textContent = localizedDefault(storyTabCfg?.label, defaultStoryTab?.label, "landingPage.home.story");
+    if (copyEl) {
+      copyEl.textContent = isNatureMode
+        ? t("sampleMode.tileStorySummary")
+        : isParentsMode
+          ? t("sampleMode.tileParentStorySummary")
+          : t("landingPage.home.storySummary");
+    }
+  }
+  const tileSurprises = document.querySelector('.home-quick-grid a[href="#surprises"]');
+  if (tileSurprises) {
+    tileSurprises.hidden = !tabIds.includes("surprises");
+    const titleEl = tileSurprises.querySelector(".tile-body strong");
+    const copyEl = tileSurprises.querySelector(".tile-body small");
+    const defaultSurprisesTab = demoWebsite.tabs.find((item) => item.id === "surprises");
+    if (titleEl) {
+      titleEl.textContent = isNatureMode
+        ? (surprisesTabCfg?.label || t("sampleMode.tileFloraTitle"))
+        : localizedDefault(surprisesTabCfg?.label, defaultSurprisesTab?.label, "landingPage.home.surprises");
+    }
+    if (copyEl) {
+      copyEl.textContent = isNatureMode
+        ? t("sampleMode.tileFloraSummary")
+        : isParentsMode
+          ? t("sampleMode.tileParentSurprisesSummary")
+          : t("landingPage.home.surprisesSummary");
+    }
+  }
+  const tileLetter = document.querySelector('.home-quick-grid a[href="#love-letter"]');
+  if (tileLetter) {
+    tileLetter.hidden = !tabIds.includes("love-letter");
+    const titleEl = tileLetter.querySelector(".tile-body strong");
+    const copyEl = tileLetter.querySelector(".tile-body small");
+    const defaultLetterTab = demoWebsite.tabs.find((item) => item.id === "love-letter");
+    if (titleEl) {
+      titleEl.textContent = localizedDefault(letterTabCfg?.label, defaultLetterTab?.label, "landingPage.home.letter");
+    }
+    if (copyEl) {
+      copyEl.textContent = isNatureMode
+        ? t("sampleMode.tileNotesSummary")
+        : isParentsMode
+          ? t("sampleMode.tileParentLetterSummary")
+          : t("landingPage.home.letterSummary");
+    }
+  }
+
+  const proposalCardTitle = document.querySelector("#proposal-card strong");
+  const proposalCardCopy = document.querySelector("#proposal-card small");
+  if (proposalCardTitle) proposalCardTitle.textContent = t(isParentsMode ? "sampleMode.parentQuestionCardTitle" : "recipient.cardQuestionTitle");
+  if (proposalCardCopy) proposalCardCopy.textContent = t(isParentsMode ? "sampleMode.parentQuestionCardCopy" : "recipient.cardQuestionCopy");
+
+  const fgCardTitle = document.querySelector("#flower-garden-card strong");
+  const fgCardCopy = document.querySelector("#flower-garden-card small");
+  if (fgCardTitle) fgCardTitle.textContent = t(isNatureMode ? "sampleMode.flowerCardTitle" : "recipient.cardFlowerTitle");
+  if (fgCardCopy) fgCardCopy.textContent = t(isNatureMode ? "sampleMode.flowerCardCopy" : "recipient.cardFlowerCopy");
+  const fgPanel = document.querySelector("#flower-garden");
+  if (fgPanel) {
+    const fgEye = fgPanel.querySelector(".section-header .eyebrow");
+    const fgHead = fgPanel.querySelector(".section-header h1");
+    const fgCopy = fgPanel.querySelector(".section-header .placeholder-copy");
+    if (fgEye) fgEye.textContent = t(isNatureMode ? "sampleMode.flowerEyebrow" : "recipient.flowerEyebrow");
+    if (fgHead) fgHead.textContent = t(isNatureMode ? "sampleMode.flowerTitle" : "recipient.cardFlowerTitle");
+    if (fgCopy) fgCopy.textContent = t(isNatureMode ? "sampleMode.flowerCopy" : "recipient.flowerCopy");
+  }
+
   // Render tab headings & copy
   config.tabs.forEach((tab) => {
     const panel = document.querySelector(`#${tab.id}`);
@@ -1365,7 +1632,11 @@ function renderWebsite() {
         demoWebsite.home.eyebrow,
         "recipient.defaultHomeEyebrow",
       );
-      if (heading) heading.textContent = config.home.heading || config.title || tab.title;
+      if (heading) {
+        delete heading.dataset.fxParticleReady;
+        heading.classList.remove("fx-particle-heading");
+        heading.textContent = config.home.heading || config.title || tab.title;
+      }
       const subEl = document.querySelector("#home-subtitle");
       if (subEl) {
         subEl.textContent = config.home.subtitle || "";
@@ -1505,7 +1776,7 @@ function renderWebsite() {
       demoWebsite.proposal.eyebrow,
       "games.proposal.defaultEyebrow",
     ) || t("recipient.questionEyebrow");
-    if (sHeading) sHeading.textContent = t("recipient.cardQuestionTitle");
+    if (sHeading) sHeading.textContent = t(isParentsMode ? "sampleMode.parentQuestionHeading" : "recipient.cardQuestionTitle");
     if (sCopy) sCopy.textContent = localizedDefault(
       config.proposal?.copy,
       demoWebsite.proposal.copy,
@@ -1737,6 +2008,7 @@ function refreshEntryState({ showPlatformClose = false } = {}) {
   appShell.classList.toggle("is-published-view", isPublishedView);
 
   if (inLandingMode) {
+    syncSampleVariantBar();
     clearInlineThemeOverrides(document.documentElement);
     document.documentElement.dataset.theme = "deep-wine";
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0e080c");
@@ -1764,9 +2036,11 @@ function refreshEntryState({ showPlatformClose = false } = {}) {
     return;
   }
 
-  initGlassBreakIntro({ config: config.glassIntro || {} });
+  if (!glassIntroShown && config.glassIntro?.enabled !== false) {
+    glassIntroShown = true;
+    initGlassBreakIntro({ config: config.glassIntro || {} });
+  }
 
-  const isSampleDemo = !isPublishedView && !websiteId && !editorMode && !previewMode && !requestedDraftKey;
   const requiresEntry = !isSampleDemo && config.features.entryLock && config.password.enabled;
   if (!requiresEntry) {
     entered = true;
@@ -1783,6 +2057,11 @@ if (!publicUnavailable && !inLandingMode && config.features?.music !== false && 
 }
 const i18nScope = isPublishedView && (config.id || draftKey) ? (config.id || draftKey) : "global";
 initI18n({ scope: i18nScope, defaultLanguage: config.defaultLanguage || "en" });
+if (isSampleDemo && sampleVariant === "nature") {
+  config = normalizeWebsiteConfig(buildNatureDemoWebsite(getLanguage()));
+} else if (isSampleDemo && sampleVariant === "parents") {
+  config = normalizeWebsiteConfig(buildParentsDemoWebsite(sampleParentRole, getLanguage()));
+}
 if (!isPublishedView) {
   setSeoMeta({ titleKey: "seo.homeTitle", descriptionKey: "seo.homeDescription" });
 }
@@ -1790,6 +2069,53 @@ mountLanguageSelector(document.querySelector("#olw-lang-switcher"), { scope: i18
 mountLanguageSelector(document.querySelector("#landing-lang-switcher"), { scope: i18nScope });
 mountLanguageSelector(document.querySelector("#entry-lang-switcher"), { scope: i18nScope });
 const tabIds = renderWebsite();
+
+function applySampleVariant(nextVariant, { presetId = null, parentRole = null } = {}) {
+  if (!isSampleDemo) return;
+  glassIntroShown = true;
+  const activePanelId = document.querySelector(".tab-panel:not([hidden])")?.id || "home";
+  sampleVariant = ["nature", "parents"].includes(nextVariant) ? nextVariant : "blank";
+  if (parentRole === "mother-to-father" || parentRole === "father-to-mother") {
+    sampleParentRole = parentRole;
+  }
+  const baseConfig = sampleVariant === "nature"
+    ? buildNatureDemoWebsite(getLanguage())
+    : sampleVariant === "parents"
+      ? buildParentsDemoWebsite(sampleParentRole, getLanguage())
+      : savedDraft;
+  config = normalizeWebsiteConfig(baseConfig);
+  if (presetId && themePresets[presetId]) {
+    const p = themePresets[presetId];
+    config.appearance.preset = p.id;
+    config.theme.preset = p.id;
+    config.theme.blush = p.blush;
+    config.theme.burgundy = p.burgundy;
+    config.theme.cream = p.cream;
+    config.theme.gold = p.gold;
+  }
+  if (config.glassIntro?.enabled === false) {
+    document.querySelector("#glass-break-intro")?.remove();
+  }
+  refreshEntryState();
+  const nextTabs = renderWebsite();
+  const targetTab = nextTabs.includes(activePanelId) ? activePanelId : (nextTabs[0] || "home");
+  showTab(targetTab, { updateHistory: false });
+  cinematicEngine.applyPage(targetTab, { transition: false });
+  refreshLocalizedControls();
+}
+
+document.querySelectorAll("#sample-variant-bar [data-sample-variant]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    applySampleVariant(btn.dataset.sampleVariant || "blank");
+  });
+});
+
+document.querySelectorAll("#sample-variant-bar [data-parent-role]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    applySampleVariant("parents", { parentRole: btn.dataset.parentRole || "father-to-mother" });
+  });
+});
+
 function refreshLocalizedControls() {
   const entryToggle = document.querySelector("#entry-answer-toggle");
   const entryAnswer = document.querySelector("#entry-answer");
@@ -1809,6 +2135,11 @@ function refreshLocalizedControls() {
 onLanguageChange(() => {
   // Re-render system UI labels without touching saved config, drafts, or user text
   if (!inLandingMode) {
+    if (isSampleDemo && sampleVariant === "nature") {
+      config = normalizeWebsiteConfig(buildNatureDemoWebsite(getLanguage()));
+    } else if (isSampleDemo && sampleVariant === "parents") {
+      config = normalizeWebsiteConfig(buildParentsDemoWebsite(sampleParentRole, getLanguage()));
+    }
     renderWebsite();
     refreshLocalizedControls();
     return;
@@ -1823,10 +2154,21 @@ onLanguageChange(() => {
   refreshLocalizedControls();
 });
 cinematicEngine.applyPage(tabIds[0] || "home", { transition: false });
+if (isSampleDemo && !inLandingMode && (!window.location.hash || window.location.hash === "#home")) {
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
 
 initLanding({
-  onExploreSample: (presetId) => {
+  onExploreSample: (options = null) => {
+    const opts = typeof options === "string" ? { themePreset: options, sampleVariant: "blank" } : (options || {});
+    const targetVariant = ["nature", "parents"].includes(opts.sampleVariant) ? opts.sampleVariant : "blank";
+    const presetId = opts.themePreset || null;
     inLandingMode = false;
+    if (isSampleDemo) {
+      applySampleVariant(targetVariant, { presetId, parentRole: opts.sampleParentRole || null });
+      window.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
     if (presetId && themePresets[presetId]) {
       const p = themePresets[presetId];
       config.appearance.preset = p.id;

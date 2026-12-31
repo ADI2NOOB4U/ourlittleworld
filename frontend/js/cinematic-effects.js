@@ -613,15 +613,42 @@ export function createCinematicEngine({ getConfig } = {}) {
     heading.dataset.fxParticleReady = "true";
     heading.classList.add("fx-particle-heading");
     heading.setAttribute("aria-label", text);
-    const chars = Array.from(text).map((ch) => {
-      const span = document.createElement("span");
-      span.className = ch === " " ? "fx-particle-char is-whitespace" : "fx-particle-char";
-      span.textContent = ch;
-      span.setAttribute("aria-hidden", "true");
-      span.style.setProperty("--particle-duration", `${Math.round(520 / Math.max(0.4, speed))}ms`);
-      return span;
+    const chars = [];
+    const nodes = [];
+    const tokens = Array.from(text).reduce((acc, ch) => {
+      if (ch === " ") {
+        acc.push({ space: true, ch });
+      } else {
+        const last = acc[acc.length - 1];
+        if (last && !last.space) last.chars.push(ch);
+        else acc.push({ space: false, chars: [ch] });
+      }
+      return acc;
+    }, []);
+    tokens.forEach((token) => {
+      if (token.space) {
+        const sp = document.createElement("span");
+        sp.className = "fx-particle-char is-whitespace";
+        sp.textContent = token.ch;
+        sp.setAttribute("aria-hidden", "true");
+        chars.push(sp);
+        nodes.push(sp);
+        return;
+      }
+      const wordWrap = document.createElement("span");
+      wordWrap.className = "fx-particle-word";
+      wordWrap.setAttribute("aria-hidden", "true");
+      token.chars.forEach((ch) => {
+        const span = document.createElement("span");
+        span.className = "fx-particle-char";
+        span.textContent = ch;
+        span.style.setProperty("--particle-duration", `${Math.round(520 / Math.max(0.4, speed))}ms`);
+        chars.push(span);
+        wordWrap.append(span);
+      });
+      nodes.push(wordWrap);
     });
-    heading.replaceChildren(...chars);
+    heading.replaceChildren(...nodes);
     let charCenters = null;
     const measureCenters = () => {
       charCenters = chars.map((span) => {

@@ -265,6 +265,27 @@
 
     <!-- Main Content -->
     <main class="app-main" id="app">
+      <!-- Sample View Switcher (visible only in public sample mode, never on creator/published sites) -->
+      <aside class="sample-variant-bar" id="sample-variant-bar" aria-label="Sample preview mode" data-i18n-aria="sampleMode.label" hidden>
+        <div class="sample-variant-bar-inner">
+          <div class="sample-variant-meta">
+            <span class="sample-variant-badge" data-i18n="sampleMode.label">Sample layout</span>
+            <p class="sample-variant-hint" id="sample-variant-hint" data-i18n="sampleMode.hintBlank">Previewing the blank starter canvas. Switch to explore a populated gallery with 19 nature frames.</p>
+          </div>
+          <div class="sample-variant-controls">
+            <div class="sample-variant-pills" role="group" aria-label="Sample layout" data-i18n-aria="sampleMode.label">
+              <button class="sample-variant-btn is-active" type="button" data-sample-variant="blank" aria-pressed="true" data-i18n="sampleMode.blank">Blank Template</button>
+              <button class="sample-variant-btn" type="button" data-sample-variant="nature" aria-pressed="false" data-i18n="sampleMode.nature">Nature Demo (19 Photos)</button>
+              <button class="sample-variant-btn" type="button" data-sample-variant="parents" aria-pressed="false" data-i18n="sampleMode.parents">For Parents</button>
+            </div>
+            <div class="sample-variant-pills sample-parent-role-pills" id="sample-parent-role-pills" role="group" aria-label="Choose parent perspective" data-i18n-aria="sampleMode.roleAria" hidden>
+              <button class="sample-variant-btn is-active" type="button" data-parent-role="father-to-mother" aria-pressed="true" data-i18n="sampleMode.dadToMom">Dad → Mom</button>
+              <button class="sample-variant-btn" type="button" data-parent-role="mother-to-father" aria-pressed="false" data-i18n="sampleMode.momToDad">Mom → Dad</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
       <!-- HOME -->
       <section class="tab-panel panel-home" id="home" role="tabpanel" aria-labelledby="tab-home">
         <div class="home-hero">
@@ -413,7 +434,83 @@
           <h1 data-i18n="recipient.musicCorner">Our Little Music Corner</h1>
           <p class="placeholder-copy" data-i18n="recipient.musicPlayerHint">Use the player in the top bar or choose a song below. Playback continues seamlessly across chapters.</p>
         </div>
-        <div class="soundtrack-card jukebox-card">
+        <div class="soundtrack-card jukebox-card" id="jukebox-card">
+          <div class="vinyl-turntable-stage" id="vinyl-turntable-stage">
+            <button class="vinyl-mute-btn" id="vinyl-mute-btn" type="button" aria-label="Mute music" data-i18n-aria="landingPage.chrome.muteMusic" aria-pressed="false">
+              <svg class="vinyl-icon-sound" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+              </svg>
+              <svg class="vinyl-icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <line x1="22" y1="9" x2="16" y2="15"/>
+                <line x1="16" y1="9" x2="22" y2="15"/>
+              </svg>
+            </button>
+
+            <div class="vinyl-turntable-deck">
+              <svg class="vinyl-arc-svg" viewBox="0 0 360 360" aria-hidden="true">
+                <defs>
+                  <path id="vinyl-arc-top-path" d="M 46,180 A 134,134 0 0,1 314,180"/>
+                  <path id="vinyl-arc-bottom-path" d="M 38,184 A 142,142 0 0,0 322,184"/>
+                </defs>
+                <text class="vinyl-arc-text" text-anchor="middle">
+                  <textPath id="vinyl-top-text" href="#vinyl-arc-top-path" startOffset="50%">our little recap</textPath>
+                </text>
+                <text class="vinyl-arc-text is-bottom" text-anchor="middle">
+                  <textPath id="vinyl-bottom-text" href="#vinyl-arc-bottom-path" startOffset="50%">these memories make me smile</textPath>
+                </text>
+              </svg>
+
+              <button class="vinyl-platter" id="vinyl-platter-trigger" type="button" aria-label="Play or pause vinyl record" data-i18n-aria="landingPage.chrome.playMusic">
+                <span class="vinyl-grooves" aria-hidden="true"></span>
+                <span class="vinyl-sheen" aria-hidden="true"></span>
+                <span class="vinyl-center-label" aria-hidden="true">
+                  <span class="vinyl-center-ring">
+                    <span class="vinyl-center-script" id="vinyl-center-text">Our Little World</span>
+                  </span>
+                  <span class="vinyl-spindle"></span>
+                </span>
+              </button>
+
+              <div class="vinyl-tonearm" aria-hidden="true">
+                <svg class="vinyl-tonearm-svg" viewBox="0 0 96 196" fill="none">
+                  <defs>
+                    <linearGradient id="olw-arm-metal" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#f7f5f4"/>
+                      <stop offset="55%" stop-color="#d0cccb"/>
+                      <stop offset="100%" stop-color="#8b8587"/>
+                    </linearGradient>
+                    <radialGradient id="olw-arm-pivot" cx="35%" cy="32%" r="65%">
+                      <stop offset="0%" stop-color="#ffffff"/>
+                      <stop offset="68%" stop-color="#cbc7c8"/>
+                      <stop offset="100%" stop-color="#6b6568"/>
+                    </radialGradient>
+                  </defs>
+                  <circle cx="70" cy="26" r="16" fill="rgba(0,0,0,0.28)"/>
+                  <circle cx="70" cy="26" r="14" fill="url(#olw-arm-pivot)"/>
+                  <circle cx="70" cy="26" r="4.2" fill="#2a2124"/>
+                  <path d="M68 29 L64 96 Q63 114 53 130 L39 152" stroke="url(#olw-arm-metal)" stroke-width="5.2" stroke-linecap="round"/>
+                  <g transform="translate(36 152) rotate(32)">
+                    <rect x="-6.5" y="-4" width="13" height="22" rx="3" fill="#181316" stroke="rgba(255,255,255,0.22)" stroke-width="0.9"/>
+                    <rect x="-4" y="16" width="8" height="4.5" rx="1.2" fill="#d64560"/>
+                  </g>
+                </svg>
+              </div>
+
+              <button class="vinyl-play-btn" id="vinyl-play-btn" type="button" aria-label="Play music" data-i18n-aria="landingPage.chrome.playMusic">
+                <svg class="vinyl-icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <polygon points="7,4 20,12 7,20"/>
+                </svg>
+                <svg class="vinyl-icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden>
+                  <rect x="6" y="4" width="4.5" height="16" rx="1"/>
+                  <rect x="13.5" y="4" width="4.5" height="16" rx="1"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
           <div class="soundtrack-disc" aria-hidden="true">
             <img id="jukebox-cover" class="jukebox-cover" width="320" height="320" loading="lazy" alt="" hidden>
           </div>
@@ -1196,7 +1293,11 @@
 
           <div class="demo-sandbox-foot">
             <span data-i18n="landingPage.preview.demoNotice">Clearly labeled demonstration preview · Changes do not affect saved drafts</span>
-            <button class="editor-reset" type="button" data-action="explore-sample" data-i18n="landingPage.preview.openSample">Open full sample website</button>
+            <div class="demo-sandbox-actions">
+              <button class="editor-reset" type="button" data-action="explore-sample" data-sample-variant="blank" data-i18n="landingPage.preview.openSample">Open full sample website</button>
+              <button class="entry-button" type="button" data-action="explore-sample" data-sample-variant="nature" data-theme-preset="starlit-sapphire" data-i18n="sampleMode.nature">Nature Demo (19 Photos)</button>
+              <button class="editor-reset" type="button" data-action="explore-sample" data-sample-variant="parents" data-sample-parent-role="father-to-mother" data-theme-preset="warm-cream" data-i18n="sampleMode.parents">For Parents</button>
+            </div>
           </div>
         </div>
       </section>
@@ -1358,6 +1459,64 @@
               <div class="template-card-actions">
                 <button class="editor-reset" type="button" data-action="explore-sample" data-theme-preset="deep-wine" data-i18n="landingPage.templates.explore">Explore</button>
                 <button class="entry-button" type="button" data-action="create-world" data-template="proposal" data-theme-preset="deep-wine" data-i18n="landingPage.templates.useTemplate">Use template</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="template-card" id="lp-template-nature-card">
+            <div class="template-preview preview-sapphire" aria-hidden="true">
+              <span class="preview-badge" data-i18n="landingPage.templates.natureEyebrow">Nature &amp; landscapes</span>
+              <div class="tpl-motif motif-nature">
+                <span class="tpl-moon"></span>
+                <span class="tpl-peak p1"></span>
+                <span class="tpl-peak p2"></span>
+              </div>
+            </div>
+            <div class="template-card-body">
+              <p class="eyebrow" data-i18n="landingPage.templates.natureEyebrow">Nature &amp; landscapes</p>
+              <h3 data-i18n="landingPage.templates.natureTitle">Nature Field Journal</h3>
+              <p data-i18n="landingPage.templates.natureCopy">Nineteen curated wilderness frames, clip-hung scrapbook lights, and calm trail notes without romantic wording.</p>
+              <div class="template-card-actions">
+                <button class="editor-reset" type="button" data-action="explore-sample" data-sample-variant="nature" data-theme-preset="starlit-sapphire" data-i18n="landingPage.templates.explore">Explore</button>
+                <button class="entry-button" type="button" data-action="create-world" data-template="nature-journal" data-theme-preset="starlit-sapphire" data-i18n="landingPage.templates.useTemplate">Use template</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="template-card" id="lp-template-dad-mom-card">
+            <div class="template-preview preview-cream" aria-hidden="true">
+              <span class="preview-badge" data-i18n="landingPage.preview.warmCream">Warm Cream</span>
+              <div class="tpl-motif motif-parents">
+                <span class="tpl-home-arch"></span>
+                <span class="tpl-home-heart">♥</span>
+              </div>
+            </div>
+            <div class="template-card-body">
+              <p class="eyebrow" data-i18n="landingPage.templates.fatherToMotherEyebrow">From Father to Mother</p>
+              <h3 data-i18n="landingPage.templates.fatherToMotherTitle">Father → Mother Tribute</h3>
+              <p data-i18n="landingPage.templates.fatherToMotherCopy">Family milestones, warm memories, gratitude letter, and a keepsake certificate celebrating Mom.</p>
+              <div class="template-card-actions">
+                <button class="editor-reset" type="button" data-action="explore-sample" data-sample-variant="parents" data-sample-parent-role="father-to-mother" data-theme-preset="warm-cream" data-i18n="landingPage.templates.explore">Explore</button>
+                <button class="entry-button" type="button" data-action="create-world" data-template="father-to-mother" data-theme-preset="warm-cream" data-i18n="landingPage.templates.useTemplate">Use template</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="template-card" id="lp-template-mom-dad-card">
+            <div class="template-preview preview-wine" aria-hidden="true">
+              <span class="preview-badge" data-i18n="landingPage.preview.deepWine">Deep Wine</span>
+              <div class="tpl-motif motif-parents is-wine">
+                <span class="tpl-home-arch"></span>
+                <span class="tpl-home-heart">♥</span>
+              </div>
+            </div>
+            <div class="template-card-body">
+              <p class="eyebrow" data-i18n="landingPage.templates.motherToFatherEyebrow">From Mother to Father</p>
+              <h3 data-i18n="landingPage.templates.motherToFatherTitle">Mother → Father Tribute</h3>
+              <p data-i18n="landingPage.templates.motherToFatherCopy">Family chapters, letter of thanks, scrapbook frames, and an appreciation keepsake honoring Dad.</p>
+              <div class="template-card-actions">
+                <button class="editor-reset" type="button" data-action="explore-sample" data-sample-variant="parents" data-sample-parent-role="mother-to-father" data-theme-preset="deep-wine" data-i18n="landingPage.templates.explore">Explore</button>
+                <button class="entry-button" type="button" data-action="create-world" data-template="mother-to-father" data-theme-preset="deep-wine" data-i18n="landingPage.templates.useTemplate">Use template</button>
               </div>
             </div>
           </article>

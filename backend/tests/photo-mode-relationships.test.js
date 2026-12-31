@@ -101,8 +101,8 @@ test('custom layers and saved custom templates reject base64 and clamp geometry 
   assert.equal(pm.savedCustomTemplates.length, 1);
 });
 
-test('relationship presets support all 15 selections and keep non-romantic wording free of forced romance', () => {
-  assert.equal(RELATIONSHIP_OPTIONS.length, 15);
+test('relationship presets support all 19 selections and keep non-romantic wording free of forced romance', () => {
+  assert.equal(RELATIONSHIP_OPTIONS.length, 19);
 
   // Legacy websites default safely to romantic couple
   const legacy = normalizeRelationshipConfig(undefined);
@@ -119,9 +119,39 @@ test('relationship presets support all 15 selections and keep non-romantic wordi
   assert.equal(mom.letterTitle, 'Thank-You Letter');
   assert.doesNotMatch(mom.homeIntro, /romantic|boyfriend|girlfriend/i);
 
+  const fatherToMother = buildRelationshipSuggestions('father-to-mother');
+  assert.equal(fatherToMother.group, 'father-to-mother');
+  assert.match(fatherToMother.letterTitle, /Mom/i);
+  assert.match(fatherToMother.proposal?.certificateTitle || '', /Family/i);
+  assert.doesNotMatch(
+    `${fatherToMother.title} ${fatherToMother.homeIntro} ${fatherToMother.proposal?.title}`,
+    /girlfriend|boyfriend/i,
+  );
+
+  const motherToFather = buildRelationshipSuggestions('mother-to-father');
+  assert.equal(motherToFather.group, 'mother-to-father');
+  assert.match(motherToFather.letterTitle, /Dad/i);
+  assert.match(motherToFather.proposal?.certificateTitle || '', /Family/i);
+  assert.doesNotMatch(
+    `${motherToFather.title} ${motherToFather.homeIntro} ${motherToFather.proposal?.title}`,
+    /girlfriend|boyfriend/i,
+  );
+
   const family = buildRelationshipSuggestions('family');
   assert.equal(family.group, 'family');
   assert.doesNotMatch(family.entryCopy, /boyfriend|girlfriend/i);
+
+  const nature = buildRelationshipSuggestions('nature');
+  assert.equal(nature.group, 'nature');
+  assert.equal(nature.storyLabel, 'Field Journal');
+  assert.doesNotMatch(
+    `${nature.title} ${nature.homeIntro} ${nature.entryCopy} ${nature.letterTitle} ${nature.letterGreeting} ${nature.letterClosing}`,
+    /boyfriend|girlfriend|romantic|love letter|always yours|dearest/i,
+  );
+
+  const travel = buildRelationshipSuggestions('travel-journal');
+  assert.equal(travel.group, 'nature');
+  assert.doesNotMatch(travel.entryCopy, /boyfriend|girlfriend|romantic/i);
 
   const custom = getRelationshipDisplayLabel({ type: 'custom', customLabel: 'My Mentor' });
   assert.equal(custom, 'My Mentor');
