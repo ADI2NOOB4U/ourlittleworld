@@ -37,8 +37,16 @@ async function fetchConsentStatus() {
   }
 }
 
+export function isSharedRecipientView(search = typeof window !== "undefined" ? window.location.search : "") {
+  if (!search) return false;
+  const params = new URLSearchParams(search);
+  if (params.get("mode") === "editor") return false;
+  return Boolean(params.get("public") || params.get("w") || params.get("published") === "1");
+}
+
 export async function initCookieConsent() {
   if (typeof document === "undefined") return;
+  if (isSharedRecipientView()) return;
 
   const status = await fetchConsentStatus();
   let activeVersion = status?.policyVersion || CONSENT_POLICY_VERSION;

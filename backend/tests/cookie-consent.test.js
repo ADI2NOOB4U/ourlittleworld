@@ -108,3 +108,13 @@ test('cookie popup and legal pages match requirements with zero 18+ or age-gate 
   }
   assert.match(indexHtml, /data-open-cookie-prefs/);
 });
+
+test('cookie consent popup is skipped on shared QR and recipient link views', async () => {
+  const { isSharedRecipientView } = await import('../../frontend/js/cookie-consent.js');
+  assert.equal(isSharedRecipientView('?public=our-world'), true);
+  assert.equal(isSharedRecipientView('?w=encoded-world'), true);
+  assert.equal(isSharedRecipientView('?published=1'), true);
+  assert.equal(isSharedRecipientView(''), false);
+  assert.equal(isSharedRecipientView('?mode=editor&websiteId=123'), false);
+  assert.equal(isSharedRecipientView('?mode=preview&websiteId=123'), false);
+});
