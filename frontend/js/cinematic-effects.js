@@ -769,10 +769,29 @@ export function createCinematicEngine({ getConfig } = {}) {
             revealObserver.unobserve(entry.target);
           }
         }
-      }, { threshold: 0.12 });
+      }, { threshold: 0.04 });
     }
-    if (revealObserver) revealObserver.observe(el);
-    else el.classList.add("is-ink-revealed", "is-revealed");
+    const panel = el.closest?.(".tab-panel");
+    const isPanelVisible = !panel || !panel.hidden;
+    if (isPanelVisible && typeof el.getBoundingClientRect === "function") {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0 && rect.top < (window.innerHeight || 900) && rect.bottom > 0) {
+        el.classList.add("is-ink-revealed", "is-revealed");
+        return;
+      }
+    }
+    if (revealObserver) {
+      revealObserver.observe(el);
+      if (isPanelVisible) {
+        window.setTimeout(() => {
+          if (el.isConnected && (!panel || !panel.hidden)) {
+            el.classList.add("is-ink-revealed", "is-revealed");
+          }
+        }, 420);
+      }
+    } else {
+      el.classList.add("is-ink-revealed", "is-revealed");
+    }
   }
 
   function applyPage(pageId, { transition = false } = {}) {

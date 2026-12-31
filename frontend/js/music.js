@@ -454,6 +454,40 @@ export function setMusicTab(tabId, fallbackTabId = null) {
   loadAndCrossfade(candidate);
 }
 
+export function togglePlayPause({ allowDefaultFallback = false } = {}) {
+  if (!audio) return;
+  if (activeEmbedInfo && !currentSrc) {
+    const target = document.querySelector(".olw-embed");
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    window.location.hash = "#music";
+    return;
+  }
+  if (audio.paused || audio.ended) {
+    userPausedExplicitly = false;
+    if (currentSrc) {
+      startPlayback(currentTrackTitle || t("recipient.music"));
+    } else {
+      let track = findPlayableTrackForRoute(activeTab, activeTab === "entry" ? "home" : null);
+      if (!track && allowDefaultFallback) track = getBuiltinDefaultTrack();
+      if (track) loadAndCrossfade(track, { forcePlay: true });
+      else setStatus(t("recipient.noTrackConfigured"), "idle");
+    }
+  } else {
+    ++transitionId;
+    ++crossfadeSeq;
+    pendingTrackId = "";
+    userPausedExplicitly = true;
+    shouldPlay = false;
+    audio.pause();
+    audio.volume = userVolume;
+    setStatus(t("recipient.paused"), "paused");
+    updateControls();
+  }
+}
+
 export function setPlaylistConfig(nextPlaylist, nextTracks = tracks) {
   playlistConfig = nextPlaylist || playlistConfig;
   tracks = nextTracks || tracks;
@@ -468,6 +502,10 @@ export function setPlaylistConfig(nextPlaylist, nextTracks = tracks) {
   } else if (activeEmbedInfo) {
     activeEmbedInfo = null;
     updateControls();
+  } else if (current && !currentSrc) {
+    loadAndCrossfade(current);
+  } else if (!current && currentSrc && activeTrackId !== BUILTIN_DEFAULT_TRACK_ID) {
+    stopForMissingTrack();
   }
 }
 
@@ -674,28 +712,7 @@ export function initMusic(trackConfig = defaultTracks, initialPlaylist = null) {
     });
   });
 
-  playButton?.addEventListener("click", () => {
-    if (audio.paused || audio.ended) {
-      userPausedExplicitly = false;
-      if (currentSrc) {
-        startPlayback(currentTrackTitle || t("recipient.music"));
-      } else {
-        const track = findPlayableTrackForRoute(activeTab, activeTab === "entry" ? "home" : null);
-        if (track) loadAndCrossfade(track, { forcePlay: true });
-        else setStatus(t("recipient.noTrackConfigured"), "idle");
-      }
-    } else {
-      ++transitionId;
-      ++crossfadeSeq;
-      pendingTrackId = "";
-      userPausedExplicitly = true;
-      shouldPlay = false;
-      audio.pause();
-      audio.volume = userVolume;
-      setStatus(t("recipient.paused"), "paused");
-      updateControls();
-    }
-  });
+  playButton?.addEventListener("click", () => togglePlayPause());
 
   muteButton?.addEventListener("click", () => {
     audio.muted = !audio.muted;

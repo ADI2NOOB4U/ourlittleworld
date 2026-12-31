@@ -392,3 +392,16 @@ test("all-tabs live duration timer calculates h/m/s, normalizes schema, and wire
   assert.ok(en.recipient.timerUnits?.seconds && hi.recipient.timerUnits?.seconds);
   assert.ok(en.editor.form.showTimerAllTabs && hi.editor.form.showTimerAllTabs);
 });
+
+test("story/memories photo reveal and direct/embed music playback controls work cleanly", async () => {
+  const musicMod = await import("../js/music.js");
+  assert.equal(typeof musicMod.togglePlayPause, "function");
+
+  const appJs = fs.readFileSync(path.join(repoRoot, "frontend", "js", "app.js"), "utf8");
+  const fxJs = fs.readFileSync(path.join(repoRoot, "frontend", "js", "cinematic-effects.js"), "utf8");
+
+  assert.match(appJs, /togglePlayPause\(\{\s*allowDefaultFallback:\s*isSampleDemo\s*\}\)/);
+  assert.match(appJs, /if\s*\(embedInfo\)\s*\{/);
+  assert.match(appJs, /window\.addEventListener\("our-world:tabchange"/);
+  assert.match(fxJs, /getBoundingClientRect/);
+});

@@ -6,6 +6,7 @@ import {
   initMusic,
   setMusicTab,
   setPlaylistConfig,
+  togglePlayPause,
   startMusic,
   preloadMusicForRoute,
   getPlaybackState,
@@ -722,14 +723,14 @@ function renderStoryTimeline() {
         const img = document.createElement("img");
         img.className = "timeline-photo";
         img.alt = entry.title || "Story chapter photo";
-        img.loading = "lazy";
+        img.loading = "eager";
         const safePhotoUrl = entry.photoUrl ? sanitizeSafeImageUrl(entry.photoUrl) : "";
         if (safePhotoUrl) img.src = safePhotoUrl;
-        else if (entry.photoUrl) fig.remove();
-        else getMediaUrl(entry.photoId).then((url) => {
+        else if (entry.photoId) getMediaUrl(entry.photoId).then((url) => {
           if (url) img.src = url;
           else fig.remove();
         });
+        else fig.remove();
         img.addEventListener("error", () => fig.remove());
         fig.append(img);
         inner.append(fig);
@@ -805,14 +806,14 @@ function renderStoryTimeline() {
         const img = document.createElement("img");
         img.className = "timeline-photo";
         img.alt = entry.title || "Story chapter photo";
-        img.loading = "lazy";
+        img.loading = "eager";
         const safePhotoUrl = entry.photoUrl ? sanitizeSafeImageUrl(entry.photoUrl) : "";
         if (safePhotoUrl) img.src = safePhotoUrl;
-        else if (entry.photoUrl) fig.remove();
-        else getMediaUrl(entry.photoId).then((url) => {
+        else if (entry.photoId) getMediaUrl(entry.photoId).then((url) => {
           if (url) img.src = url;
           else fig.remove();
         });
+        else fig.remove();
         img.addEventListener("error", () => fig.remove());
         fig.append(img);
         chapter.append(fig);
@@ -877,14 +878,14 @@ function renderStoryTimeline() {
       const img = document.createElement("img");
       img.className = "timeline-photo";
       img.alt = entry.title || "Story chapter photo";
-      img.loading = "lazy";
+      img.loading = "eager";
       const safePhotoUrl = entry.photoUrl ? sanitizeSafeImageUrl(entry.photoUrl) : "";
       if (safePhotoUrl) img.src = safePhotoUrl;
-      else if (entry.photoUrl) img.remove();
-      else getMediaUrl(entry.photoId).then((url) => {
+      else if (entry.photoId) getMediaUrl(entry.photoId).then((url) => {
         if (url) img.src = url;
         else img.remove();
       });
+      else img.remove();
       img.addEventListener("error", () => img.remove());
       card.append(img);
     }
@@ -977,13 +978,16 @@ function renderMemoriesGallery() {
     const img = document.createElement("img");
     img.className = "memory-gallery-img";
     img.alt = item.title || item.caption || "Memory photograph";
-    img.loading = idx < 2 ? "eager" : "lazy";
+    img.loading = idx < 6 ? "eager" : "lazy";
     img.decoding = "async";
-    img.addEventListener("load", () => imgWrap.classList.remove("is-loading"));
+    const clearLoading = () => imgWrap.classList.remove("is-loading");
+    img.addEventListener("load", clearLoading);
     const preferredId = getPreferredVariantId(item, "gallery");
     const safeItemUrl = item.url ? sanitizeSafeImageUrl(item.url) : "";
-    if (safeItemUrl) img.src = safeItemUrl;
-    else if (preferredId) {
+    if (safeItemUrl) {
+      img.src = safeItemUrl;
+      if (img.complete && img.naturalWidth > 0) clearLoading();
+    } else if (preferredId) {
       getMediaUrl(preferredId).then(async (url) => {
         let resolved = url;
         if (!resolved && item.originalMediaId && item.originalMediaId !== preferredId) {
@@ -991,6 +995,7 @@ function renderMemoriesGallery() {
         }
         if (resolved) {
           img.src = resolved;
+          if (img.complete && img.naturalWidth > 0) clearLoading();
         } else {
           imgWrap.classList.remove("is-loading");
           imgWrap.classList.add("is-missing");
@@ -999,7 +1004,7 @@ function renderMemoriesGallery() {
         }
       });
     } else {
-      imgWrap.classList.remove("is-loading");
+      clearLoading();
     }
     let triedOriginal = false;
     img.addEventListener("error", async () => {
@@ -1136,24 +1141,39 @@ function renderPlaylistView() {
     playBtn.type = "button";
     playBtn.className = "editor-reset playlist-play-btn";
     playBtn.textContent = t("recipient.play");
+    playBtn.addEventListener("click", () => previewTrack(track));
     const embedInfo = track.src ? parseMediaEmbed(track.src) : null;
-    if (track.src) {
+    if (embedInfo) {
       const embedBox = document.createElement("div");
       embedBox.className = "playlist-embed-box";
       embedBox.style.cssText = "grid-column: 1 / -1; width: 100%; margin-top: 0.65rem;";
       renderMediaEmbed(embedBox, track.src, { title: track.title || "", onInteract: pauseMusicForEmbed });
       row.append(coverWrap, info, embedBox);
-      if (!embedInfo) row.append(playBtn);
       ul.append(row);
       return;
     }
-    playBtn.addEventListener("click", () => previewTrack(track));
 
     row.append(coverWrap, info, playBtn);
     ul.append(row);
   });
 
   wrap.replaceChildren(ul);
+
+  // Sync Jukebox / Turntable metadata when no track has been activated yet
+  const playback = getPlaybackState();
+  if (!playback.trackId && list.length) {
+    const first = list[0];
+    const jukeboxTitle = document.querySelector("#jukebox-track-title");
+    const jukeboxArtist = document.querySelector("#jukebox-track-artist");
+    if (jukeboxTitle && first.title) {
+      jukeboxTitle.removeAttribute("data-i18n");
+      jukeboxTitle.textContent = first.title;
+    }
+    if (jukeboxArtist) {
+      jukeboxArtist.textContent = first.artist || "";
+      jukeboxArtist.hidden = !first.artist;
+    }
+  }
 }
 
 window.addEventListener("our-world:musicstate", (event) => {
@@ -1252,13 +1272,13 @@ window.addEventListener("our-world:musicstate", (event) => {
 
 // Wire Jukebox & Vinyl Turntable controls to singleton music controller
 document.querySelector("#jukebox-play")?.addEventListener("click", () => {
-  document.querySelector("#music-play")?.click();
+  togglePlayPause({ allowDefaultFallback: isSampleDemo });
 });
 document.querySelector("#vinyl-play-btn")?.addEventListener("click", () => {
-  document.querySelector("#music-play")?.click();
+  togglePlayPause({ allowDefaultFallback: isSampleDemo });
 });
 document.querySelector("#vinyl-platter-trigger")?.addEventListener("click", () => {
-  document.querySelector("#music-play")?.click();
+  togglePlayPause({ allowDefaultFallback: isSampleDemo });
 });
 document.querySelector("#vinyl-mute-btn")?.addEventListener("click", () => {
   document.querySelector("#music-mute")?.click();
@@ -2302,6 +2322,12 @@ onLanguageChange(() => {
   refreshLocalizedControls();
 });
 cinematicEngine.applyPage(tabIds[0] || "home", { transition: false });
+window.addEventListener("our-world:tabchange", (event) => {
+  const targetPage = event.detail?.route || event.detail?.tab;
+  if (targetPage && !inLandingMode) {
+    cinematicEngine.applyPage(targetPage, { transition: false });
+  }
+});
 if (isSampleDemo && !inLandingMode && (!window.location.hash || window.location.hash === "#home")) {
   window.scrollTo({ top: 0, behavior: "instant" });
 }
