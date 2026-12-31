@@ -60,7 +60,6 @@ import { initPoseCamera, stopPoseCamera } from "./pose-camera.js";
 import { getMediaUrl, pruneUnusedMediaUrls, decodePublishedWorld, saveDraftToStorage } from "./storage.js";
 import {
   calculateRelationshipDuration,
-  formatLiveClock,
   getEventCountdown,
   formatDisplayDate,
   sortEntriesByDate,
@@ -336,12 +335,32 @@ function stopRelationshipCounter() {
   }
 }
 
+const SAMPLE_BLANK_START_DATE = "2026-07-08";
+
 function pad2(n) {
   return String(n).padStart(2, "0");
 }
 
+function timerUnitLabel(unitKey, count) {
+  if (unitKey === "totalDays") return t("recipient.timerUnits.totalDays");
+  if (unitKey === "futureDays") {
+    return t(count === 1 ? "recipient.timerUnits.dayUntil" : "recipient.timerUnits.daysUntil");
+  }
+  const singularMap = {
+    years: "year",
+    months: "month",
+    days: "day",
+    hours: "hour",
+    minutes: "minute",
+    seconds: "second",
+  };
+  const singularKey = singularMap[unitKey];
+  if (count === 1 && singularKey) return t(`recipient.timerUnits.${singularKey}`);
+  return t(`recipient.timerUnits.${unitKey}`);
+}
+
 function updateCounterValues() {
-  if (!counterRefs) return;
+  if (!counterRefs?.targets?.length) return;
   const now = new Date();
   const duration = calculateRelationshipDuration(config.dates?.started, now);
   if (!duration) return;
@@ -350,88 +369,212 @@ function updateCounterValues() {
     if (node && node.textContent !== text) node.textContent = text;
   };
 
-  if (duration.isFuture) {
-    setIfChanged(counterRefs.values.futureDays, String(duration.totalDays));
-    setIfChanged(counterRefs.labels.futureDays, duration.totalDays === 1 ? "day until" : "days until");
-    setIfChanged(counterRefs.values.hours, pad2(duration.hours));
-    setIfChanged(counterRefs.values.minutes, pad2(duration.minutes));
-    setIfChanged(counterRefs.values.seconds, pad2(duration.seconds));
-  } else {
-    setIfChanged(counterRefs.values.years, String(duration.years));
-    setIfChanged(counterRefs.labels.years, duration.years === 1 ? "year" : "years");
-    setIfChanged(counterRefs.values.months, String(duration.months));
-    setIfChanged(counterRefs.labels.months, duration.months === 1 ? "month" : "months");
-    setIfChanged(counterRefs.values.days, String(duration.days));
-    setIfChanged(counterRefs.labels.days, duration.days === 1 ? "day" : "days");
-    setIfChanged(counterRefs.values.hours, pad2(duration.hours));
-    setIfChanged(counterRefs.values.minutes, pad2(duration.minutes));
-    setIfChanged(counterRefs.values.seconds, pad2(duration.seconds));
-    setIfChanged(counterRefs.values.totalDays, duration.totalDays.toLocaleString());
-  }
+  const unitData = duration.isFuture
+    ? {
+        futureDays: { value: duration.totalDays.toLocaleString(), label: timerUnitLabel("futureDays", duration.totalDays) },
+        bannerTotalDays: { value: duration.totalDays.toLocaleString(), label: timerUnitLabel("futureDays", duration.totalDays) },
+        hours: { value: pad2(duration.hours), label: timerUnitLabel("hours", duration.hours) },
+        minutes: { value: pad2(duration.minutes), label: timerUnitLabel("minutes", duration.minutes) },
+        seconds: { value: pad2(duration.seconds), label: timerUnitLabel("seconds", duration.seconds) },
+      }
+    : {
+        years: { value: String(duration.years), label: timerUnitLabel("years", duration.years) },
+        months: { value: String(duration.months), label: timerUnitLabel("months", duration.months) },
+        days: { value: String(duration.days), label: timerUnitLabel("days", duration.days) },
+        totalDays: { value: duration.totalDays.toLocaleString(), label: timerUnitLabel("totalDays", duration.totalDays) },
+        bannerTotalDays: { value: duration.totalDays.toLocaleString(), label: timerUnitLabel("days", duration.totalDays) },
+        hours: { value: pad2(duration.hours), label: timerUnitLabel("hours", duration.hours) },
+        minutes: { value: pad2(duration.minutes), label: timerUnitLabel("minutes", duration.minutes) },
+        seconds: { value: pad2(duration.seconds), label: timerUnitLabel("seconds", duration.seconds) },
+      };
 
-  const clock = formatLiveClock(now);
-  setIfChanged(counterRefs.clockDate, clock.dateText);
-  setIfChanged(counterRefs.clockTime, clock.timeText);
+  for (const target of counterRefs.targets) {
+    const entry = unitData[target.unitKey];
+    if (!entry) continue;
+    setIfChanged(target.valueEl, entry.value);
+    setIfChanged(target.labelEl, entry.label);
+  }
 }
 
 function renderRelationshipCounter() {
   const el = document.querySelector("#relationship-counter");
-  if (!el) return;
+  const banner = document.querySelector("#world-live-timer");
   stopRelationshipCounter();
   counterRefs = null;
 
-  if (!config.home?.showCounter) {
-    el.hidden = true;
+  if (inLandingMode || publicUnavailable || !config.home?.showCounter) {
+    if (el) el.hidden = true;
+    if (banner) banner.hidden = true;
     return;
   }
   const duration = calculateRelationshipDuration(config.dates?.started, new Date());
   if (!duration) {
-    el.hidden = true;
+    if (el) el.hidden = true;
+    if (banner) banner.hidden = true;
     return;
   }
 
   const units = config.home.counterUnits || {};
-  const specs = [];
-  if (duration.isFuture) {
-    specs.push({ key: "futureDays", label: "days until" });
-    specs.push({ key: "hours", label: "hours" });
-    specs.push({ key: "minutes", label: "minutes" });
-    specs.push({ key: "seconds", label: "seconds" });
-  } else {
-    if (units.years !== false) specs.push({ key: "years", label: "years" });
-    if (units.months !== false) specs.push({ key: "months", label: "months" });
-    if (units.days !== false) specs.push({ key: "days", label: "days" });
-    if (units.totalDays !== false) specs.push({ key: "totalDays", label: "total days" });
+  const targets = [];
+  let needsSecondTicks = false;
+
+  // 1. All-Tabs Live Timer Banner (#world-live-timer)
+  const showBanner = banner && config.home.showTimerAllTabs !== false;
+  if (showBanner) {
+    const bannerSpecs = [];
+    if (duration.isFuture) {
+      bannerSpecs.push("bannerTotalDays");
+      if (units.hours !== false) bannerSpecs.push("hours");
+      if (units.minutes !== false) bannerSpecs.push("minutes");
+      if (units.seconds !== false) bannerSpecs.push("seconds");
+    } else {
+      if (units.totalDays !== false) {
+        bannerSpecs.push("bannerTotalDays");
+      } else {
+        if (units.years !== false) bannerSpecs.push("years");
+        if (units.months !== false) bannerSpecs.push("months");
+        if (units.days !== false) bannerSpecs.push("days");
+      }
+      if (units.hours !== false) bannerSpecs.push("hours");
+      if (units.minutes !== false) bannerSpecs.push("minutes");
+      if (units.seconds !== false) bannerSpecs.push("seconds");
+    }
+
+    if (bannerSpecs.length) {
+      const eyebrowEl = document.querySelector("#world-timer-eyebrow");
+      const prefixEl = document.querySelector("#world-timer-prefix");
+      const readoutEl = document.querySelector("#world-timer-readout");
+      if (eyebrowEl) {
+        eyebrowEl.textContent = localizedDefault(
+          config.home.timerEyebrow,
+          demoWebsite.home.timerEyebrow,
+          "recipient.timerEyebrowDefault",
+        );
+      }
+      if (prefixEl) {
+        if (duration.isFuture && (!config.home.timerPrefix || config.home.timerPrefix === demoWebsite.home.timerPrefix)) {
+          prefixEl.textContent = t("recipient.timerUntilPrefixDefault");
+        } else {
+          prefixEl.textContent = localizedDefault(
+            config.home.timerPrefix,
+            demoWebsite.home.timerPrefix,
+            "recipient.timerPrefixDefault",
+          );
+        }
+      }
+      if (readoutEl) {
+        const frag = document.createDocumentFragment();
+        bannerSpecs.forEach((unitKey, idx) => {
+          if (idx > 0) {
+            const sep = document.createElement("span");
+            sep.className = "timer-sep";
+            sep.setAttribute("aria-hidden", "true");
+            sep.textContent = ":";
+            frag.append(sep);
+          }
+          const seg = document.createElement("span");
+          seg.className = "timer-segment";
+          const num = document.createElement("strong");
+          const lbl = document.createElement("span");
+          seg.append(num, lbl);
+          frag.append(seg);
+          targets.push({ unitKey, valueEl: num, labelEl: lbl });
+        });
+        readoutEl.replaceChildren(frag);
+      }
+      banner.hidden = false;
+      if (bannerSpecs.includes("seconds") || bannerSpecs.includes("minutes")) {
+        needsSecondTicks = true;
+      }
+    } else {
+      banner.hidden = true;
+    }
+  } else if (banner) {
+    banner.hidden = true;
   }
-  if (!specs.length) {
-    el.hidden = true;
-    return;
+
+  // 2. Home Breakdown Cards (#relationship-counter)
+  if (el) {
+    const cardSpecs = [];
+    if (duration.isFuture) {
+      cardSpecs.push("futureDays");
+      if (units.hours !== false) cardSpecs.push("hours");
+      if (units.minutes !== false) cardSpecs.push("minutes");
+      if (units.seconds !== false) cardSpecs.push("seconds");
+    } else {
+      if (units.years !== false) cardSpecs.push("years");
+      if (units.months !== false) cardSpecs.push("months");
+      if (units.days !== false) cardSpecs.push("days");
+      if (units.totalDays !== false) cardSpecs.push("totalDays");
+    }
+
+    const clockSpecs = !duration.isFuture && !showBanner
+      ? [
+          units.hours !== false ? "hours" : null,
+          units.minutes !== false ? "minutes" : null,
+          units.seconds !== false ? "seconds" : null,
+        ].filter(Boolean)
+      : [];
+
+    if (!cardSpecs.length && !clockSpecs.length) {
+      el.hidden = true;
+      el.replaceChildren();
+    } else {
+      const nodes = [];
+      if (cardSpecs.length) {
+        const grid = document.createElement("div");
+        grid.className = "counter-grid counter-grid-compact";
+        cardSpecs.forEach((unitKey) => {
+          const box = document.createElement("div");
+          box.className = unitKey === "totalDays" ? "counter-unit is-total" : "counter-unit";
+          const num = document.createElement("strong");
+          num.className = "counter-num";
+          const lbl = document.createElement("span");
+          targets.push({ unitKey, valueEl: num, labelEl: lbl });
+          box.append(num, lbl);
+          grid.append(box);
+        });
+        nodes.push(grid);
+      }
+
+      if (clockSpecs.length) {
+        const clockRow = document.createElement("div");
+        clockRow.className = "counter-live-clock-row";
+        clockSpecs.forEach((unitKey, idx) => {
+          if (idx > 0) {
+            const sep = document.createElement("span");
+            sep.className = "counter-clock-sep";
+            sep.setAttribute("aria-hidden", "true");
+            sep.textContent = ":";
+            clockRow.append(sep);
+          }
+          const seg = document.createElement("span");
+          seg.className = "counter-clock-segment";
+          const num = document.createElement("strong");
+          const lbl = document.createElement("span");
+          seg.append(num, lbl);
+          clockRow.append(seg);
+          targets.push({ unitKey, valueEl: num, labelEl: lbl });
+        });
+        nodes.push(clockRow);
+      }
+
+      if (
+        cardSpecs.includes("seconds") || cardSpecs.includes("minutes")
+        || clockSpecs.includes("seconds") || clockSpecs.includes("minutes")
+      ) {
+        needsSecondTicks = true;
+      }
+
+      el.hidden = false;
+      el.replaceChildren(...nodes);
+    }
   }
 
-  const values = {};
-  const labels = {};
-  const grid = document.createElement("div");
-  grid.className = "counter-grid counter-grid-compact";
-
-  specs.forEach((s) => {
-    const box = document.createElement("div");
-    box.className = s.key === "totalDays" ? "counter-unit is-total" : "counter-unit";
-    const num = document.createElement("strong");
-    num.className = "counter-num";
-    const lbl = document.createElement("span");
-    lbl.textContent = s.label;
-    values[s.key] = num;
-    labels[s.key] = lbl;
-    box.append(num, lbl);
-    grid.append(box);
-  });
-
-  el.hidden = false;
-  el.replaceChildren(grid);
-  counterRefs = { values, labels, clockDate: null, clockTime: null };
+  if (!targets.length) return;
+  counterRefs = { targets };
   updateCounterValues();
 
-  const needsSecondTicks = specs.some((s) => s.key === "seconds" || s.key === "minutes");
   counterIntervalId = window.setInterval(() => {
     if (!document.hidden) updateCounterValues();
   }, needsSecondTicks ? 1000 : 60_000);
@@ -2001,6 +2144,7 @@ function refreshEntryState({ showPlatformClose = false } = {}) {
     appShell.classList.remove("entry-locked");
     if (platformView) platformView.hidden = true;
     destroyScrollFilm();
+    renderRelationshipCounter();
     return;
   }
 
@@ -2019,11 +2163,13 @@ function refreshEntryState({ showPlatformClose = false } = {}) {
     appShell.classList.remove("entry-locked");
     document.title = t("seo.homeTitle");
     initScrollFilm("#scroll-film-background");
+    renderRelationshipCounter();
     return;
   }
 
   destroyScrollFilm();
   applyTheme(config.theme, config.appearance);
+  renderRelationshipCounter();
 
   if (platformView) platformView.hidden = true;
   if (platformClose) platformClose.hidden = false;
@@ -2061,6 +2207,8 @@ if (isSampleDemo && sampleVariant === "nature") {
   config = normalizeWebsiteConfig(buildNatureDemoWebsite(getLanguage()));
 } else if (isSampleDemo && sampleVariant === "parents") {
   config = normalizeWebsiteConfig(buildParentsDemoWebsite(sampleParentRole, getLanguage()));
+} else if (isSampleDemo && sampleVariant === "blank" && !savedDraft?.dates?.started) {
+  config.dates.started = SAMPLE_BLANK_START_DATE;
 }
 if (!isPublishedView) {
   setSeoMeta({ titleKey: "seo.homeTitle", descriptionKey: "seo.homeDescription" });
@@ -2082,7 +2230,7 @@ function applySampleVariant(nextVariant, { presetId = null, parentRole = null } 
     ? buildNatureDemoWebsite(getLanguage())
     : sampleVariant === "parents"
       ? buildParentsDemoWebsite(sampleParentRole, getLanguage())
-      : savedDraft;
+      : (savedDraft || { dates: { started: SAMPLE_BLANK_START_DATE } });
   config = normalizeWebsiteConfig(baseConfig);
   if (presetId && themePresets[presetId]) {
     const p = themePresets[presetId];

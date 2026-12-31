@@ -759,10 +759,27 @@ export function initEditor({
           h.showCounter = v;
           scheduleUpdate();
         }),
+        makeCheckbox(t("editor.form.showTimerAllTabs"), h.showTimerAllTabs !== false, (v) => {
+          h.showTimerAllTabs = v;
+          scheduleUpdate();
+        }),
+        el("div", { className: "editor-grid" }, [
+          makeField(t("editor.form.timerEyebrow"), makeTextInput("st-home-timer-eye", h.timerEyebrow ?? "", t("editor.form.timerEyebrowPlaceholder"), (v) => {
+            h.timerEyebrow = v;
+            scheduleUpdate();
+          })),
+          makeField(t("editor.form.timerPrefix"), makeTextInput("st-home-timer-prefix", h.timerPrefix ?? "", t("editor.form.timerPrefixPlaceholder"), (v) => {
+            h.timerPrefix = v;
+            scheduleUpdate();
+          })),
+        ]),
         el("div", { className: "editor-grid" }, [
           makeCheckbox(t("editor.form.years"), h.counterUnits.years, (v) => { h.counterUnits.years = v; scheduleUpdate(); }),
           makeCheckbox(t("editor.form.months"), h.counterUnits.months, (v) => { h.counterUnits.months = v; scheduleUpdate(); }),
           makeCheckbox(t("editor.form.days"), h.counterUnits.days, (v) => { h.counterUnits.days = v; scheduleUpdate(); }),
+          makeCheckbox(t("editor.form.hours"), h.counterUnits.hours !== false, (v) => { h.counterUnits.hours = v; scheduleUpdate(); }),
+          makeCheckbox(t("editor.form.minutes"), h.counterUnits.minutes !== false, (v) => { h.counterUnits.minutes = v; scheduleUpdate(); }),
+          makeCheckbox(t("editor.form.seconds"), h.counterUnits.seconds !== false, (v) => { h.counterUnits.seconds = v; scheduleUpdate(); }),
           makeCheckbox(t("editor.form.totalDays"), h.counterUnits.totalDays, (v) => { h.counterUnits.totalDays = v; scheduleUpdate(); }),
         ]),
       ]),

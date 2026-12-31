@@ -4,14 +4,21 @@ import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
-import { app } from '../src/server.js';
-import { redis } from '../src/config/redis.js';
-import { dbPool } from '../src/config/database.js';
-import { env } from '../src/config/env.js';
-import { issuePreviewUnlock, revokeWebsiteUnlocks, unlockCookieName } from '../src/services/previewUnlockService.js';
-import { sanitizeSafeImageUrl } from '../../frontend/js/storage.js';
+
+// Ensure storage adapter resolves to local disk even if a developer .env sets S3/B2.
+const prevStorageDriver = process.env.STORAGE_DRIVER;
+process.env.STORAGE_DRIVER = 'local';
+
+const { app } = await import('../src/server.js');
+const { redis } = await import('../src/config/redis.js');
+const { dbPool } = await import('../src/config/database.js');
+const { env } = await import('../src/config/env.js');
+const { issuePreviewUnlock, revokeWebsiteUnlocks, unlockCookieName } = await import('../src/services/previewUnlockService.js');
+const { sanitizeSafeImageUrl } = await import('../../frontend/js/storage.js');
 
 test.after(async () => {
+  if (prevStorageDriver === undefined) delete process.env.STORAGE_DRIVER;
+  else process.env.STORAGE_DRIVER = prevStorageDriver;
   redis.disconnect();
   await dbPool.end().catch(() => {});
 });

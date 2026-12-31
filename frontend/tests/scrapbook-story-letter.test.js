@@ -327,3 +327,68 @@ test("music turntable style, 10-song library cap, and tab routing are wired acro
   assert.ok(en.editor.musicUi.playerSettingsTitle && hi.editor.musicUi.playerSettingsTitle);
   assert.ok(en.editor.musicUi.quickRouteTabs && hi.editor.musicUi.quickRouteTabs);
 });
+
+test("all-tabs live duration timer calculates h/m/s, normalizes schema, and wires EN/HI + Studio controls", async () => {
+  const { calculateRelationshipDuration } = await import("../js/dates.js");
+  const dur = calculateRelationshipDuration("2026-07-08", new Date(2027, 0, 1, 14, 7, 55));
+  assert.ok(dur);
+  assert.equal(dur.isFuture, false);
+  assert.equal(dur.totalDays, 177);
+  assert.equal(dur.hours, 14);
+  assert.equal(dur.minutes, 7);
+  assert.equal(dur.seconds, 55);
+
+  const futureDur = calculateRelationshipDuration("2028-01-01", new Date(2027, 11, 31, 22, 59, 45));
+  assert.ok(futureDur);
+  assert.equal(futureDur.isFuture, true);
+  assert.equal(futureDur.totalDays, 0);
+  assert.equal(futureDur.hours, 1);
+  assert.equal(futureDur.minutes, 0);
+  assert.equal(futureDur.seconds, 15);
+
+  const defaults = normalizeWebsiteConfig({});
+  assert.equal(defaults.home.showCounter, true);
+  assert.equal(defaults.home.showTimerAllTabs, true);
+  assert.equal(defaults.home.timerEyebrow, "Our Little Forever");
+  assert.equal(defaults.home.timerPrefix, "Together for");
+  assert.equal(defaults.home.counterUnits.hours, true);
+  assert.equal(defaults.home.counterUnits.minutes, true);
+  assert.equal(defaults.home.counterUnits.seconds, true);
+
+  const customized = normalizeWebsiteConfig({
+    home: {
+      showTimerAllTabs: false,
+      timerEyebrow: "Family Forever",
+      timerPrefix: "Walking side by side",
+      counterUnits: { hours: false, minutes: true, seconds: false },
+    },
+  });
+  assert.equal(customized.home.showTimerAllTabs, false);
+  assert.equal(customized.home.timerEyebrow, "Family Forever");
+  assert.equal(customized.home.timerPrefix, "Walking side by side");
+  assert.equal(customized.home.counterUnits.hours, false);
+  assert.equal(customized.home.counterUnits.minutes, true);
+  assert.equal(customized.home.counterUnits.seconds, false);
+
+  const indexHtml = fs.readFileSync(path.join(repoRoot, "frontend", "index.html"), "utf8");
+  const appJs = fs.readFileSync(path.join(repoRoot, "frontend", "js", "app.js"), "utf8");
+  const editorJs = fs.readFileSync(path.join(repoRoot, "frontend", "js", "editor.js"), "utf8");
+  const layoutCss = fs.readFileSync(path.join(repoRoot, "frontend", "css", "layout.css"), "utf8");
+
+  assert.match(indexHtml, /id="world-live-timer"/);
+  assert.match(indexHtml, /id="world-timer-readout"/);
+  assert.doesNotMatch(indexHtml, /<img[^>]*\ssrc=""/i);
+
+  assert.match(appJs, /#world-live-timer/);
+  assert.match(appJs, /timerUnitLabel/);
+  assert.match(appJs, /showTimerAllTabs/);
+  assert.match(editorJs, /"st-home-timer-eye"/);
+  assert.match(editorJs, /"st-home-timer-prefix"/);
+  assert.match(layoutCss, /\.world-live-timer/);
+  assert.match(layoutCss, /\.counter-live-clock-row/);
+
+  assert.ok(en.recipient.timerEyebrowDefault && hi.recipient.timerEyebrowDefault);
+  assert.ok(en.recipient.timerPrefixDefault && hi.recipient.timerPrefixDefault);
+  assert.ok(en.recipient.timerUnits?.seconds && hi.recipient.timerUnits?.seconds);
+  assert.ok(en.editor.form.showTimerAllTabs && hi.editor.form.showTimerAllTabs);
+});

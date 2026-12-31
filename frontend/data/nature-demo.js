@@ -280,7 +280,8 @@ export function buildNatureDemoWebsite(lang = "en") {
       ctaTarget: "our-story",
       handwrittenNote: isHi ? "पहाड़ों की ओर धीमे क़दम" : "wander slowly through the pines",
       showCounter: false,
-      counterUnits: { years: false, months: false, days: false, totalDays: false },
+      showTimerAllTabs: false,
+      counterUnits: { years: false, months: false, days: false, hours: false, minutes: false, seconds: false, totalDays: false },
     },
     story: {
       enabled: true,

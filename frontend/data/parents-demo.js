@@ -300,7 +300,10 @@ export function buildParentsDemoWebsite(perspective = "father-to-mother", lang =
         ctaTarget: "our-story",
         handwrittenNote: isHi ? "हर दिन घर को घर बनाने के लिए धन्यवाद" : "thank you for making our house a home",
         showCounter: true,
-        counterUnits: { years: true, months: true, days: true, totalDays: true },
+        showTimerAllTabs: true,
+        timerEyebrow: isHi ? "हमारा परिवार, हमारा संसार" : "Our Family Forever",
+        timerPrefix: isHi ? "हम सब साथ हैं" : "Side by side for",
+        counterUnits: { years: true, months: true, days: true, hours: true, minutes: true, seconds: true, totalDays: true },
       },
       story: {
         enabled: true,
@@ -458,7 +461,10 @@ export function buildParentsDemoWebsite(perspective = "father-to-mother", lang =
       ctaTarget: "our-story",
       handwrittenNote: isHi ? "हमारा सबसे सुरक्षित सहारा बनने के लिए धन्यवाद" : "thank you for being our safest place",
       showCounter: true,
-      counterUnits: { years: true, months: true, days: true, totalDays: true },
+      showTimerAllTabs: true,
+      timerEyebrow: isHi ? "हमारा परिवार, हमारा संसार" : "Our Family Forever",
+      timerPrefix: isHi ? "साथ निभाते हुए" : "Walking together for",
+      counterUnits: { years: true, months: true, days: true, hours: true, minutes: true, seconds: true, totalDays: true },
     },
     story: {
       enabled: true,

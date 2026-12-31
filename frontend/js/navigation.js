@@ -59,10 +59,21 @@ export function showTab(tabId, { updateHistory = false, replaceHistory = false }
   const isActivity = activityRoutes.includes(requestedRoute);
   const activeTab = isActivity ? routeParents[requestedRoute] : requestedRoute;
   const applyTab = () => {
+    const prevPanelId = document.querySelector(".tab-panel:not([hidden])")?.id || "";
+    const targetPanelId = isActivity ? requestedRoute : activeTab;
+
     document.querySelectorAll(".tab-panel").forEach((panel) => {
-      panel.hidden = panel.id !== (isActivity ? requestedRoute : activeTab);
+      panel.hidden = panel.id !== targetPanelId;
       panel.style.viewTransitionName = panel.hidden ? "none" : "app-panel";
     });
+
+    if (prevPanelId && prevPanelId !== targetPanelId && typeof window.scrollTo === "function") {
+      try {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      } catch {
+        window.scrollTo(0, 0);
+      }
+    }
 
     document.querySelectorAll(".tab-link").forEach((link) => {
       if (link.dataset.tab === activeTab) {

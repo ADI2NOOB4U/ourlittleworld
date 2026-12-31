@@ -442,10 +442,16 @@ export const demoWebsite = {
     ctaTarget: "our-story",
     handwrittenNote: "a quiet world, just for two",
     showCounter: true,
+    showTimerAllTabs: true,
+    timerEyebrow: "Our Little Forever",
+    timerPrefix: "Together for",
     counterUnits: {
       years: true,
       months: true,
       days: true,
+      hours: true,
+      minutes: true,
+      seconds: true,
       totalDays: true,
     },
   },
@@ -849,6 +855,13 @@ export function normalizeWebsiteConfig(raw) {
   });
   merged.relationship = normalizeRelationshipConfig(raw?.relationship);
   merged.defaultLanguage = normalizeLanguage(raw?.defaultLanguage);
+  merged.home.showTimerAllTabs = raw?.home?.showTimerAllTabs !== false;
+  merged.home.timerEyebrow = typeof raw?.home?.timerEyebrow === "string"
+    ? raw.home.timerEyebrow.slice(0, 80)
+    : demoWebsite.home.timerEyebrow;
+  merged.home.timerPrefix = typeof raw?.home?.timerPrefix === "string"
+    ? raw.home.timerPrefix.slice(0, 80)
+    : demoWebsite.home.timerPrefix;
   merged.memories.photoMode = normalizePhotoModeConfig(raw?.memories?.photoMode);
   merged.metadata = {
     createdAt: merged.metadata?.createdAt || new Date().toISOString(),
