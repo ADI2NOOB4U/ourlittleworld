@@ -771,6 +771,7 @@ export function initEditor({
             makeField(t("editor.form.date"), makeDateInput(`st-story-d-${entry.id}`, entry.date, (v) => { entry.date = v; scheduleUpdate(); })),
             makeField(t("editor.form.style"), styleSel),
           ]),
+          makeField(t("editor.form.chapterPlace"), makeTextInput(`st-story-p-${entry.id}`, entry.place || "", t("editor.form.chapterPlacePlaceholder"), (v) => { entry.place = v; scheduleUpdate(); })),
           makeField(t("editor.form.description"), makeTextarea(`st-story-desc-${entry.id}`, entry.description, 2, t("editor.form.specialMoment"), (v) => { entry.description = v; scheduleUpdate(); })),
           el("div", { className: "inline-upload-row" }, [
             el("label", { className: "editor-reset mini-upload-btn", for: `story-photo-${entry.id}`, textContent: entry.photoId ? t("editor.form.replacePhoto") : t("editor.form.attachPhoto") }),
@@ -783,11 +784,22 @@ export function initEditor({
       });
     }
 
+    const storyLayoutSel = el("select", { id: "st-story-layout" }, [
+      el("option", { value: "timeline", textContent: t("editor.form.storyTimeline") }),
+      el("option", { value: "storybook", textContent: t("editor.form.storyStorybook") }),
+    ]);
+    storyLayoutSel.value = story.layout === "storybook" ? "storybook" : "timeline";
+    storyLayoutSel.addEventListener("change", () => {
+      story.layout = storyLayoutSel.value === "storybook" ? "storybook" : "timeline";
+      scheduleUpdate();
+    });
+
     return el("div", { className: "studio-section" }, [
       el("div", { className: "editor-grid" }, [
         makeCheckbox(t("editor.form.showTimeline"), story.enabled !== false, (v) => { story.enabled = v; scheduleUpdate(); }),
         makeCheckbox(t("editor.form.chronologicalOrder"), story.chronological !== false, (v) => { story.chronological = v; scheduleUpdate(); }),
       ]),
+      makeField(t("editor.form.storyLayout"), storyLayoutSel),
       el("button", {
         type: "button",
         className: "entry-button full-width-btn",
@@ -797,6 +809,7 @@ export function initEditor({
             id: makeId("story"),
             title: "",
             date: "",
+            place: "",
             description: "",
             photoId: "",
             photoUrl: "",
@@ -814,6 +827,7 @@ export function initEditor({
     const memories = config.memories;
     const layoutSel = el("select", { id: "st-mem-layout" }, [
       el("option", { value: "grid", textContent: t("editor.form.balancedGrid") }),
+      el("option", { value: "scrapbook", textContent: t("editor.form.scrapbookLights") }),
       el("option", { value: "editorial", textContent: t("editor.form.editorialFeature") }),
       el("option", { value: "masonry", textContent: t("editor.form.compactColumns") }),
     ]);
@@ -1019,6 +1033,14 @@ export function initEditor({
       ]),
       el("div", { className: "studio-folder-body" }, [
         makeField(t("editor.form.galleryLayout"), layoutSel),
+        makeCheckbox(t("editor.form.diwaliLightsToggle"), memories.diwaliLights !== false, (v) => {
+          memories.diwaliLights = v;
+          scheduleUpdate();
+        }),
+        makeField(t("editor.form.memoriesSignature"), makeTextInput("st-mem-sig", memories.signature || "", t("editor.form.memoriesSignaturePlaceholder"), (v) => {
+          memories.signature = v;
+          scheduleUpdate();
+        })),
         el("div", { className: "upload-drop-area" }, [
           el("label", { className: "entry-button full-width-btn", for: "st-mem-upload", textContent: t("editor.form.uploadPhotos") }),
           fileInput,
@@ -1424,11 +1446,76 @@ export function initEditor({
     const l = config.loveLetter;
     l.displayMode = normalizeLoveLetterMode(l.displayMode);
     if (!l.handwritten) l.handwritten = normalizeHandwrittenConfig({});
+    const enableAndSchedule = (opts) => {
+      config.features.loveLetter = true;
+      scheduleUpdate(opts);
+    };
     const countLabel = el("small", { className: "field-hint char-count", textContent: t("editor.letterUi.characters", { count: (l.copy || "").length }) });
     const bodyTa = makeTextarea("st-letter-body", l.copy, 8, t("editor.letterUi.writeLetter"), (v) => {
       l.copy = v;
       countLabel.textContent = t("editor.letterUi.characters", { count: v.length });
-      scheduleUpdate();
+      enableAndSchedule();
+    });
+
+    const sigCanvas = el("canvas", {
+      id: "st-letter-sig-canvas",
+      className: "signature-pad-canvas",
+      width: 320,
+      height: 96,
+      "aria-label": t("editor.letterUi.drawSignature"),
+    });
+    const sigCtx = sigCanvas.getContext?.("2d");
+    if (sigCtx) {
+      sigCtx.lineCap = "round";
+      sigCtx.lineJoin = "round";
+      sigCtx.lineWidth = 2.4;
+      sigCtx.strokeStyle = "#d99aa8";
+      if (l.signatureImage) {
+        const img = new Image();
+        img.onload = () => sigCtx.drawImage(img, 0, 0, sigCanvas.width, sigCanvas.height);
+        img.src = l.signatureImage;
+      }
+      let drawing = false;
+      const getPos = (e) => {
+        const rect = sigCanvas.getBoundingClientRect();
+        const scaleX = sigCanvas.width / Math.max(1, rect.width);
+        const scaleY = sigCanvas.height / Math.max(1, rect.height);
+        return { x: (e.clientX - rect.left) * scaleX, y: (e.clientY - rect.top) * scaleY };
+      };
+      sigCanvas.addEventListener("pointerdown", (e) => {
+        drawing = true;
+        sigCanvas.setPointerCapture?.(e.pointerId);
+        const p = getPos(e);
+        sigCtx.beginPath();
+        sigCtx.moveTo(p.x, p.y);
+      });
+      sigCanvas.addEventListener("pointermove", (e) => {
+        if (!drawing) return;
+        const p = getPos(e);
+        sigCtx.lineTo(p.x, p.y);
+        sigCtx.stroke();
+      });
+      const finishStroke = () => {
+        if (!drawing) return;
+        drawing = false;
+        try {
+          l.signatureImage = sigCanvas.toDataURL("image/png");
+          enableAndSchedule();
+        } catch {}
+      };
+      sigCanvas.addEventListener("pointerup", finishStroke);
+      sigCanvas.addEventListener("pointercancel", finishStroke);
+    }
+
+    const clearSigBtn = el("button", {
+      type: "button",
+      className: "mini-btn",
+      textContent: t("editor.letterUi.clearSignature"),
+      onClick: () => {
+        if (sigCtx) sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+        l.signatureImage = "";
+        scheduleUpdate({ immediateSave: true });
+      },
     });
 
     const modeSelect = el("select", { id: "st-letter-mode" }, [
@@ -1442,7 +1529,7 @@ export function initEditor({
       if (l.displayMode === "handwritten" || l.displayMode === "both") {
         l.handwritten.enabled = true;
       }
-      scheduleUpdate();
+      enableAndSchedule();
     });
 
     const handwrittenSection = createHandwrittenLetterEditorSection({
@@ -1461,24 +1548,46 @@ export function initEditor({
     });
 
     return el("div", { className: "studio-section" }, [
-      makeCheckbox(t("editor.letterUi.showTab"), config.features.loveLetter, (v) => { config.features.loveLetter = v; scheduleUpdate(); }),
+      el("div", { className: "inline-upload-row" }, [
+        makeCheckbox(t("editor.letterUi.showTab"), config.features.loveLetter, (v) => { config.features.loveLetter = v; scheduleUpdate(); }),
+        el("button", {
+          type: "button",
+          id: "studio-letter-preview-btn",
+          className: "mini-btn",
+          textContent: t("editor.letterUi.previewLetter"),
+          onClick: () => {
+            config.features.loveLetter = true;
+            scheduleUpdate();
+            closeButton?.click();
+            document.querySelector("#tab-love-letter")?.click();
+          },
+        }),
+      ]),
       makeField(t("editor.letterUi.presentation"), modeSelect, t("editor.letterUi.presentationHint")),
       makeEditorFolder(
         t("editor.letterUi.letterTitle"),
         `${(l.copy || "").length} chars`,
         [
-          makeField(t("editor.letterUi.letterTitle"), makeTextInput("st-letter-title", l.title, t("nav.letter"), (v) => { l.title = v; scheduleUpdate(); })),
-          makeField(t("editor.letterUi.greeting"), makeTextInput("st-letter-greet", l.greeting, t("editor.letterUi.greetingPlaceholder"), (v) => { l.greeting = v; scheduleUpdate(); })),
+          makeField(t("editor.letterUi.letterTitle"), makeTextInput("st-letter-title", l.title, t("nav.letter"), (v) => { l.title = v; enableAndSchedule(); })),
+          makeField(t("editor.letterUi.greeting"), makeTextInput("st-letter-greet", l.greeting, t("editor.letterUi.greetingPlaceholder"), (v) => { l.greeting = v; enableAndSchedule(); })),
           el("div", { className: "form-field" }, [
             el("label", { for: "st-letter-body", textContent: t("editor.letterUi.body") }),
             bodyTa,
             countLabel,
           ]),
           el("div", { className: "editor-grid" }, [
-            makeField(t("editor.letterUi.closing"), makeTextInput("st-letter-close", l.closing, t("editor.letterUi.closingPlaceholder"), (v) => { l.closing = v; scheduleUpdate(); })),
-            makeField(t("editor.letterUi.signature"), makeTextInput("st-letter-sig", l.signature, t("editor.form.yourName"), (v) => { l.signature = v; scheduleUpdate(); })),
+            makeField(t("editor.letterUi.closing"), makeTextInput("st-letter-close", l.closing, t("editor.letterUi.closingPlaceholder"), (v) => { l.closing = v; enableAndSchedule(); })),
+            makeField(t("editor.letterUi.signature"), makeTextInput("st-letter-sig", l.signature, t("editor.form.yourName"), (v) => { l.signature = v; enableAndSchedule(); })),
           ]),
-          makeField(t("editor.letterUi.postscript"), makeTextInput("st-letter-note", l.handwrittenNote, t("editor.letterUi.postscriptPlaceholder"), (v) => { l.handwrittenNote = v; scheduleUpdate(); })),
+          el("div", { className: "form-field signature-pad-wrap" }, [
+            el("label", { for: "st-letter-sig-canvas", textContent: t("editor.letterUi.drawSignature") }),
+            sigCanvas,
+            el("div", { className: "signature-pad-actions" }, [
+              el("small", { className: "field-hint", textContent: t("editor.letterUi.drawSignatureHint") }),
+              clearSigBtn,
+            ]),
+          ]),
+          makeField(t("editor.letterUi.postscript"), makeTextInput("st-letter-note", l.handwrittenNote, t("editor.letterUi.postscriptPlaceholder"), (v) => { l.handwrittenNote = v; enableAndSchedule(); })),
         ],
         { open: l.displayMode !== "handwritten" },
       ),

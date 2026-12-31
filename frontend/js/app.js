@@ -507,6 +507,93 @@ function renderStoryTimeline() {
   }
 
   const ordered = config.story.chronological !== false ? sortEntriesByDate(rawEntries) : rawEntries;
+  const storyLayout = config.story?.layout === "storybook" ? "storybook" : "timeline";
+  wrap.dataset.layout = storyLayout;
+
+  if (storyLayout === "storybook") {
+    const book = document.createElement("div");
+    book.className = "story-storybook";
+
+    ordered.forEach((entry, idx) => {
+      const chapter = document.createElement("article");
+      chapter.className = `storybook-chapter style-${entry.style || "classic"}`;
+
+      const header = document.createElement("header");
+      header.className = "storybook-chapter-head";
+
+      const badge = document.createElement("span");
+      badge.className = "storybook-chapter-num";
+      badge.textContent = `${t("recipient.chapterPrefix")} ${String(idx + 1).padStart(2, "0")}`;
+      header.append(badge);
+
+      if (entry.date || entry.place) {
+        const meta = document.createElement("div");
+        meta.className = "storybook-meta";
+        if (entry.date) {
+          const dateEl = document.createElement("time");
+          dateEl.className = "timeline-date";
+          dateEl.dateTime = entry.date;
+          dateEl.textContent = formatDisplayDate(entry.date);
+          meta.append(dateEl);
+        }
+        if (entry.place) {
+          const placeEl = document.createElement("span");
+          placeEl.className = "storybook-place";
+          placeEl.textContent = entry.place;
+          meta.append(placeEl);
+        }
+        header.append(meta);
+      }
+
+      chapter.append(header);
+
+      if (entry.title) {
+        const title = document.createElement("h3");
+        title.className = "storybook-chapter-title";
+        title.textContent = entry.title;
+        chapter.append(title);
+      }
+
+      if (entry.description) {
+        const desc = document.createElement("p");
+        desc.className = "storybook-prose";
+        desc.textContent = entry.description;
+        chapter.append(desc);
+      }
+
+      if (entry.photoUrl || entry.photoId) {
+        const fig = document.createElement("figure");
+        fig.className = "storybook-photo-frame";
+        const img = document.createElement("img");
+        img.className = "timeline-photo";
+        img.alt = entry.title || "Story chapter photo";
+        img.loading = "lazy";
+        const safePhotoUrl = entry.photoUrl ? sanitizeSafeImageUrl(entry.photoUrl) : "";
+        if (safePhotoUrl) img.src = safePhotoUrl;
+        else if (entry.photoUrl) fig.remove();
+        else getMediaUrl(entry.photoId).then((url) => {
+          if (url) img.src = url;
+          else fig.remove();
+        });
+        img.addEventListener("error", () => fig.remove());
+        fig.append(img);
+        chapter.append(fig);
+      }
+
+      book.append(chapter);
+      if (idx < ordered.length - 1) {
+        const divider = document.createElement("div");
+        divider.className = "storybook-divider";
+        divider.setAttribute("aria-hidden", "true");
+        divider.textContent = "✦";
+        book.append(divider);
+      }
+    });
+
+    wrap.replaceChildren(book);
+    return;
+  }
+
   const list = document.createElement("ol");
   list.className = "story-timeline";
 
@@ -527,6 +614,13 @@ function renderStoryTimeline() {
       dateEl.dateTime = entry.date;
       dateEl.textContent = formatDisplayDate(entry.date);
       card.append(dateEl);
+    }
+
+    if (entry.place) {
+      const placeEl = document.createElement("span");
+      placeEl.className = "storybook-place";
+      placeEl.textContent = entry.place;
+      card.append(placeEl);
     }
 
     if (entry.title) {
@@ -569,8 +663,18 @@ function renderMemoriesGallery() {
   if (!gallery) return;
   const pm = normalizePhotoModeConfig(config.memories?.photoMode);
   const layout = config.memories?.layout || "grid";
+  const isScrapbook = layout === "scrapbook";
+  const showDiwaliLights = isScrapbook && config.memories?.diwaliLights !== false;
   gallery.dataset.layout = layout;
+  gallery.dataset.diwaliLights = String(showDiwaliLights);
   gallery.dataset.photoTemplate = pm.selectedTemplate || "";
+
+  const memSigEl = document.querySelector("#memories-signature");
+  if (memSigEl) {
+    const memSig = (config.memories?.signature || "").trim();
+    memSigEl.textContent = memSig;
+    memSigEl.hidden = !memSig;
+  }
 
   const overlayMount = document.querySelector("#photo-mode-overlay-mount");
   if (overlayMount) {
@@ -700,6 +804,32 @@ function renderMemoriesGallery() {
         open();
       }
     });
+
+    if (isScrapbook) {
+      const wire = document.createElement("span");
+      wire.className = "scrapbook-wire";
+      wire.setAttribute("aria-hidden", "true");
+
+      const clip = document.createElement("span");
+      clip.className = "scrapbook-clip";
+      clip.setAttribute("aria-hidden", "true");
+      clip.innerHTML = '<svg viewBox="0 0 24 36" fill="none" aria-hidden="true"><rect x="7" y="2" width="10" height="28" rx="3" fill="currentColor"/><rect x="5" y="13" width="14" height="4" rx="1.5" fill="rgba(40,20,10,0.45)"/><circle cx="12" cy="7" r="1.4" fill="rgba(255,240,210,0.55)"/></svg>';
+
+      fig.append(wire, clip);
+
+      if (showDiwaliLights) {
+        const lights = document.createElement("div");
+        lights.className = "scrapbook-lights";
+        lights.setAttribute("aria-hidden", "true");
+        for (let b = 0; b < 5; b += 1) {
+          const bulb = document.createElement("span");
+          bulb.className = "scrapbook-bulb";
+          bulb.style.setProperty("--bulb-i", String(b));
+          lights.append(bulb);
+        }
+        fig.append(lights);
+      }
+    }
 
     fig.append(imgWrap, cap);
     return fig;
@@ -1277,6 +1407,7 @@ function renderWebsite() {
       const body = document.querySelector("#letter-text");
       const closing = document.querySelector("#letter-closing");
       const sig = document.querySelector("#letter-signature");
+      let sigImg = document.querySelector("#letter-signature-img");
       const note = document.querySelector("#letter-handwritten-note");
       if (greet) {
         greet.textContent = config.loveLetter.greeting || "";
@@ -1295,6 +1426,22 @@ function renderWebsite() {
           demoWebsite.loveLetter.closing,
           "recipient.defaultTabs.loveLetter.closing",
         );
+      }
+      const safeSigImg = sanitizeSafeImageUrl(config.loveLetter.signatureImage);
+      if (safeSigImg && sig?.parentElement) {
+        if (!sigImg) {
+          sigImg = document.createElement("img");
+          sigImg.id = "letter-signature-img";
+          sigImg.className = "letter-signature-img";
+          sigImg.width = 216;
+          sigImg.height = 72;
+          sigImg.alt = "Handwritten signature";
+          sig.parentElement.insertBefore(sigImg, sig);
+        }
+        sigImg.src = safeSigImg;
+        sigImg.hidden = false;
+      } else if (sigImg) {
+        sigImg.remove();
       }
       if (sig) {
         sig.textContent = config.loveLetter.signature || "";

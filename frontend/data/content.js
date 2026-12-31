@@ -231,10 +231,13 @@ export const demoWebsite = {
   story: {
     enabled: true,
     chronological: true,
+    layout: "timeline",
     entries: [],
   },
   memories: {
     layout: "grid",
+    diwaliLights: true,
+    signature: "",
     items: [],
   },
   playlist: {
@@ -499,6 +502,7 @@ export const demoWebsite = {
     copy: "",
     closing: "Always yours,",
     signature: "",
+    signatureImage: "",
     handwrittenNote: "",
     displayMode: "typed",
     handwritten: DEFAULT_HANDWRITTEN_CONFIG,
@@ -590,8 +594,13 @@ export function normalizeWebsiteConfig(raw) {
     ...(raw?.bonusCorner || {}),
     enabled: Boolean(merged.features.bonusCorner && raw?.bonusCorner?.enabled === true),
   });
+  merged.story.layout = merged.story?.layout === "storybook" ? "storybook" : "timeline";
+  merged.memories.diwaliLights = raw?.memories?.diwaliLights !== false;
+  merged.memories.signature = typeof merged.memories?.signature === "string" ? merged.memories.signature : "";
   merged.loveLetter.displayMode = normalizeLoveLetterMode(merged.loveLetter?.displayMode);
   merged.loveLetter.handwritten = normalizeHandwrittenConfig(merged.loveLetter?.handwritten);
+  merged.loveLetter.signatureImage = typeof merged.loveLetter?.signatureImage === "string" ? merged.loveLetter.signatureImage : "";
+  merged.features.loveLetter = raw?.features?.loveLetter !== false;
   merged.features.voiceNotes = raw?.features?.voiceNotes === true;
   merged.voiceNotes = normalizeVoiceNotesConfig({
     ...(raw?.voiceNotes || {}),
