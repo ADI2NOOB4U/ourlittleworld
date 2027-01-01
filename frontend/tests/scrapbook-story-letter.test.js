@@ -405,3 +405,39 @@ test("story/memories photo reveal and direct/embed music playback controls work 
   assert.match(appJs, /window\.addEventListener\("our-world:tabchange"/);
   assert.match(fxJs, /getBoundingClientRect/);
 });
+
+test("nature mode replaces Flora Bloom with plant facts + Hold-to-Water game and Field Notes with falling-leaf note (no envelope, no I love you)", async () => {
+  const floraMod = await import("../js/nature-flora.js");
+  const notesMod = await import("../js/nature-field-notes.js");
+
+  assert.equal(typeof floraMod.initNatureFlora, "function");
+  assert.equal(typeof floraMod.cancelNatureFlora, "function");
+  assert.equal(floraMod.BOTANICAL_SPECIES.length, 6);
+  assert.equal(floraMod.WATERING_TIERS.length, 5);
+  assert.ok(floraMod.WATERING_TIERS.some((tier) => tier.kind === "fruit"), "Watering game must include a fruit tier");
+
+  // Ensure zero romantic "I love you" phrasing in Flora Bloom data
+  const floraText = JSON.stringify(floraMod.BOTANICAL_SPECIES) + JSON.stringify(floraMod.WATERING_TIERS);
+  assert.doesNotMatch(floraText, /i love you/i);
+
+  assert.equal(typeof notesMod.initNatureFieldNotes, "function");
+  assert.equal(typeof notesMod.cancelNatureFieldNotes, "function");
+  assert.equal(notesMod.NATURE_LEAF_NOTES.length, 5);
+  for (const leaf of notesMod.NATURE_LEAF_NOTES) {
+    assert.ok(leaf.en?.title && leaf.en?.message && leaf.hi?.title && leaf.hi?.message, `Leaf ${leaf.id} needs EN & HI`);
+  }
+  const notesText = JSON.stringify(notesMod.NATURE_LEAF_NOTES);
+  assert.doesNotMatch(notesText, /i love you|wax seal|envelope/i);
+
+  const indexHtml = fs.readFileSync(path.join(repoRoot, "frontend", "index.html"), "utf8");
+  const appJs = fs.readFileSync(path.join(repoRoot, "frontend", "js", "app.js"), "utf8");
+  const natureCss = fs.readFileSync(path.join(repoRoot, "frontend", "css", "nature-modes.css"), "utf8");
+
+  assert.match(indexHtml, /id="nature-field-notes-mount"/);
+  assert.match(indexHtml, /css\/nature-modes\.css/);
+  assert.doesNotMatch(indexHtml, /<img[^>]*\ssrc=""/i);
+  assert.match(appJs, /initNatureFlora/);
+  assert.match(appJs, /initNatureFieldNotes/);
+  assert.match(natureCss, /@keyframes nn-leaf-fall/);
+  assert.match(natureCss, /@keyframes nf-drop-fall/);
+});

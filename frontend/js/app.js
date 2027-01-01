@@ -42,6 +42,8 @@ import { initUnscrambleGame } from "./unscramble-game.js";
 import { initLetterExperience } from "./letter-experience.js?v=5";
 import { initProposal, cancelProposal } from "./proposal.js";
 import { initFlowerGarden, cancelFlowerGarden } from "./flower-garden.js?v=2";
+import { initNatureFlora, cancelNatureFlora } from "./nature-flora.js?v=1";
+import { initNatureFieldNotes, cancelNatureFieldNotes } from "./nature-field-notes.js?v=1";
 import { initHeartRose, initOptionalSurprises } from "./extras.js?v=3";
 import { initJustUs } from "./just-us.js";
 import { renderHandwrittenLetterReader, normalizeLoveLetterMode } from "./handwritten-letter.js";
@@ -2023,18 +2025,46 @@ function renderWebsite() {
     }
   }
 
-  // Flower Garden
+  // Nature Field Notes (replaces wax-seal envelope & love letter when in Nature theme)
+  const natureNotesMount = document.querySelector("#nature-field-notes-mount");
+  const envStageEl = document.querySelector("#letter-envelope-stage");
+  const sheetEl = document.querySelector("#letter-sheet");
+  const handMountEl = document.querySelector("#handwritten-letter-mount");
+  if (natureNotesMount) {
+    if (isNatureMode) {
+      if (envStageEl) envStageEl.hidden = true;
+      if (sheetEl) sheetEl.hidden = true;
+      if (handMountEl) handMountEl.hidden = true;
+      letterExperience?.onLeave();
+      natureNotesMount.hidden = false;
+      initNatureFieldNotes({ websiteKey: draftKey, mount: natureNotesMount });
+    } else {
+      cancelNatureFieldNotes(draftKey);
+      natureNotesMount.hidden = true;
+      natureNotesMount.replaceChildren();
+      if (envStageEl && sheetEl?.hidden !== false) envStageEl.hidden = false;
+    }
+  }
+
+  // Flower Garden / Nature Flora Bloom
   const flowerMount = document.querySelector("#flower-garden-stage") || document.querySelector("#flower-garden");
   if (flowerMount) {
     flowerMount.dataset.websiteKey = draftKey;
     if (config.features.flowerGarden && config.flowerGarden.enabled) {
-      initFlowerGarden({
-        websiteKey: draftKey,
-        config: config.flowerGarden,
-        mount: flowerMount,
-      });
+      if (isNatureMode) {
+        cancelFlowerGarden(draftKey);
+        initNatureFlora({ websiteKey: draftKey, mount: flowerMount });
+      } else {
+        cancelNatureFlora(draftKey);
+        initFlowerGarden({
+          websiteKey: draftKey,
+          config: config.flowerGarden,
+          mount: flowerMount,
+        });
+      }
     } else {
       cancelFlowerGarden(draftKey);
+      cancelNatureFlora(draftKey);
     }
   }
 
@@ -2482,8 +2512,29 @@ window.addEventListener("our-world:tabchange", (event) => {
   else if (config.features.catchHearts && config.catchHearts?.enabled !== false) {
     initCatchHearts({ websiteKey: draftKey, config: config.catchHearts, mount: document.querySelector("#catch-hearts-mount") });
   }
-  if (route === "love-letter") letterExperience?.onEnter();
-  else letterExperience?.onLeave();
+  const isNatureRoute = config.relationship?.group === "nature";
+  if (route === "love-letter") {
+    if (isNatureRoute) {
+      letterExperience?.onLeave();
+      const nnMount = document.querySelector("#nature-field-notes-mount");
+      const envStageEl = document.querySelector("#letter-envelope-stage");
+      const sheetEl = document.querySelector("#letter-sheet");
+      const handMountEl = document.querySelector("#handwritten-letter-mount");
+      if (envStageEl) envStageEl.hidden = true;
+      if (sheetEl) sheetEl.hidden = true;
+      if (handMountEl) handMountEl.hidden = true;
+      if (nnMount) {
+        nnMount.hidden = false;
+        initNatureFieldNotes({ websiteKey: draftKey, mount: nnMount });
+      }
+    } else {
+      cancelNatureFieldNotes(draftKey);
+      letterExperience?.onEnter();
+    }
+  } else {
+    letterExperience?.onLeave();
+    cancelNatureFieldNotes(draftKey);
+  }
   if (route !== "pose-camera") stopPoseCamera();
   else initPoseCamera({ mount: document.querySelector("#pose-camera-mount"), config: config.poseCamera });
   if (route !== "roblox-surprise") {
@@ -2495,12 +2546,20 @@ window.addEventListener("our-world:tabchange", (event) => {
   }
   if (route !== "flower-garden") {
     cancelFlowerGarden(draftKey);
+    cancelNatureFlora(draftKey);
   } else if (config.features.flowerGarden && config.flowerGarden.enabled) {
-    initFlowerGarden({
-      websiteKey: draftKey,
-      config: config.flowerGarden,
-      mount: document.querySelector("#flower-garden-stage") || document.querySelector("#flower-garden"),
-    });
+    const fgMount = document.querySelector("#flower-garden-stage") || document.querySelector("#flower-garden");
+    if (isNatureRoute) {
+      cancelFlowerGarden(draftKey);
+      initNatureFlora({ websiteKey: draftKey, mount: fgMount });
+    } else {
+      cancelNatureFlora(draftKey);
+      initFlowerGarden({
+        websiteKey: draftKey,
+        config: config.flowerGarden,
+        mount: fgMount,
+      });
+    }
   }
 });
 

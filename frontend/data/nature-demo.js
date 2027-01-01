@@ -334,17 +334,17 @@ export function buildNatureDemoWebsite(lang = "en") {
       {
         id: "surprises",
         label: isHi ? "वनस्पति उद्यान" : "Flora Bloom",
-        eyebrow: isHi ? "जीवंत वनस्पति" : "Living Flora",
-        title: isHi ? "वनस्पति उद्यान" : "Botanical Study",
+        eyebrow: isHi ? "जीवंत वनस्पति और खेल" : "Living Flora & Water Game",
+        title: isHi ? "वनस्पति उद्यान" : "Flora Bloom",
         copy: isHi
-          ? "पहाड़ी और वन फूलों को रात की थीम में खिलते हुए देखें।"
-          : "Watch botanical petals unfold across twilight palettes.",
+          ? "पौधों के रोचक तथ्य जानें और पानी देकर नए फूल व फल उगाएँ।"
+          : "Explore botanical plant facts and play the Hold-to-Water game to grow flowers and fruit.",
       },
       {
         id: "love-letter",
-        label: isHi ? "जर्नल नोट्स" : "Field Notes",
-        eyebrow: isHi ? "ऊँची चोटी से संदेश" : "Reflections from the high ridge",
-        title: isHi ? "पगडंडी की डायरी" : "Notes from the Trail",
+        label: isHi ? "प्रकृति संदेश" : "Field Notes",
+        eyebrow: isHi ? "पेड़ से गिरती पत्ती" : "From tree to mossy ground",
+        title: isHi ? "प्रकृति के संदेश" : "Field Notes from Nature",
         copy: "",
       },
     ],
@@ -391,7 +391,7 @@ export function buildNatureDemoWebsite(lang = "en") {
       enabledFlowers: ["lotus", "sunflower", "tulip", "cherry", "rose"],
       phrases: [],
       symbols: ["✿", "❀", "✦", "✧", "•"],
-      subtitle: isHi ? "पहाड़ी और वन्य फूलों का शांत खिलना" : "Wildflower & lotus studies across twilight colors.",
+      subtitle: isHi ? "पौधों के रोचक तथ्य और पानी देकर उगाने वाला खेल।" : "Botanical facts & a Hold-to-Water flower and fruit game.",
     },
     theme: {
       preset: "starlit-sapphire",
