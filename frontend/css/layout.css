@@ -4074,7 +4074,7 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
 }
 
 /* =========================================================
-   STARLIT STORY CARDS (Illustrated night-sky story option)
+   STARLIT STORY CARDS (Theme-adaptive illustrated chapter cards)
    ========================================================= */
 .story-starlit-cards {
   display: grid;
@@ -4083,24 +4083,25 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
   margin-inline: auto;
 }
 
+/* Default / Red (Deep Wine & Champagne) */
 .starlit-story-card {
   position: relative;
   overflow: hidden;
   border-radius: var(--radius-xl);
   border: 1px solid var(--border-strong);
-  background: radial-gradient(circle at 75% 15%, rgba(232, 196, 104, 0.14), transparent 52%),
-    linear-gradient(175deg, rgba(11, 34, 62, 0.96), rgba(7, 22, 42, 0.98));
+  background: radial-gradient(circle at 75% 15%, rgba(232, 196, 162, 0.14), transparent 52%),
+    linear-gradient(175deg, rgba(46, 15, 26, 0.96), rgba(22, 7, 13, 0.98));
   box-shadow: var(--shadow-md);
-  color: #f4f7fc;
+  color: #f8f0ec;
 }
 
 .starlit-card-sky {
   position: absolute;
   inset: 0 0 auto;
   height: 6.5rem;
-  color: #e8c468;
+  color: #e8c4a2;
   pointer-events: none;
-  opacity: 0.75;
+  opacity: 0.78;
 }
 
 .starlit-card-sky svg {
@@ -4133,12 +4134,12 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
   line-height: 1.15;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #ffffff;
+  color: #fff9f7;
 }
 
 .starlit-card-copy {
   margin: 0;
-  color: #c9d8eb;
+  color: #dec8cf;
   font-size: 0.96rem;
   line-height: 1.65;
   white-space: pre-line;
@@ -4157,9 +4158,9 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
   gap: 0.45rem;
   padding: 0.38rem 0.85rem;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(232, 196, 104, 0.35);
-  background: rgba(12, 34, 62, 0.78);
-  color: #f4f7fc;
+  border: 1px solid rgba(232, 196, 162, 0.36);
+  background: rgba(58, 18, 32, 0.76);
+  color: #fff5f2;
   font-size: 0.8rem;
 }
 
@@ -4167,8 +4168,8 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
   width: 0.45rem;
   height: 0.45rem;
   border-radius: 50%;
-  background: #ffe08a;
-  box-shadow: 0 0 8px rgba(255, 224, 138, 0.85);
+  background: #f2d1b3;
+  box-shadow: 0 0 8px rgba(242, 209, 179, 0.85);
 }
 
 .starlit-card-photo {
@@ -4178,7 +4179,7 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
 .starlit-arc-ornament {
   margin-top: var(--space-2);
   height: 0.9rem;
-  border-top: 1.5px dashed rgba(232, 196, 104, 0.45);
+  border-top: 1.5px dashed rgba(232, 196, 162, 0.45);
   border-radius: 50% 50% 0 0;
   position: relative;
 }
@@ -4191,14 +4192,99 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
   width: 0.4rem;
   height: 0.4rem;
   border-radius: 50%;
-  background: #f5d78e;
+  background: #e8c4a2;
 }
 
 .starlit-arc-ornament::before { left: 0; }
 .starlit-arc-ornament::after { right: 0; }
 
+/* Blue theme override — Starlit Sapphire & Midnight Navy */
+[data-theme="starlit-sapphire"] .starlit-story-card,
+[data-theme="midnight-navy"] .starlit-story-card {
+  background: radial-gradient(circle at 75% 15%, rgba(232, 196, 104, 0.14), transparent 52%),
+    linear-gradient(175deg, rgba(11, 34, 62, 0.96), rgba(7, 22, 42, 0.98));
+  color: #f4f7fc;
+}
+
+[data-theme="starlit-sapphire"] .starlit-card-sky,
+[data-theme="midnight-navy"] .starlit-card-sky {
+  color: #e8c468;
+}
+
+[data-theme="starlit-sapphire"] .starlit-card-copy,
+[data-theme="midnight-navy"] .starlit-card-copy {
+  color: #c9d8eb;
+}
+
+[data-theme="starlit-sapphire"] .starlit-pill,
+[data-theme="midnight-navy"] .starlit-pill {
+  border-color: rgba(232, 196, 104, 0.35);
+  background: rgba(12, 34, 62, 0.78);
+  color: #f4f7fc;
+}
+
+[data-theme="starlit-sapphire"] .starlit-pill i,
+[data-theme="midnight-navy"] .starlit-pill i {
+  background: #ffe08a;
+  box-shadow: 0 0 8px rgba(255, 224, 138, 0.85);
+}
+
+[data-theme="starlit-sapphire"] .starlit-arc-ornament,
+[data-theme="midnight-navy"] .starlit-arc-ornament {
+  border-top-color: rgba(232, 196, 104, 0.45);
+}
+
+[data-theme="starlit-sapphire"] .starlit-arc-ornament::before,
+[data-theme="starlit-sapphire"] .starlit-arc-ornament::after,
+[data-theme="midnight-navy"] .starlit-arc-ornament::before,
+[data-theme="midnight-navy"] .starlit-arc-ornament::after {
+  background: #f5d78e;
+}
+
+/* White theme override — Warm Cream & Dusty Rose */
+[data-theme="warm-cream"] .starlit-story-card {
+  background: radial-gradient(circle at 78% 12%, rgba(181, 93, 110, 0.11), transparent 54%),
+    linear-gradient(175deg, #fffdf9, #f6ebe3);
+  border-color: #dfc1b5;
+  color: #2b1e1c;
+  box-shadow: 0 12px 32px rgba(43, 30, 28, 0.09);
+}
+
+[data-theme="warm-cream"] .starlit-card-sky {
+  color: #b55d6e;
+  opacity: 0.6;
+}
+
+[data-theme="warm-cream"] .starlit-card-title {
+  color: #3a1f24;
+}
+
+[data-theme="warm-cream"] .starlit-card-copy {
+  color: #5c4542;
+}
+
+[data-theme="warm-cream"] .starlit-pill {
+  border-color: rgba(142, 59, 79, 0.28);
+  background: rgba(255, 255, 255, 0.88);
+  color: #3a1f24;
+}
+
+[data-theme="warm-cream"] .starlit-pill i {
+  background: #b55d6e;
+  box-shadow: 0 0 8px rgba(181, 93, 110, 0.45);
+}
+
+[data-theme="warm-cream"] .starlit-arc-ornament {
+  border-top-color: rgba(142, 59, 79, 0.32);
+}
+
+[data-theme="warm-cream"] .starlit-arc-ornament::before,
+[data-theme="warm-cream"] .starlit-arc-ornament::after {
+  background: #b55d6e;
+}
+
 /* =========================================================
-   STRING LIGHTS STARLIT POLAROIDS (Memories style option)
+   STRING LIGHTS POLAROIDS (Theme-adaptive Memories option)
    ========================================================= */
 .memory-gallery-grid[data-layout="string-lights"] {
   display: grid;
@@ -4213,10 +4299,24 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
   overflow: visible;
   padding: 4.3rem 0.95rem 1.1rem;
   border-radius: var(--radius-xl);
-  background: linear-gradient(180deg, rgba(11, 36, 66, 0.96), rgba(8, 26, 48, 0.98));
-  border: 1px solid rgba(232, 196, 104, 0.28);
+  background: linear-gradient(180deg, rgba(46, 15, 26, 0.96), rgba(22, 7, 13, 0.98));
+  border: 1px solid rgba(232, 196, 162, 0.3);
   box-shadow: var(--shadow-md);
+  color: #f8f0ec;
+}
+
+[data-theme="starlit-sapphire"] .memory-gallery-grid[data-layout="string-lights"] .photo-frame,
+[data-theme="midnight-navy"] .memory-gallery-grid[data-layout="string-lights"] .photo-frame {
+  background: linear-gradient(180deg, rgba(11, 36, 66, 0.96), rgba(8, 26, 48, 0.98));
+  border-color: rgba(232, 196, 104, 0.28);
   color: #f4f7fc;
+}
+
+[data-theme="warm-cream"] .memory-gallery-grid[data-layout="string-lights"] .photo-frame {
+  background: linear-gradient(180deg, #fffdf9, #f6ebe3);
+  border-color: #dfc1b5;
+  color: #2b1e1c;
+  box-shadow: 0 12px 32px rgba(43, 30, 28, 0.09);
 }
 
 .string-lights-eyebrow {
@@ -4317,6 +4417,10 @@ body.in-editor-studio .platform-nav [data-action="edit-world"] {
   max-height: 4.5rem;
   margin-inline: auto;
   object-fit: contain;
+}
+
+[data-theme="warm-cream"] .letter-signature-img {
+  filter: brightness(0.48) saturate(1.4);
 }
 
 /* Lightbox Modal */

@@ -1743,11 +1743,13 @@ export function initEditor({
         drawing = false;
         try {
           l.signatureImage = sigCanvas.toDataURL("image/png");
-          enableAndSchedule();
+          draft.features.loveLetter = true;
+          scheduleUpdate({ immediateSave: true });
         } catch {}
       };
       sigCanvas.addEventListener("pointerup", finishStroke);
       sigCanvas.addEventListener("pointercancel", finishStroke);
+      sigCanvas.addEventListener("pointerleave", finishStroke);
     }
 
     const clearSigBtn = el("button", {

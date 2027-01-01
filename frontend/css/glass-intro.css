@@ -4,8 +4,11 @@
   z-index: 9990;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 50% 38%, rgba(56, 22, 42, 0.96), rgba(10, 5, 10, 0.99) 72%);
-  color: #fff6f2;
+  background:
+    radial-gradient(circle at 28% 20%, rgba(232, 196, 162, 0.14), transparent 44%),
+    radial-gradient(circle at 72% 78%, rgba(168, 196, 232, 0.1), transparent 48%),
+    radial-gradient(circle at 50% 42%, rgba(20, 28, 48, 0.88), rgba(6, 9, 18, 0.96) 76%);
+  color: #fff8f4;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
@@ -14,7 +17,24 @@
   touch-action: manipulation;
   overflow: hidden;
   contain: layout paint;
-  transition: opacity 0.26s ease;
+  transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  backdrop-filter: blur(8px) saturate(1.18);
+  -webkit-backdrop-filter: blur(8px) saturate(1.18);
+}
+
+[data-theme="deep-wine"] .gbi-overlay {
+  background:
+    radial-gradient(circle at 28% 20%, rgba(232, 196, 162, 0.14), transparent 44%),
+    radial-gradient(circle at 76% 74%, rgba(201, 58, 86, 0.14), transparent 48%),
+    radial-gradient(circle at 50% 42%, rgba(44, 16, 28, 0.88), rgba(10, 5, 9, 0.96) 76%);
+}
+
+[data-theme="warm-cream"] .gbi-overlay {
+  background:
+    radial-gradient(circle at 28% 20%, rgba(255, 255, 255, 0.65), transparent 48%),
+    radial-gradient(circle at 72% 76%, rgba(181, 93, 110, 0.18), transparent 52%),
+    radial-gradient(circle at 50% 42%, rgba(246, 232, 224, 0.86), rgba(226, 204, 196, 0.94) 78%);
+  color: #3a1f24;
 }
 
 .gbi-overlay,
@@ -27,6 +47,8 @@
 
 .gbi-overlay.is-shattering {
   background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .gbi-overlay.is-leaving {
@@ -35,14 +57,46 @@
 }
 
 .gbi-overlay.is-shaking {
-  animation: gbi-shake 0.18s ease;
+  animation: gbi-shake 0.16s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.gbi-overlay.is-impact-heavy {
+  animation: gbi-impact-heavy 0.24s cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
 
 @keyframes gbi-shake {
-  0%, 100% { transform: translate(0, 0); }
-  25% { transform: translate(-2px, 1px); }
-  50% { transform: translate(2px, -1px); }
-  75% { transform: translate(-1px, -1px); }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  22% { transform: translate3d(-2.5px, 1.5px, 0); }
+  48% { transform: translate3d(2px, -1.5px, 0); }
+  74% { transform: translate3d(-1px, 0.5px, 0); }
+}
+
+@keyframes gbi-impact-heavy {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  20% { transform: translate3d(-4px, 2px, 0) scale(1.004); }
+  45% { transform: translate3d(3.5px, -2.5px, 0) scale(1.002); }
+  72% { transform: translate3d(-2px, 1px, 0) scale(1); }
+}
+
+/* Polished physical glass bevel frame around the viewport */
+.gbi-bevel-frame {
+  position: absolute;
+  inset: max(0.4rem, env(safe-area-inset-top)) max(0.4rem, env(safe-area-inset-right)) max(0.4rem, env(safe-area-inset-bottom)) max(0.4rem, env(safe-area-inset-left));
+  border-radius: 14px;
+  pointer-events: none;
+  z-index: 1;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.36),
+    inset 2px 0 3px rgba(255, 255, 255, 0.2),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.28),
+    inset -2px 0 6px rgba(170, 210, 255, 0.14),
+    0 0 24px rgba(255, 255, 255, 0.06);
+  transition: opacity 0.22s ease;
+}
+
+.gbi-overlay.is-shattering .gbi-bevel-frame {
+  opacity: 0;
 }
 
 .gbi-canvas {
@@ -51,6 +105,7 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
+  z-index: 1;
 }
 
 .gbi-copy {
@@ -58,38 +113,39 @@
   z-index: 2;
   text-align: center;
   padding: 1.5rem;
-  max-width: 520px;
+  max-width: 540px;
   pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.24s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .gbi-overlay.is-shattering .gbi-copy {
   opacity: 0;
-  transform: scale(1.06);
+  transform: scale(1.09);
 }
 
 .gbi-title {
   margin: 0 0 0.6rem;
-  font-size: clamp(2.1rem, 6vw, 3.6rem);
+  font-family: var(--font-display, "Cormorant Garamond", Georgia, serif);
+  font-size: clamp(2.2rem, 6.2vw, 3.85rem);
   font-weight: 500;
   letter-spacing: 0.02em;
-  color: #fff9f7;
-  text-shadow: 0 4px 24px rgba(214, 69, 96, 0.35);
+  color: inherit;
+  text-shadow: 0 4px 28px rgba(0, 0, 0, 0.35), 0 0 18px rgba(232, 196, 162, 0.24);
 }
 
 .gbi-subtitle {
-  margin: 0 0 1rem;
-  font-size: clamp(1rem, 2.4vw, 1.2rem);
-  color: #ecd8df;
-  opacity: 0.92;
+  margin: 0 0 1.1rem;
+  font-size: clamp(0.98rem, 2.3vw, 1.18rem);
+  opacity: 0.88;
 }
 
 .gbi-hint {
   margin: 0 0 1.25rem;
-  font-size: 0.85rem;
-  letter-spacing: 0.12em;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #e8c4a2;
+  color: var(--accent-secondary, #e8c4a2);
 }
 
 .gbi-dots {
@@ -99,17 +155,18 @@
 }
 
 .gbi-dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  border: 1px solid rgba(232, 196, 162, 0.65);
+  border: 1.2px solid rgba(232, 196, 162, 0.72);
   background: transparent;
-  transition: background 0.18s ease, transform 0.18s ease;
+  transition: background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 .gbi-dot.is-filled {
-  background: #e8c4a2;
-  transform: scale(1.2);
+  background: var(--accent-secondary, #e8c4a2);
+  transform: scale(1.24);
+  box-shadow: 0 0 10px rgba(232, 196, 162, 0.7);
 }
 
 .gbi-controls {
@@ -117,34 +174,48 @@
   bottom: max(1.25rem, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 3;
+  z-index: 4;
   display: flex;
   gap: 0.65rem;
+  transition: opacity 0.2s ease;
+}
+
+.gbi-overlay.is-shattering .gbi-controls {
+  opacity: 0.35;
 }
 
 .gbi-btn {
   min-height: 44px;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 1.05rem;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(18, 9, 15, 0.72);
+  background: rgba(12, 14, 24, 0.72);
   color: #fff6f2;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+[data-theme="warm-cream"] .gbi-btn {
+  background: rgba(255, 251, 248, 0.82);
+  border-color: rgba(142, 59, 79, 0.32);
+  color: #3a1f24;
 }
 
 .gbi-btn:focus-visible {
-  outline: 2px solid #e8c4a2;
+  outline: 2px solid var(--accent-secondary, #e8c4a2);
   outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .gbi-overlay,
   .gbi-overlay.is-shaking,
+  .gbi-overlay.is-impact-heavy,
   .gbi-copy,
   .gbi-dot {
     animation: none !important;
-    transition: none !important;
+    transition: opacity 0.18s ease !important;
   }
 }
