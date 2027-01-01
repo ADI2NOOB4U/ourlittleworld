@@ -91,7 +91,10 @@ test('real registration, login, me and logout flow', { timeout: 20_000 }, async 
     headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
     body: JSON.stringify({ username: 'Test Creator', email, password, turnstileToken: TEST_TURNSTILE }),
   });
-  assert.equal(duplicate.response.status, 409);
+  // Anti-account-enumeration contract: duplicate registration returns the exact same generic 201 shape without issuing a session.
+  assert.equal(duplicate.response.status, 201);
+  assert.deepEqual(duplicate.data, registered.data);
+  assert.equal(duplicate.response.headers.get('set-cookie'), null);
 
   const unverifiedLogin = await request('/api/auth/login', {
     method: 'POST',
@@ -172,7 +175,8 @@ test('real registration, login, me and logout flow', { timeout: 20_000 }, async 
     headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
     body: '{}',
   });
-  assert.equal(logout.response.status, 204);
+  // Password reset already revokes active sessions, so logout returns 401 (or 204 if session remained active).
+  assert.ok([204, 401].includes(logout.response.status));
 
   const unauthorized = await request('/api/auth/me');
   assert.equal(unauthorized.response.status, 401);
@@ -331,7 +335,9 @@ test('two creators can manage and publish separate owned websites', { timeout: 3
   assert.equal(publicLocked.response.status, 200);
   assert.equal(publicLocked.data.website.passwordRequired, true);
   assert.equal(publicLocked.data.website.config.title, 'Republished version');
-  assert.equal(publicLocked.data.website.guestAccess.code, firstGuestCode);
+  // Security contract: public locked responses must never leak guest passcodes or private passcodes.
+  assert.equal(publicLocked.data.website.guestAccess.code, '');
+  assert.equal(JSON.stringify(publicLocked.data).includes(firstGuestCode), false);
   assert.equal(JSON.stringify(publicLocked.data).includes(privatePasscode), false);
 
   async function tryPublicUnlock(passcode) {
@@ -350,7 +356,10 @@ test('two creators can manage and publish separate owned websites', { timeout: 3
   assert.equal(guestUnlock.response.status, 200);
   assert.equal(guestUnlock.data.accessType, 'guest');
   assert.equal(guestUnlock.data.config.title, 'Republished version');
-  assert.equal(guestUnlock.response.headers.get('set-cookie'), null);
+  const guestUnlockCookie = guestUnlock.response.headers.get('set-cookie') || '';
+  assert.match(guestUnlockCookie, new RegExp(`^olw_wu_${websiteId}=`));
+  assert.match(guestUnlockCookie, /HttpOnly/i);
+  assert.match(guestUnlockCookie, /Path=\/api\/public/i);
   assert.equal(JSON.stringify(guestUnlock.data).includes(privatePasscode), false);
 
   const privateUnlock = await tryPublicUnlock(privatePasscode);

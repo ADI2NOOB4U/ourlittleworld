@@ -21,11 +21,11 @@ test('audit fixes: embeds wired, 10-day warning visible, admin CSRF ensured, Hel
   assert.match(editorSrc, /import\s*\{[^}]*renderMediaEmbed[^}]*\}\s*from\s*"\.\/embeds\.js"/);
   assert.match(editorSrc, /renderMediaEmbed\(embedPreview,\s*track\.src/);
 
-  // 2. 10-day retention warning in editor + backfill in migration 013 + insert update in mediaModel
+  // 2. Permanent keepsake retention warning in editor + backfill in migration 013 + retention_policy in migration 017
   assert.match(editorSrc, /data-i18n": "editor\.imageExpiryWarning"/);
-  assert.match(enSrc, /imageExpiryWarning:\s*"Important: Uploaded images are permanently deleted 10 days after each upload/i);
+  assert.match(enSrc, /imageExpiryWarning:\s*"Keepsake protection: Uploaded photos for Our Story and Memories are kept permanently by default/i);
   assert.match(mig013, /UPDATE website_media\s+SET retention_expires_at = DATE_ADD\(created_at, INTERVAL 10 DAY\)/i);
-  assert.match(mediaModelSrc, /UPDATE website_media SET retention_expires_at = \? WHERE id = \?/);
+  assert.match(mediaModelSrc, /UPDATE website_media SET media_purpose = \?, retention_expires_at = NULL WHERE id = \?/);
 
   // 3. Admin CSRF ensure + DELETE res.ok validation
   assert.match(adminHtml, /async function ensureCsrfToken\(\)/);
@@ -39,7 +39,7 @@ test('audit fixes: embeds wired, 10-day warning visible, admin CSRF ensured, Hel
   assert.match(serverSrc, /frameSrc:\s*\[[^\]]*youtube-nocookie\.com[^\]]*open\.spotify\.com/);
 });
 
-test('cleanupExpiredImages does not touch images newer than 10 days', async () => {
+test('cleanupExpiredImages only targets explicitly expiring media with retention_expires_at', async () => {
   const queries = [];
   const mockDb = {
     async execute(sql, params) {
@@ -51,6 +51,6 @@ test('cleanupExpiredImages does not touch images newer than 10 days', async () =
   const res = await cleanupExpiredImages({ db: mockDb, storage: { async remove() { throw new Error('should not be called'); } }, now });
   assert.equal(res.scanned, 0);
   assert.equal(res.deleted, 0);
-  assert.equal(res.cutoff, '2026-12-18 12:00:00.000');
-  assert.match(queries[0].sql, /category = 'images' AND created_at <= \?/);
+  assert.equal(res.cutoff, '2026-12-28 12:00:00.000');
+  assert.match(queries[0].sql, /retention_expires_at IS NOT NULL\s+AND retention_expires_at <= \?/i);
 });

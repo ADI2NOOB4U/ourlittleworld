@@ -4,6 +4,7 @@ import { DEFAULT_BONUS_CORNER_CONFIG, normalizeBonusCornerConfig } from "../js/b
 import { DEFAULT_HANDWRITTEN_CONFIG, normalizeHandwrittenConfig, normalizeLoveLetterMode } from "../js/handwritten-letter.js";
 import { DEFAULT_RELATIONSHIP_CONFIG, normalizeRelationshipConfig } from "../js/relationships.js";
 import { normalizePhotoModeConfig } from "../js/photo-mode.js";
+import { normalizeNatureConfig } from "../js/nature-config.js";
 import { DEFAULT_VOICE_NOTES_CONFIG, normalizeVoiceNotesConfig } from "../js/voice-notes.js";
 import { normalizeLanguage } from "../js/i18n.js";
 
@@ -863,6 +864,7 @@ export function normalizeWebsiteConfig(raw) {
     ? raw.home.timerPrefix.slice(0, 80)
     : demoWebsite.home.timerPrefix;
   merged.memories.photoMode = normalizePhotoModeConfig(raw?.memories?.photoMode);
+  merged.nature = normalizeNatureConfig(raw?.nature);
   merged.metadata = {
     createdAt: merged.metadata?.createdAt || new Date().toISOString(),
     updatedAt: merged.metadata?.updatedAt || new Date().toISOString(),

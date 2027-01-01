@@ -65,7 +65,7 @@ test('PDF validation accepts real PDF magic bytes and rejects fake or oversized 
 test('handwritten letter media is exempt from 10-day retention cleanup', async () => {
   assert.equal(isRetentionExempt({ media_purpose: 'handwritten_letter', category: 'images' }), true);
   assert.equal(isRetentionExempt({ media_purpose: 'general', category: 'documents' }), true);
-  assert.equal(isRetentionExempt({ media_purpose: 'general', category: 'images' }), false);
+  assert.equal(isRetentionExempt({ media_purpose: 'general', category: 'images', retention_expires_at: '2026-12-10 00:00:00.000', retention_policy: 'expiring_10d' }), false);
 
   const removedKeys = [];
   const deletedIds = [];
@@ -74,8 +74,8 @@ test('handwritten letter media is exempt from 10-day retention cleanup', async (
       if (sql.includes('SELECT id')) {
         assert.match(sql, /media_purpose NOT IN \('handwritten_letter', 'voice_note'\)/);
         return [[
-          { id: 'img-old', storage_key: 'images/u1/old.jpg', media_purpose: 'general', category: 'images' },
-          { id: 'hw-old', storage_key: 'images/u1/letter.jpg', media_purpose: 'handwritten_letter', category: 'images' },
+          { id: 'img-old', storage_key: 'images/u1/old.jpg', media_purpose: 'temporary', category: 'images', retention_expires_at: '2026-12-10 00:00:00.000', retention_policy: 'expiring_10d' },
+          { id: 'hw-old', storage_key: 'images/u1/letter.jpg', media_purpose: 'handwritten_letter', category: 'images', retention_expires_at: null, retention_policy: 'permanent' },
         ]];
       }
       if (sql.startsWith('DELETE FROM website_media')) {

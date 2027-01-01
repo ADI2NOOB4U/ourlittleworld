@@ -44,6 +44,7 @@ import { initProposal, cancelProposal } from "./proposal.js";
 import { initFlowerGarden, cancelFlowerGarden } from "./flower-garden.js?v=2";
 import { initNatureFlora, cancelNatureFlora } from "./nature-flora.js?v=1";
 import { initNatureFieldNotes, cancelNatureFieldNotes } from "./nature-field-notes.js?v=1";
+import { mountRecipientFeedback, recordPublicInsightEvent } from "./recipient-feedback.js?v=1";
 import { initHeartRose, initOptionalSurprises } from "./extras.js?v=3";
 import { initJustUs } from "./just-us.js";
 import { renderHandwrittenLetterReader, normalizeLoveLetterMode } from "./handwritten-letter.js";
@@ -669,7 +670,10 @@ function renderStoryTimeline() {
 
     ordered.forEach((entry, idx) => {
       const card = document.createElement("article");
-      card.className = `starlit-story-card style-${entry.style || "classic"}`;
+      card.className = `starlit-story-card style-${entry.style || "classic"}${idx === 0 ? " is-expanded" : ""}`;
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
+      card.setAttribute("aria-expanded", String(idx === 0));
 
       const sky = document.createElement("div");
       sky.className = "starlit-card-sky";
@@ -679,10 +683,17 @@ function renderStoryTimeline() {
       const inner = document.createElement("div");
       inner.className = "starlit-card-inner";
 
+      const chHeader = document.createElement("div");
+      chHeader.className = "starlit-chapter-head";
       const chEyebrow = document.createElement("p");
       chEyebrow.className = "starlit-chapter-eyebrow";
       chEyebrow.textContent = `${t("recipient.chapterPrefix")} ${String(idx + 1).padStart(2, "0")}`;
-      inner.append(chEyebrow);
+      const chToggle = document.createElement("span");
+      chToggle.className = "starlit-chapter-toggle";
+      chToggle.setAttribute("aria-hidden", "true");
+      chToggle.textContent = idx === 0 ? "−" : "+";
+      chHeader.append(chEyebrow, chToggle);
+      inner.append(chHeader);
 
       if (entry.title) {
         const title = document.createElement("h3");
@@ -742,6 +753,23 @@ function renderStoryTimeline() {
       arc.className = "starlit-arc-ornament";
       arc.setAttribute("aria-hidden", "true");
       inner.append(arc);
+
+      const toggleCard = () => {
+        const next = !card.classList.contains("is-expanded");
+        card.classList.toggle("is-expanded", next);
+        card.setAttribute("aria-expanded", String(next));
+        chToggle.textContent = next ? "−" : "+";
+      };
+      card.addEventListener("click", (ev) => {
+        if (ev.target.closest("a, button")) return;
+        toggleCard();
+      });
+      card.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          toggleCard();
+        }
+      });
 
       card.append(sky, inner);
       deck.append(card);
@@ -969,61 +997,116 @@ function renderMemoriesGallery() {
   }
 
   gallery.replaceChildren(...items.map((item, idx) => {
+    const rawUrl = String(item.url || "").trim();
+    const isVideoItem = item.mediaType === "video"
+      || String(item.mimeType || "").startsWith("video/")
+      || /\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(rawUrl);
+
     const fig = document.createElement("figure");
-    fig.className = "photo-frame is-clickable";
-    fig.tabIndex = 0;
-    fig.setAttribute("role", "button");
-    fig.setAttribute("aria-label", `View ${item.title || `Memory ${idx + 1}`}`);
+    fig.className = isVideoItem ? "photo-frame is-video-frame" : "photo-frame is-clickable";
+    if (!isVideoItem) {
+      fig.tabIndex = 0;
+      fig.setAttribute("role", "button");
+      fig.setAttribute("aria-label", `View ${item.title || `Memory ${idx + 1}`}`);
+    }
 
     const imgWrap = document.createElement("div");
     imgWrap.className = "photo-media-wrap is-loading";
-    const img = document.createElement("img");
-    img.className = "memory-gallery-img";
-    img.alt = item.title || item.caption || "Memory photograph";
-    img.loading = idx < 6 ? "eager" : "lazy";
-    img.decoding = "async";
     const clearLoading = () => imgWrap.classList.remove("is-loading");
-    img.addEventListener("load", clearLoading);
-    const preferredId = getPreferredVariantId(item, "gallery");
-    const safeItemUrl = item.url ? sanitizeSafeImageUrl(item.url) : "";
-    if (safeItemUrl) {
-      img.src = safeItemUrl;
-      if (img.complete && img.naturalWidth > 0) clearLoading();
-    } else if (preferredId) {
-      getMediaUrl(preferredId).then(async (url) => {
-        let resolved = url;
-        if (!resolved && item.originalMediaId && item.originalMediaId !== preferredId) {
-          resolved = await getMediaUrl(item.originalMediaId);
-        }
-        if (resolved) {
-          img.src = resolved;
-          if (img.complete && img.naturalWidth > 0) clearLoading();
-        } else {
+
+    if (isVideoItem) {
+      const video = document.createElement("video");
+      video.className = "memory-video-player";
+      video.controls = true;
+      video.playsInline = true;
+      video.preload = "metadata";
+      video.setAttribute("aria-label", item.title || item.caption || `Memory video ${idx + 1}`);
+      if (item.posterUrl) {
+        const safePoster = sanitizeSafeImageUrl(item.posterUrl);
+        if (safePoster) video.poster = safePoster;
+      }
+      video.addEventListener("loadedmetadata", clearLoading);
+      video.addEventListener("loadeddata", clearLoading);
+      video.addEventListener("play", () => fig.classList.add("is-video-playing"));
+      video.addEventListener("pause", () => fig.classList.remove("is-video-playing"));
+      video.addEventListener("ended", () => fig.classList.remove("is-video-playing"));
+      video.addEventListener("error", () => {
+        imgWrap.classList.remove("is-loading");
+        imgWrap.classList.add("is-missing");
+        video.remove();
+        imgWrap.textContent = "Video unavailable";
+      });
+      const safeVideoUrl = /^https:\/\//i.test(rawUrl) || rawUrl.startsWith("/") ? rawUrl : "";
+      if (safeVideoUrl) {
+        video.src = safeVideoUrl;
+      } else if (item.mediaId || item.originalMediaId) {
+        getMediaUrl(item.mediaId || item.originalMediaId).then((url) => {
+          if (url) {
+            video.src = url;
+          } else {
+            imgWrap.classList.remove("is-loading");
+            imgWrap.classList.add("is-missing");
+            video.remove();
+            imgWrap.textContent = "Video unavailable on this device";
+          }
+        }).catch(() => {
           imgWrap.classList.remove("is-loading");
           imgWrap.classList.add("is-missing");
-          img.remove();
-          imgWrap.textContent = "Photo unavailable on this device";
-        }
-      });
-    } else {
-      clearLoading();
-    }
-    let triedOriginal = false;
-    img.addEventListener("error", async () => {
-      if (!triedOriginal && item.originalMediaId && item.originalMediaId !== preferredId) {
-        triedOriginal = true;
-        const fallback = await getMediaUrl(item.originalMediaId).catch(() => "");
-        if (fallback) {
-          img.src = fallback;
-          return;
-        }
+          video.remove();
+          imgWrap.textContent = "Video unavailable";
+        });
+      } else {
+        clearLoading();
       }
-      imgWrap.classList.remove("is-loading");
-      imgWrap.classList.add("is-missing");
-      img.remove();
-      imgWrap.textContent = "Photo unavailable";
-    });
-    imgWrap.append(img);
+      imgWrap.append(video);
+    } else {
+      const img = document.createElement("img");
+      img.className = "memory-gallery-img";
+      img.alt = item.title || item.caption || "Memory photograph";
+      img.loading = idx < 6 ? "eager" : "lazy";
+      img.decoding = "async";
+      img.addEventListener("load", clearLoading);
+      const preferredId = getPreferredVariantId(item, "gallery");
+      const safeItemUrl = item.url ? sanitizeSafeImageUrl(item.url) : "";
+      if (safeItemUrl) {
+        img.src = safeItemUrl;
+        if (img.complete && img.naturalWidth > 0) clearLoading();
+      } else if (preferredId) {
+        getMediaUrl(preferredId).then(async (url) => {
+          let resolved = url;
+          if (!resolved && item.originalMediaId && item.originalMediaId !== preferredId) {
+            resolved = await getMediaUrl(item.originalMediaId);
+          }
+          if (resolved) {
+            img.src = resolved;
+            if (img.complete && img.naturalWidth > 0) clearLoading();
+          } else {
+            imgWrap.classList.remove("is-loading");
+            imgWrap.classList.add("is-missing");
+            img.remove();
+            imgWrap.textContent = "Photo unavailable on this device";
+          }
+        });
+      } else {
+        clearLoading();
+      }
+      let triedOriginal = false;
+      img.addEventListener("error", async () => {
+        if (!triedOriginal && item.originalMediaId && item.originalMediaId !== preferredId) {
+          triedOriginal = true;
+          const fallback = await getMediaUrl(item.originalMediaId).catch(() => "");
+          if (fallback) {
+            img.src = fallback;
+            return;
+          }
+        }
+        imgWrap.classList.remove("is-loading");
+        imgWrap.classList.add("is-missing");
+        img.remove();
+        imgWrap.textContent = "Photo unavailable";
+      });
+      imgWrap.append(img);
+    }
 
     const cap = document.createElement("figcaption");
     if (item.title) {
@@ -1043,14 +1126,16 @@ function renderMemoriesGallery() {
       cap.append(dt);
     }
 
-    const open = () => openLightbox(items, idx);
-    fig.addEventListener("click", open);
-    fig.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        open();
-      }
-    });
+    if (!isVideoItem) {
+      const open = () => openLightbox(items, idx);
+      fig.addEventListener("click", open);
+      fig.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          open();
+        }
+      });
+    }
 
     if (isHanging) {
       if (isStringLights) {
@@ -1192,26 +1277,36 @@ window.addEventListener("our-world:musicstate", (event) => {
   const seekEl = document.querySelector("#jukebox-seek");
   const curEl = document.querySelector("#jukebox-cur");
   const durEl = document.querySelector("#jukebox-dur");
-  const { message, state, trackId, currentTime, duration, muted } = event.detail || {};
-  const isPlaying = state === "playing";
+  const { message, state, trackId, currentTime, duration, muted, isEmbedOnly, capabilities } = event.detail || {};
+  const canControl = capabilities ? Boolean(capabilities.canPlayPause) : !isEmbedOnly;
+  const isPlaying = state === "playing" && (!capabilities || capabilities.canSpinVinyl);
   document.documentElement.dataset.musicPlaying = String(isPlaying);
   musicControl?.classList.toggle("is-loading", state === "loading");
   jukeboxDisc?.classList.toggle("is-spinning", isPlaying);
   turntableStage?.classList.toggle("is-playing", isPlaying);
   musicPanel?.classList.toggle("is-playing", isPlaying);
+  musicPanel?.classList.toggle("is-embed-only", Boolean(isEmbedOnly));
   if (vinylPlayBtn) {
+    vinylPlayBtn.hidden = !canControl && Boolean(isEmbedOnly);
     vinylPlayBtn.querySelector(".vinyl-icon-play")?.toggleAttribute("hidden", isPlaying);
     vinylPlayBtn.querySelector(".vinyl-icon-pause")?.toggleAttribute("hidden", !isPlaying);
     vinylPlayBtn.setAttribute("aria-label", t(isPlaying ? "recipient.pause" : "recipient.play"));
   }
   if (vinylMuteBtn) {
+    vinylMuteBtn.hidden = Boolean(isEmbedOnly || (capabilities && !capabilities.canMute));
     const isMuted = Boolean(muted);
     vinylMuteBtn.setAttribute("aria-pressed", String(isMuted));
     vinylMuteBtn.setAttribute("aria-label", t(isMuted ? "recipient.unmute" : "recipient.mute"));
     vinylMuteBtn.querySelector(".vinyl-icon-sound")?.toggleAttribute("hidden", isMuted);
     vinylMuteBtn.querySelector(".vinyl-icon-muted")?.toggleAttribute("hidden", !isMuted);
   }
-  if (jukeboxPlay) jukeboxPlay.textContent = t(isPlaying ? "recipient.pause" : "recipient.play");
+  if (seekEl) {
+    seekEl.hidden = Boolean(isEmbedOnly || (capabilities && !capabilities.canSeek));
+  }
+  if (jukeboxPlay) {
+    jukeboxPlay.hidden = Boolean(isEmbedOnly);
+    jukeboxPlay.textContent = t(isPlaying ? "recipient.pause" : "recipient.play");
+  }
   if (trackId) {
     const found = (config.playlist?.tracks || []).find((t) => t.id === trackId);
     if (jukeboxTitle && found?.title) {
@@ -1552,7 +1647,7 @@ function renderWebsite() {
   }
   const vinylTopEl = document.querySelector("#vinyl-top-text");
   if (vinylTopEl) {
-    vinylTopEl.textContent = (config.playlist?.vinylTopText ?? "our little recap").trim() || " ";
+    vinylTopEl.textContent = (config.playlist?.vinylTopText ?? "our 2026 recap").trim() || " ";
   }
   const vinylCenterEl = document.querySelector("#vinyl-center-text");
   if (vinylCenterEl) {
@@ -1566,6 +1661,32 @@ function renderWebsite() {
   const vinylBottomEl = document.querySelector("#vinyl-bottom-text");
   if (vinylBottomEl) {
     vinylBottomEl.textContent = (config.playlist?.vinylBottomText ?? "these memories make me smile").trim() || " ";
+  }
+  const recapStrip = document.querySelector("#vinyl-recap-highlights");
+  if (recapStrip) {
+    const stats = [];
+    const memCount = Array.isArray(config.memories?.items) ? config.memories.items.length : 0;
+    const chCount = Array.isArray(config.story?.entries) ? config.story.entries.length : 0;
+    const vnCount = Array.isArray(config.voiceNotes?.items) ? config.voiceNotes.items.length : 0;
+    if (memCount > 0) stats.push({ num: memCount, label: t("recipient.recapMemories") });
+    if (chCount > 0) stats.push({ num: chCount, label: t("recipient.recapChapters") });
+    if (vnCount > 0) stats.push({ num: vnCount, label: t("recipient.recapVoiceNotes") });
+    if (stats.length) {
+      recapStrip.replaceChildren(...stats.map((s) => {
+        const card = document.createElement("div");
+        card.className = "recap-highlight-pill";
+        const strong = document.createElement("strong");
+        strong.textContent = String(s.num);
+        const span = document.createElement("span");
+        span.textContent = s.label;
+        card.append(strong, span);
+        return card;
+      }));
+      recapStrip.hidden = false;
+    } else {
+      recapStrip.replaceChildren();
+      recapStrip.hidden = true;
+    }
   }
 
   const isNatureMode = config.relationship?.group === "nature";
@@ -2025,6 +2146,21 @@ function renderWebsite() {
     }
   }
 
+  // Recipient Reactions & Private Reply (published hosted websites only)
+  const rfMount = document.querySelector("#recipient-feedback-mount");
+  if (rfMount) {
+    if (!inLandingMode && !publicUnavailable && !editorMode && publicSlug && config.insights?.enabled !== false) {
+      mountRecipientFeedback({ mount: rfMount, slug: publicSlug, insightsConfig: config.insights || {} });
+      if (!rfMount.dataset.visitTracked) {
+        rfMount.dataset.visitTracked = "1";
+        void recordPublicInsightEvent({ slug: publicSlug, eventType: "page_opened", pageId: "home" });
+      }
+    } else {
+      rfMount.hidden = true;
+      rfMount.replaceChildren();
+    }
+  }
+
   // Nature Field Notes (replaces wax-seal envelope & love letter when in Nature theme)
   const natureNotesMount = document.querySelector("#nature-field-notes-mount");
   const envStageEl = document.querySelector("#letter-envelope-stage");
@@ -2037,7 +2173,7 @@ function renderWebsite() {
       if (handMountEl) handMountEl.hidden = true;
       letterExperience?.onLeave();
       natureNotesMount.hidden = false;
-      initNatureFieldNotes({ websiteKey: draftKey, mount: natureNotesMount });
+      initNatureFieldNotes({ websiteKey: draftKey, mount: natureNotesMount, natureConfig: config.nature });
     } else {
       cancelNatureFieldNotes(draftKey);
       natureNotesMount.hidden = true;
@@ -2053,7 +2189,7 @@ function renderWebsite() {
     if (config.features.flowerGarden && config.flowerGarden.enabled) {
       if (isNatureMode) {
         cancelFlowerGarden(draftKey);
-        initNatureFlora({ websiteKey: draftKey, mount: flowerMount });
+        initNatureFlora({ websiteKey: draftKey, mount: flowerMount, natureConfig: config.nature });
       } else {
         cancelNatureFlora(draftKey);
         initFlowerGarden({
@@ -2525,7 +2661,7 @@ window.addEventListener("our-world:tabchange", (event) => {
       if (handMountEl) handMountEl.hidden = true;
       if (nnMount) {
         nnMount.hidden = false;
-        initNatureFieldNotes({ websiteKey: draftKey, mount: nnMount });
+        initNatureFieldNotes({ websiteKey: draftKey, mount: nnMount, natureConfig: config.nature });
       }
     } else {
       cancelNatureFieldNotes(draftKey);
@@ -2551,7 +2687,7 @@ window.addEventListener("our-world:tabchange", (event) => {
     const fgMount = document.querySelector("#flower-garden-stage") || document.querySelector("#flower-garden");
     if (isNatureRoute) {
       cancelFlowerGarden(draftKey);
-      initNatureFlora({ websiteKey: draftKey, mount: fgMount });
+      initNatureFlora({ websiteKey: draftKey, mount: fgMount, natureConfig: config.nature });
     } else {
       cancelNatureFlora(draftKey);
       initFlowerGarden({

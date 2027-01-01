@@ -21,7 +21,9 @@ export function isNotFoundError(err) {
 
 export function isRetentionExempt(row) {
   return Boolean(
-    row?.media_purpose === 'handwritten_letter'
+    !row?.retention_expires_at
+    || row?.retention_policy === 'permanent'
+    || row?.media_purpose === 'handwritten_letter'
     || row?.media_purpose === 'voice_note'
     || row?.category === 'documents'
     || row?.category === 'voice-notes',
@@ -29,11 +31,10 @@ export function isRetentionExempt(row) {
 }
 
 /**
- * Deletes images older than IMAGE_RETENTION_DAYS (10 days) from both storage
- * and database. Handwritten letter keepsakes (media_purpose = 'handwritten_letter')
- * and documents are explicitly exempt and retained until creator deletes them.
- * If storage deletion fails with a non-404 error, the DB record is retained so
- * the next scheduled run retries safely.
+ * Deletes ONLY explicitly expiring media whose retention_expires_at timestamp has passed
+ * (and skips any keepsake media or items still protected as permanent).
+ * Ordinary Our Story, Memories, handwritten letters, and voice notes are retained permanently
+ * by default unless the creator explicitly selects an expiration policy.
  */
 export async function cleanupExpiredImages({
   db = dbPool,
@@ -41,7 +42,7 @@ export async function cleanupExpiredImages({
   now = new Date(),
   batchLimit = 100,
 } = {}) {
-  const cutoffIso = new Date(now.getTime() - IMAGE_RETENTION_MS)
+  const cutoffIso = new Date(now.getTime())
     .toISOString()
     .slice(0, 23)
     .replace('T', ' ');
@@ -50,23 +51,22 @@ export async function cleanupExpiredImages({
   let rows;
   try {
     [rows] = await db.execute(
-      `SELECT id, website_id, owner_id, storage_key, original_name, media_purpose, category, created_at
+      `SELECT id, website_id, owner_id, storage_key, original_name, media_purpose, category, retention_expires_at, created_at
        FROM website_media
-       WHERE category = 'images' AND created_at <= ?
+       WHERE retention_expires_at IS NOT NULL
+         AND retention_expires_at <= ?
          AND (media_purpose IS NULL OR media_purpose NOT IN ('handwritten_letter', 'voice_note'))
-       ORDER BY created_at ASC
+       ORDER BY retention_expires_at ASC
        LIMIT ${safeBatchLimit}`,
       [cutoffIso],
     );
   } catch (err) {
     if (err?.code === 'ER_BAD_FIELD_ERROR' || err?.code === 'ER_NO_SUCH_TABLE') {
-      // Fail closed: without media_purpose (migration 015), we cannot safely distinguish
-      // retention-exempt handwritten letters/voice notes from ordinary 10-day images.
       console.error(JSON.stringify({
         level: 'error',
         event: 'image_retention_aborted_migration_015_required',
         code: err.code,
-        message: 'Refusing to delete images because media_purpose schema column is missing (apply migration 015 first).',
+        message: 'Refusing to delete media because retention schema columns are missing (apply migrations 013, 015, and 017 first).',
       }));
       return {
         scanned: 0,

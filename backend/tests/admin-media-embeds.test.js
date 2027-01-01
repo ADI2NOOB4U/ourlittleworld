@@ -21,9 +21,9 @@ test('10-day image retention computes exact deadline and retries safely on stora
   assert.equal(computeImageExpiry(created), '2026-12-11T00:00:00.000Z');
 
   const rows = [
-    { id: 'img-ok', website_id: 'w1', owner_id: 'u1', storage_key: 'k-ok', original_name: 'ok.jpg', created_at: created },
-    { id: 'img-retry', website_id: 'w1', owner_id: 'u1', storage_key: 'k-fail', original_name: 'fail.jpg', created_at: created },
-    { id: 'img-404', website_id: 'w1', owner_id: 'u1', storage_key: 'k-404', original_name: 'gone.jpg', created_at: created },
+    { id: 'img-ok', website_id: 'w1', owner_id: 'u1', storage_key: 'k-ok', original_name: 'ok.jpg', created_at: created, retention_expires_at: '2026-12-11 00:00:00.000', retention_policy: 'expiring_10d' },
+    { id: 'img-retry', website_id: 'w1', owner_id: 'u1', storage_key: 'k-fail', original_name: 'fail.jpg', created_at: created, retention_expires_at: '2026-12-11 00:00:00.000', retention_policy: 'expiring_10d' },
+    { id: 'img-404', website_id: 'w1', owner_id: 'u1', storage_key: 'k-404', original_name: 'gone.jpg', created_at: created, retention_expires_at: '2026-12-11 00:00:00.000', retention_policy: 'expiring_10d' },
   ];
   const deletedDbIds = [];
   const removedKeys = [];

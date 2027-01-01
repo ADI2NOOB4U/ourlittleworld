@@ -5,6 +5,7 @@ import { upload } from '../controllers/mediaController.js';
 import * as trackController from '../controllers/trackController.js';
 import * as trackAssignmentController from '../controllers/trackAssignmentController.js';
 import * as photoController from '../controllers/photoController.js';
+import * as insightsController from '../controllers/insightsController.js';
 import {
   create,
   duplicate,
@@ -50,6 +51,8 @@ websiteRoutes.put('/:id/photos/reorder', photoController.reorder);
 websiteRoutes.get('/:id/photos/:photoId', photoController.getOne);
 websiteRoutes.patch('/:id/photos/:photoId', photoController.update);
 websiteRoutes.delete('/:id/photos/:photoId', photoController.remove);
+websiteRoutes.get('/:id/insights', insightsController.getOwnerInsights);
+websiteRoutes.delete('/:id/replies/:replyId', insightsController.deleteOwnerReply);
 websiteRoutes.post('/:id/publish', publish);
 websiteRoutes.post('/:id/unpublish', unpublish);
 websiteRoutes.delete('/:id', remove);
@@ -59,3 +62,6 @@ publicWebsiteRoutes.post('/:slug/unlock', unlockPublic);
 publicWebsiteRoutes.get('/:slug/tracks', trackController.listPublic);
 publicWebsiteRoutes.get('/:slug/pages/:pageId/tracks', trackAssignmentController.listPublic);
 publicWebsiteRoutes.get('/:slug/photos', photoController.listPublic);
+publicWebsiteRoutes.post('/:slug/events', insightsController.submitPublicEvent);
+publicWebsiteRoutes.post('/:slug/reactions', insightsController.submitPublicReaction);
+publicWebsiteRoutes.post('/:slug/replies', insightsController.submitPublicReply);

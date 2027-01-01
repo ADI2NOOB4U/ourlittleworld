@@ -51,6 +51,45 @@
   text-decoration: underline;
 }
 
+.cc-status {
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.85rem;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f5ebe6;
+}
+
+.cc-status.is-loading {
+  border-color: rgba(232, 196, 104, 0.35);
+  background: rgba(232, 196, 104, 0.09);
+  color: #f6e0a2;
+}
+
+.cc-status.is-error {
+  border-color: rgba(239, 107, 130, 0.48);
+  background: rgba(201, 58, 86, 0.16);
+  color: #ffd6de;
+}
+
+.cc-status.is-saved {
+  border-color: rgba(114, 214, 154, 0.42);
+  background: rgba(46, 160, 96, 0.14);
+  color: #ccf5dc;
+}
+
+.cc-btn-ghost {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #e7d8de;
+}
+
+.cc-btn-ghost:hover,
+.cc-btn-ghost:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+}
+
 .cc-actions {
   display: flex;
   flex-wrap: wrap;

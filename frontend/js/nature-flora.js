@@ -543,9 +543,61 @@ export function cancelNatureFlora(websiteKey) {
   st.isWatering = false;
 }
 
-export function initNatureFlora({ websiteKey = "nature", mount }) {
+export function initNatureFlora({ websiteKey = "nature", mount, natureConfig = null }) {
   if (!mount) return;
   cancelNatureFlora(websiteKey);
+
+  const customSpecies = Array.isArray(natureConfig?.species) && natureConfig.species.length
+    ? natureConfig.species.map((s, idx) => ({
+        id: s.id || `custom-plant-${idx + 1}`,
+        icon: s.icon || "🌿",
+        petals: 8,
+        colors: { outer: "#c8ebd2", mid: "#5aa074", center: "#f0d379", stem: "#4c7a57" },
+        en: {
+          name: s.name,
+          scientific: s.scientific || "Custom species",
+          family: s.family || "Botanical",
+          habitat: s.habitat || "Custom garden",
+          season: s.season || "Year-round",
+          pollinator: s.pollinator || "Bees & butterflies",
+          facts: [s.fact || "A special plant added by this creator."],
+        },
+        hi: {
+          name: s.name,
+          scientific: s.scientific || "कस्टम प्रजाति",
+          family: s.family || "वनस्पति",
+          habitat: s.habitat || "कस्टम उद्यान",
+          season: s.season || "पूरे वर्ष",
+          pollinator: s.pollinator || "मधुमक्खियाँ और तितलियाँ",
+          facts: [s.fact || "क्रिएटर द्वारा जोड़ा गया एक विशेष पौधा।"],
+        },
+      }))
+    : [];
+  const activeSpeciesList = [...BOTANICAL_SPECIES, ...customSpecies];
+  const activeTiers = WATERING_TIERS.map((tier, idx) => {
+    const ov = Array.isArray(natureConfig?.wateringTiers) ? natureConfig.wateringTiers[idx] : null;
+    if (!ov || (!ov.name && !ov.fact && !ov.badge)) return tier;
+    return {
+      ...tier,
+      en: {
+        ...tier.en,
+        name: ov.name || tier.en.name,
+        badge: ov.badge || tier.en.badge,
+        fact: ov.fact || tier.en.fact,
+      },
+      hi: {
+        ...tier.hi,
+        name: ov.name || tier.hi.name,
+        badge: ov.badge || tier.hi.badge,
+        fact: ov.fact || tier.hi.fact,
+      },
+    };
+  });
+
+  function resolveTier(pct) {
+    const clamped = Math.max(1, Math.min(100, Math.round(pct)));
+    return activeTiers.find((tier) => clamped >= tier.min && clamped <= tier.max) || activeTiers[0];
+  }
 
   let state = floraStates.get(websiteKey);
   if (!state) {
@@ -569,7 +621,7 @@ export function initNatureFlora({ websiteKey = "nature", mount }) {
   function render() {
     const isHi = getLanguage() === "hi";
     const loc = isHi ? "hi" : "en";
-    const species = BOTANICAL_SPECIES.find((s) => s.id === state.speciesId) || BOTANICAL_SPECIES[0];
+    const species = activeSpeciesList.find((s) => s.id === state.speciesId) || activeSpeciesList[0];
     const spCopy = species[loc];
     const muted = isSfxMuted();
 
@@ -651,7 +703,7 @@ export function initNatureFlora({ websiteKey = "nature", mount }) {
 
     if (state.activeTab === "atlas") {
       const strip = el("div", { className: "nf-species-strip" },
-        BOTANICAL_SPECIES.map((sp) =>
+        activeSpeciesList.map((sp) =>
           el("button", {
             type: "button",
             className: `nature-pill-btn${sp.id === state.speciesId ? " is-active" : ""}`,
@@ -724,14 +776,14 @@ export function initNatureFlora({ websiteKey = "nature", mount }) {
       scene.append(strip, el("div", { className: "nf-atlas-grid" }, [svgStage, factCard]));
     } else {
       // HOLD-TO-WATER GROWTH GAME
-      const currentTier = state.moisture >= 1 ? getTierForMoisture(state.moisture) : null;
+      const currentTier = state.moisture >= 1 ? resolveTier(state.moisture) : null;
       const gameStage = el("div", { className: `nf-game-stage${state.isWatering ? " is-watering" : ""}`, id: "nf-game-stage" });
       const svgHolder = el("div", {}, [buildWaterGameSvg(state.moisture, state.resultTier)]);
       gameStage.append(svgHolder);
 
       const pctLabel = el("span", { className: "nf-meter-pct", id: "nf-water-pct", textContent: `${Math.round(state.moisture)}%` });
       const fillEl = el("div", { className: "nf-meter-fill", id: "nf-water-fill", style: `width: ${state.moisture}%;` });
-      const markerEls = WATERING_TIERS.map((tier) =>
+      const markerEls = activeTiers.map((tier) =>
         el("span", {
           className: currentTier?.id === tier.id ? "is-current" : "",
           "data-tier": tier.id,
@@ -745,7 +797,7 @@ export function initNatureFlora({ websiteKey = "nature", mount }) {
         if (state.waterRaf) cancelAnimationFrame(state.waterRaf);
         state.waterRaf = 0;
         if (state.moisture >= 1) {
-          state.resultTier = getTierForMoisture(state.moisture);
+          state.resultTier = resolveTier(state.moisture);
           state.discovered.add(state.resultTier.id);
           saveDiscovered(state.discovered);
           playSoftChime();
@@ -770,7 +822,7 @@ export function initNatureFlora({ websiteKey = "nature", mount }) {
           state.moisture = Math.min(100, state.moisture + dt * 0.032);
           pctLabel.textContent = `${Math.round(state.moisture)}%`;
           fillEl.style.width = `${state.moisture}%`;
-          const liveTier = getTierForMoisture(state.moisture);
+          const liveTier = resolveTier(state.moisture);
           markerEls.forEach((m) => m.classList.toggle("is-current", m.dataset.tier === liveTier.id));
           svgHolder.replaceChildren(buildWaterGameSvg(state.moisture, null));
           if (state.moisture >= 100) {
@@ -837,7 +889,7 @@ export function initNatureFlora({ websiteKey = "nature", mount }) {
             el("strong", { textContent: `${state.discovered.size} / ${WATERING_TIERS.length}` }),
           ]),
           el("div", { className: "nf-shelf-grid" },
-            WATERING_TIERS.map((tier) => {
+            activeTiers.map((tier) => {
               const found = state.discovered.has(tier.id);
               return el("div", { className: `nf-shelf-slot${found ? " is-found" : ""}` }, [
                 el("span", { className: "nf-slot-icon", textContent: found ? tier.icon : "?" }),

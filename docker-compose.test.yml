@@ -1,0 +1,58 @@
+# Reproducible isolated full-stack test environment (MySQL, Redis, RustFS S3-compatible storage).
+# Usage: docker compose -f docker-compose.test.yml up -d
+services:
+  mysql-test:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: olw_test_root_password
+      MYSQL_DATABASE: our_little_world_test
+      MYSQL_USER: olw_test
+      MYSQL_PASSWORD: olw_test_password
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-test-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "olw_test", "-polw_test_password"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 15s
+
+  redis-test:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6381:6379"
+    volumes:
+      - redis-test-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rustfs-test:
+    image: rustfs/rustfs:latest
+    command: ["/data"]
+    environment:
+      RUSTFS_ACCESS_KEY: olw_rustfs_test
+      RUSTFS_SECRET_KEY: olw_rustfs_test_password
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - rustfs-test-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9000/health || wget -qO- http://localhost:9000/health >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
+
+volumes:
+  mysql-test-data:
+  redis-test-data:
+  rustfs-test-data:

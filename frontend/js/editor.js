@@ -26,6 +26,7 @@ import { createAnimationsPanel } from "./editor/panels/animations.js";
 import { createJustUsPanel } from "./editor/panels/just-us.js";
 import { createHandwrittenLetterEditorSection, normalizeHandwrittenConfig, normalizeLoveLetterMode } from "./handwritten-letter.js";
 import { normalizeBonusCornerConfig } from "./bonus-corner.js";
+import { createNatureEditorSection } from "./nature-editor.js";
 import {
   RELATIONSHIP_OPTIONS,
   normalizeRelationshipConfig,
@@ -706,6 +707,18 @@ export function initEditor({
         c.identity.description = v;
         scheduleUpdate();
       })),
+      c.relationship?.group === "nature"
+        ? createNatureEditorSection({
+            config: c,
+            scheduleUpdate,
+            renderStudio,
+            el,
+            makeField,
+            makeTextInput,
+            makeTextarea,
+            makeId,
+          })
+        : null,
     ]);
   }
 
@@ -1382,6 +1395,18 @@ export function initEditor({
           sectionChecks.classList.remove("is-open");
           dropdownTrigger.setAttribute("aria-expanded", "false");
         };
+        const dropdownClearBtn = el("button", {
+          type: "button",
+          className: "mini-btn assign-dropdown-clear",
+          textContent: "Clear",
+          onClick: () => {
+            track.sectionAssignments = [];
+            scheduleUpdate({ immediateSave: true });
+            const sub = trackFolderEl.querySelector(".studio-folder-meta small");
+            if (sub) sub.textContent = computeTrackSubtitle();
+            renderSectionOptions();
+          },
+        });
         const dropdownDoneBtn = el("button", {
           type: "button",
           className: "mini-btn assign-dropdown-done",
@@ -1392,7 +1417,10 @@ export function initEditor({
           el("div", { className: "assign-dropdown-inner" }, [
             el("div", { className: "assign-dropdown-head" }, [
               dropdownHeadCount,
-              dropdownDoneBtn,
+              el("div", { className: "assign-dropdown-head-actions" }, [
+                dropdownClearBtn,
+                dropdownDoneBtn,
+              ]),
             ]),
             dropdownList,
           ]),
@@ -3028,8 +3056,13 @@ export function initEditor({
       draftKey,
       customBaseUrl: config.publishing?.customBaseUrl || "",
     });
-    if (isPublished && config.publishing?.publishedUrl) {
+    const bestShareUrl = (shareInfo.recommendedMode === "hosted" && shareInfo.canonicalUrl)
+      ? shareInfo.canonicalUrl
+      : shareInfo.portableUrl;
+    if (isPublished && config.publishing?.publishedUrl && shareInfo.recommendedMode !== "hosted") {
       shareInfo.portableUrl = config.publishing.publishedUrl;
+    } else {
+      shareInfo.portableUrl = bestShareUrl;
     }
 
     const urlOutput = el("input", {
@@ -3092,11 +3125,12 @@ export function initEditor({
                 draftKey,
                 customBaseUrl: config.publishing?.customBaseUrl || "",
               });
-              urlOutput.value = isPublished && config.publishing?.publishedUrl
+              const preferredUrl = latest.recommendedMode === "hosted" ? latest.canonicalUrl : latest.portableUrl;
+              urlOutput.value = isPublished && config.publishing?.publishedUrl && latest.recommendedMode !== "hosted"
                 ? config.publishing.publishedUrl
-                : latest.portableUrl;
+                : preferredUrl;
               try {
-                await navigator.clipboard.writeText(latest.portableUrl);
+                await navigator.clipboard.writeText(urlOutput.value);
                 setStatus("Share link copied!", "saved");
               } catch {
                 urlOutput.select();
@@ -3123,8 +3157,9 @@ export function initEditor({
               draftKey,
               customBaseUrl: config.publishing.customBaseUrl,
             });
-            urlOutput.value = updated.portableUrl;
-            config.publishing.publishedUrl = updated.portableUrl;
+            const preferred = updated.recommendedMode === "hosted" ? updated.canonicalUrl : updated.portableUrl;
+            urlOutput.value = preferred;
+            config.publishing.publishedUrl = preferred;
             scheduleUpdate();
           }),
           t("editor.settingsUi.domainHint"),

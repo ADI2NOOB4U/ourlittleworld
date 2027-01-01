@@ -42,7 +42,8 @@ test('retention safety: fails closed when migration 015 column is missing and pr
   assert.equal(isRetentionExempt({ media_purpose: 'voice_note', category: 'audio' }), true);
   assert.equal(isRetentionExempt({ media_purpose: 'general', category: 'documents' }), true);
   assert.equal(isRetentionExempt({ media_purpose: 'general', category: 'voice-notes' }), true);
-  assert.equal(isRetentionExempt({ media_purpose: 'general', category: 'images' }), false);
+  assert.equal(isRetentionExempt({ media_purpose: 'general', category: 'images' }), true);
+  assert.equal(isRetentionExempt({ media_purpose: 'temporary', category: 'images', retention_expires_at: '2026-12-10 00:00:00.000', retention_policy: 'expiring_10d' }), false);
 });
 
 test('retention safety: retries cleanly after transient storage failure and removes DB row on 404', async () => {
@@ -53,10 +54,10 @@ test('retention safety: retries cleanly after transient storage failure and remo
         assert.match(sql, /media_purpose NOT IN \('handwritten_letter', 'voice_note'\)/);
         assert.match(sql, /LIMIT \d+/);
         return [[
-          { id: 'img-transient', storage_key: 'images/u/a.jpg', media_purpose: 'general', category: 'images' },
-          { id: 'img-missing', storage_key: 'images/u/b.jpg', media_purpose: 'general', category: 'images' },
-          { id: 'hw-exempt', storage_key: 'images/u/hw.jpg', media_purpose: 'handwritten_letter', category: 'images' },
-          { id: 'vn-exempt', storage_key: 'audio/u/vn.webm', media_purpose: 'voice_note', category: 'voice-notes' },
+          { id: 'img-transient', storage_key: 'images/u/a.jpg', media_purpose: 'temporary', category: 'images', retention_expires_at: '2026-12-10 00:00:00.000', retention_policy: 'expiring_10d' },
+          { id: 'img-missing', storage_key: 'images/u/b.jpg', media_purpose: 'temporary', category: 'images', retention_expires_at: '2026-12-10 00:00:00.000', retention_policy: 'expiring_10d' },
+          { id: 'hw-exempt', storage_key: 'images/u/hw.jpg', media_purpose: 'handwritten_letter', category: 'images', retention_expires_at: null, retention_policy: 'permanent' },
+          { id: 'vn-exempt', storage_key: 'audio/u/vn.webm', media_purpose: 'voice_note', category: 'voice-notes', retention_expires_at: null, retention_policy: 'permanent' },
         ]];
       }
       if (sql.startsWith('DELETE')) deletedIds.push(params[0]);

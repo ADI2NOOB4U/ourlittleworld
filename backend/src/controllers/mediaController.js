@@ -28,9 +28,16 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const storageRoot = path.resolve(__dirname, '../../storage');
-const storage = createMediaStorageAdapter(env.storage, storageRoot);
+let storage = createMediaStorageAdapter(env.storage, storageRoot);
 if (storage instanceof LocalMediaStorageAdapter) {
   await ensureStorageDirectories(storageRoot);
+}
+
+export function setMediaStorageForTest(adapter) {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Cannot override media storage adapter in production.');
+  }
+  storage = adapter || createMediaStorageAdapter({ driver: 'local' }, storageRoot);
 }
 
 function categoryForMime(mimeType, mediaPurpose = 'general') {
@@ -131,16 +138,19 @@ export async function upload(req, res, next) {
   try {
     const website = await findWebsiteByOwner(req.params.id, req.user.id);
     if (!website) return res.status(404).json({ error: 'WEBSITE_NOT_FOUND', message: 'Website not found' });
-    const { dataBase64, name, mimeType, width, height, isVariant, parentMediaId, mediaPurpose } = req.body || {};
+    const { dataBase64, name, mimeType, width, height, isVariant, parentMediaId, mediaPurpose, retentionPolicy, expiresInDays } = req.body || {};
     if (!dataBase64 || !name || !mimeType) {
       return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Media name, MIME type, and data are required' });
     }
     const cleanPurpose = mediaPurpose === undefined || mediaPurpose === null || mediaPurpose === ''
       ? 'general'
       : String(mediaPurpose).trim();
-    if (!['general', 'handwritten_letter', 'voice_note'].includes(cleanPurpose)) {
+    if (!['general', 'handwritten_letter', 'voice_note', 'temporary'].includes(cleanPurpose)) {
       return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Unsupported media purpose' });
     }
+    const cleanRetentionPolicy = retentionPolicy === 'expiring_10d' || retentionPolicy === 'expiring'
+      ? 'expiring_10d'
+      : (cleanPurpose === 'temporary' ? 'expiring_10d' : 'permanent');
     const bytes = Buffer.from(dataBase64, 'base64');
     const extension = path.extname(name).toLowerCase() || '.bin';
     const invalid = validateMediaFile({ mimeType: String(mimeType).split(';', 1)[0].trim().toLowerCase(), extension, size: bytes.length, bytes });
@@ -202,6 +212,8 @@ export async function upload(req, res, next) {
         processingStatus: 'ready',
         visibility: 'private',
         mediaPurpose: cleanPurpose,
+        retentionPolicy: cleanRetentionPolicy,
+        expiresInDays: expiresInDays ?? null,
         isVariant: Boolean(isVariant),
         parentMediaId: cleanParentMediaId,
       });

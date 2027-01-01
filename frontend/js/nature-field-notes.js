@@ -248,16 +248,38 @@ export function cancelNatureFieldNotes(websiteKey) {
   st.timers = [];
 }
 
-export function initNatureFieldNotes({ websiteKey = "nature", mount }) {
+export function initNatureFieldNotes({ websiteKey = "nature", mount, natureConfig = null }) {
   if (!mount) return;
   cancelNatureFieldNotes(websiteKey);
+
+  const customLeaves = Array.isArray(natureConfig?.leafNotes) && natureConfig.leafNotes.length
+    ? natureConfig.leafNotes.map((l, idx) => ({
+        id: l.id || `custom-leaf-${idx + 1}`,
+        icon: l.icon || "🍃",
+        color: l.color || "#69b078",
+        pos: NATURE_LEAF_NOTES[idx % NATURE_LEAF_NOTES.length].pos,
+        en: {
+          leafName: l.leafName || `Custom Leaf ${idx + 1}`,
+          title: l.title || "Note from Nature",
+          message: l.message || "",
+          signoff: l.signoff || "— From the Woods",
+        },
+        hi: {
+          leafName: l.leafName || `विशेष पत्ती ${idx + 1}`,
+          title: l.title || "प्रकृति का संदेश",
+          message: l.message || "",
+          signoff: l.signoff || "— प्रकृति की ओर से",
+        },
+      }))
+    : [];
+  const activeLeafList = customLeaves.length ? customLeaves : NATURE_LEAF_NOTES;
 
   let state = noteStates.get(websiteKey);
   if (!state) {
     state = {
       sky: "golden", // dawn | golden | night
       phase: "idle", // idle | detaching | falling | landed | reading
-      activeLeafId: NATURE_LEAF_NOTES[0].id,
+      activeLeafId: activeLeafList[0].id,
       readSet: readProgress(),
       copied: false,
       timers: [],
@@ -322,7 +344,7 @@ export function initNatureFieldNotes({ websiteKey = "nature", mount }) {
   function render() {
     const isHi = getLanguage() === "hi";
     const loc = isHi ? "hi" : "en";
-    const leaf = NATURE_LEAF_NOTES.find((l) => l.id === state.activeLeafId) || NATURE_LEAF_NOTES[0];
+    const leaf = activeLeafList.find((l) => l.id === state.activeLeafId) || activeLeafList[0];
     const copy = leaf[loc];
     const muted = isSfxMuted();
 
@@ -371,7 +393,7 @@ export function initNatureFieldNotes({ websiteKey = "nature", mount }) {
       detaching: isHi ? "हवा के हल्के झोंके से पत्ती डाल से अलग हो रही है…" : "A gentle breeze loosens the leaf from its branch…",
       falling: isHi ? "पत्ती धीरे-धीरे लहराते हुए धरती की ओर उतर रही है…" : "The leaf drifts softly down toward the mossy ground…",
       landed: isHi ? "पत्ती ज़मीन पर ठहर गई — प्रकृति का संदेश खुल रहा है…" : "Landed on the mossy floor — unveiling nature's note…",
-      reading: isHi ? `पढ़ा जा रहा है: ${copy.leafName} (${state.readSet.size}/${NATURE_LEAF_NOTES.length})` : `Reading: ${copy.leafName} (${state.readSet.size}/${NATURE_LEAF_NOTES.length})`,
+      reading: isHi ? `पढ़ा जा रहा है: ${copy.leafName} (${state.readSet.size}/${activeLeafList.length})` : `Reading: ${copy.leafName} (${state.readSet.size}/${activeLeafList.length})`,
     }[state.phase];
 
     const stage = el("div", {
@@ -415,8 +437,8 @@ export function initNatureFieldNotes({ websiteKey = "nature", mount }) {
             : (isHi ? "पत्ती गिराएँ" : "Let a leaf fall"),
           onClick: () => {
             if (state.phase === "reading") {
-              const idx = NATURE_LEAF_NOTES.findIndex((l) => l.id === state.activeLeafId);
-              const nextLeaf = NATURE_LEAF_NOTES[(idx + 1) % NATURE_LEAF_NOTES.length];
+              const idx = activeLeafList.findIndex((l) => l.id === state.activeLeafId);
+              const nextLeaf = activeLeafList[(idx + 1) % activeLeafList.length];
               triggerLeafFall(nextLeaf.id);
             } else {
               triggerLeafFall(state.activeLeafId);
@@ -435,7 +457,7 @@ export function initNatureFieldNotes({ websiteKey = "nature", mount }) {
 
     // Leaf Journal Selector Shelf
     const shelf = el("div", { className: "nn-leaf-shelf" },
-      NATURE_LEAF_NOTES.map((item) =>
+      activeLeafList.map((item) =>
         el("button", {
           type: "button",
           className: `nn-leaf-chip${item.id === state.activeLeafId ? " is-active" : ""}${state.readSet.has(item.id) ? " is-read" : ""}`,

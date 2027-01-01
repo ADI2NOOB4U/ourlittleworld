@@ -3,6 +3,16 @@ import { dbPool } from '../config/database.js';
 
 export function publicMediaMetadata(row) {
   if (!row) return null;
+  const retentionPolicy = row.retention_policy
+    || (row.retention_expires_at ? 'expiring' : 'permanent');
+  const retentionExempt = Boolean(
+    retentionPolicy === 'permanent'
+    || !row.retention_expires_at
+    || row.media_purpose === 'handwritten_letter'
+    || row.media_purpose === 'voice_note'
+    || row.category === 'documents'
+    || row.category === 'voice-notes',
+  );
   return {
     id: row.id,
     websiteId: row.website_id,
@@ -16,12 +26,9 @@ export function publicMediaMetadata(row) {
     processingStatus: row.processing_status || 'ready',
     visibility: row.visibility || 'private',
     mediaPurpose: row.media_purpose || 'general',
-    retentionExempt: Boolean(
-      row.media_purpose === 'handwritten_letter'
-      || row.media_purpose === 'voice_note'
-      || row.category === 'documents'
-      || row.category === 'voice-notes',
-    ),
+    retentionPolicy,
+    expiresAt: row.retention_expires_at || null,
+    retentionExempt,
     isVariant: Boolean(row.is_variant),
     parentMediaId: row.parent_media_id || null,
     createdAt: row.created_at,
@@ -42,16 +49,28 @@ export async function createWebsiteMedia({
   processingStatus = 'ready',
   visibility = 'private',
   mediaPurpose = 'general',
+  retentionPolicy = 'permanent',
+  expiresInDays = null,
   isVariant = false,
   parentMediaId = null,
   db = dbPool,
 }) {
   const id = crypto.randomUUID();
-  const safePurpose = ['handwritten_letter', 'voice_note'].includes(mediaPurpose) ? mediaPurpose : 'general';
-  const isRetentionExempt = safePurpose === 'handwritten_letter' || safePurpose === 'voice_note' || category === 'voice-notes';
-  const isImage = category === 'images' && !isRetentionExempt;
-  const retentionExpiresAt = isImage
-    ? new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 23).replace('T', ' ')
+  const safePurpose = ['handwritten_letter', 'voice_note', 'temporary'].includes(mediaPurpose) ? mediaPurpose : 'general';
+  const isKeepsakeExempt = safePurpose === 'handwritten_letter' || safePurpose === 'voice_note' || category === 'voice-notes' || category === 'documents';
+  const requestedDays = Number.isFinite(Number(expiresInDays)) && Number(expiresInDays) > 0
+    ? Math.min(365, Math.max(1, Math.round(Number(expiresInDays))))
+    : null;
+  const wantsExpiry = !isKeepsakeExempt && (
+    retentionPolicy === 'expiring_10d'
+    || retentionPolicy === 'expiring'
+    || safePurpose === 'temporary'
+    || requestedDays !== null
+  );
+  const effectivePolicy = wantsExpiry ? (requestedDays ? `expiring_${requestedDays}d` : 'expiring_10d') : 'permanent';
+  const expiryDays = wantsExpiry ? (requestedDays || 10) : null;
+  const retentionExpiresAt = wantsExpiry
+    ? new Date(Date.now() + expiryDays * 24 * 60 * 60 * 1000).toISOString().slice(0, 23).replace('T', ' ')
     : null;
   await db.execute(
     `INSERT INTO website_media
@@ -64,15 +83,15 @@ export async function createWebsiteMedia({
     ],
   );
   try {
-    if (isRetentionExempt) {
+    if (!wantsExpiry) {
       await db.execute(
         'UPDATE website_media SET media_purpose = ?, retention_expires_at = NULL WHERE id = ?',
         [safePurpose, id],
       );
-    } else if (retentionExpiresAt) {
+    } else {
       await db.execute(
-        'UPDATE website_media SET retention_expires_at = ? WHERE id = ?',
-        [retentionExpiresAt, id],
+        'UPDATE website_media SET media_purpose = ?, retention_expires_at = ? WHERE id = ?',
+        [safePurpose, retentionExpiresAt, id],
       );
     }
   } catch (err) {
@@ -104,7 +123,9 @@ export async function createWebsiteMedia({
     throw wrapped;
   }
   const created = await findPrivateMedia(id, ownerId, db);
-  return created ? { ...created, media_purpose: safePurpose } : null;
+  return created
+    ? { ...created, media_purpose: safePurpose, retention_policy: effectivePolicy, retention_expires_at: retentionExpiresAt }
+    : null;
 }
 
 export async function findPrivateMedia(id, ownerId, db = dbPool) {

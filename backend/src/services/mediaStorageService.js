@@ -287,8 +287,24 @@ export class R2MediaStorageAdapter {
 
 export const S3MediaStorageAdapter = R2MediaStorageAdapter;
 
+export function isTestStorageIsolationActive() {
+  return process.env.NODE_ENV === 'test' || process.env.OLW_TEST_MODE === '1';
+}
+
+export function assertSafeTestStorageConfig(storageConfig) {
+  const driver = String(storageConfig?.driver || 'local').toLowerCase();
+  if (isTestStorageIsolationActive() && driver !== 'local' && storageConfig?.allowRemoteInTest !== true) {
+    const err = new Error(`Refusing remote storage driver "${driver}" during automated tests.`);
+    err.code = 'REMOTE_STORAGE_BLOCKED_IN_TEST';
+    throw err;
+  }
+}
+
 export function createMediaStorageAdapter(storageConfig, rootDir) {
   const driver = String(storageConfig?.driver || 'local').toLowerCase();
+  if (isTestStorageIsolationActive() && driver !== 'local' && storageConfig?.allowRemoteInTest !== true) {
+    return new LocalMediaStorageAdapter(rootDir);
+  }
   if (driver === 's3' || driver === 'b2') {
     const s3 = storageConfig.s3 || {};
     return new S3MediaStorageAdapter({

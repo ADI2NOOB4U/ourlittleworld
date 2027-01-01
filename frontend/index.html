@@ -195,16 +195,6 @@
       </div>
     </section>
 
-    <button class="return-platform-pill" id="return-platform" type="button" hidden data-i18n="recipient.backToWorld">← Our Little World</button>
-    <button class="return-platform-pill back-to-editor-pill" id="back-to-editor-btn" type="button" hidden data-i18n="recipient.backToEditor">← Back to Editor</button>
-
-    <button class="make-copy-button" id="make-copy" type="button" hidden>
-      <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 5v14M5 12h14"/>
-      </svg>
-      <span data-i18n="landingPage.home.makeCopy">Make one like this</span>
-    </button>
-
     <!-- Header -->
     <header class="app-header">
       <a class="brand" href="#home" aria-label="Our Little World, Home" data-i18n-aria="landingPage.chrome.homeLabel">
@@ -469,7 +459,7 @@
                   <path id="vinyl-arc-bottom-path" d="M 38,184 A 142,142 0 0,0 322,184"/>
                 </defs>
                 <text class="vinyl-arc-text" text-anchor="middle">
-                  <textPath id="vinyl-top-text" href="#vinyl-arc-top-path" startOffset="50%">our little recap</textPath>
+                  <textPath id="vinyl-top-text" href="#vinyl-arc-top-path" startOffset="50%">our 2026 recap</textPath>
                 </text>
                 <text class="vinyl-arc-text is-bottom" text-anchor="middle">
                   <textPath id="vinyl-bottom-text" href="#vinyl-arc-bottom-path" startOffset="50%">these memories make me smile</textPath>
@@ -547,6 +537,7 @@
             </div>
           </div>
         </div>
+        <div class="recap-highlights-strip" id="vinyl-recap-highlights" aria-label="Recap highlights" hidden></div>
         <div class="playlist-view" id="playlist-view"></div>
         <div class="spotify-explore-bar">
           <small data-i18n="recipient.spotifyPrompt">Want to explore more songs on Spotify? Full in-browser playback requires listener OAuth &amp; eligible Spotify Premium.</small>
@@ -787,8 +778,35 @@
           </a>
 
           <a class="activity-card card-surprise" id="bonus-corner-card" href="/long-distance.html" target="_blank" rel="noopener noreferrer" data-activity="bonus-corner" hidden>
-            <div class="activity-preview preview-soon-hearts" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 12a8 8 0 0 1 16 0"/><circle cx="7" cy="15" r="2.2"/><circle cx="17" cy="15" r="2.2"/><path d="M9.2 15h5.6"/></svg>
+            <div class="activity-preview preview-miles-apart" aria-hidden="true">
+              <svg class="miles-apart-art" viewBox="0 0 280 120" preserveAspectRatio="xMidYMid slice" fill="none">
+                <defs>
+                  <linearGradient id="ma-sky" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#081c33"/>
+                    <stop offset="100%" stop-color="#123052"/>
+                  </linearGradient>
+                  <radialGradient id="ma-moon-glow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#f5d78e" stop-opacity="0.45"/>
+                    <stop offset="100%" stop-color="#f5d78e" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <rect width="280" height="120" fill="url(#ma-sky)"/>
+                <circle cx="140" cy="30" r="32" fill="url(#ma-moon-glow)"/>
+                <path d="M144 16 A13 13 0 1 0 156 32 A10 10 0 1 1 144 16 Z" fill="#f5d78e"/>
+                <circle cx="42" cy="22" r="1.4" fill="#fff6dc" opacity="0.8"/>
+                <circle cx="78" cy="36" r="1.1" fill="#fff6dc" opacity="0.55"/>
+                <circle cx="204" cy="28" r="1.5" fill="#fff6dc" opacity="0.75"/>
+                <circle cx="242" cy="18" r="1.1" fill="#fff6dc" opacity="0.6"/>
+                <circle cx="102" cy="18" r="0.9" fill="#e8c468" opacity="0.7"/>
+                <circle cx="182" cy="46" r="1" fill="#e8c468" opacity="0.6"/>
+                <path d="M0 98 Q62 84 118 96 T280 94 L280 120 L0 120 Z" fill="#061426"/>
+                <path d="M46 92 C92 48, 188 48, 234 90" stroke="#e8c468" stroke-width="1.35" stroke-dasharray="4 4" stroke-linecap="round" opacity="0.82"/>
+                <path d="M140 53 c-2.5-3.2-7-2.2-7 1.3 0 3.2 4.2 5.4 7 7.6 2.8-2.2 7-4.4 7-7.6 0-3.5-4.5-4.5-7-1.3z" fill="#f5d78e"/>
+                <circle cx="46" cy="92" r="4" fill="#f5d78e"/>
+                <circle cx="46" cy="92" r="8" fill="#f5d78e" opacity="0.22"/>
+                <circle cx="234" cy="90" r="4" fill="#f5d78e"/>
+                <circle cx="234" cy="90" r="8" fill="#f5d78e" opacity="0.22"/>
+              </svg>
             </div>
             <div class="activity-meta">
               <span class="activity-icon" aria-hidden="true">✦</span>
@@ -1077,7 +1095,21 @@
         <!-- Nature Field Notes Mount (replaces envelope & love letter in Nature theme) -->
         <div id="nature-field-notes-mount" class="nature-field-notes-mount" hidden></div>
       </section>
+
+      <!-- Recipient Reactions & Private Reply Mount (published websites only) -->
+      <div id="recipient-feedback-mount" class="recipient-feedback-mount" hidden></div>
     </main>
+
+    <div class="floating-actions-dock" id="floating-actions-dock">
+      <button class="return-platform-pill" id="return-platform" type="button" hidden data-i18n="recipient.backToWorld">← Our Little World</button>
+      <button class="return-platform-pill back-to-editor-pill" id="back-to-editor-btn" type="button" hidden data-i18n="recipient.backToEditor">← Back to Editor</button>
+      <button class="make-copy-button" id="make-copy" type="button" hidden>
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+        <span data-i18n="landingPage.home.makeCopy">Make one like this</span>
+      </button>
+    </div>
 
     <!-- Primary Navigation (5 items) -->
     <nav class="tab-navigation" aria-label="Primary" data-i18n-aria="landingPage.chrome.primaryNavigation"></nav>

@@ -8,6 +8,7 @@ import {
 } from "./storage.js";
 import { getApiBase } from "./api-base.js";
 import { createTurnstileWidget } from "./turnstile.js";
+import { openCreatorInsightsDialog } from "./creator-insights.js";
 import {
   formatLocaleDate,
   formatLocaleNumber,
@@ -1097,12 +1098,13 @@ export function initCreatorAuth() {
           if (!website.slug || website.status !== "published") return;
           if (!confirmImageExpiryBeforeShare(website)) return;
           if (website.localDraftKey) {
-            const { portableUrl } = buildPublishedShareUrl(website.draft_config, {
+            const shareInfo = buildPublishedShareUrl(website.draft_config, {
               draftKey: website.localDraftKey,
               customBaseUrl: website.draft_config?.publishing?.customBaseUrl || "",
             });
-            try { await navigator.clipboard.writeText(portableUrl); setI18nText(copy, "dashboard.linkCopied"); }
-            catch { window.prompt(t("dashboard.copyPublishedUrl"), portableUrl); }
+            const shareUrl = shareInfo.recommendedMode === "hosted" ? shareInfo.canonicalUrl : shareInfo.portableUrl;
+            try { await navigator.clipboard.writeText(shareUrl); setI18nText(copy, "dashboard.linkCopied"); }
+            catch { window.prompt(t("dashboard.copyPublishedUrl"), shareUrl); }
             return;
           }
           const url = new URL(window.location.origin + window.location.pathname);
@@ -1187,9 +1189,18 @@ export function initCreatorAuth() {
         preview.setAttribute("role", "menuitem");
         publish.setAttribute("role", "menuitem");
         duplicate.setAttribute("role", "menuitem");
+        const insightsBtn = document.createElement("button");
+        insightsBtn.className = "editor-reset";
+        insightsBtn.type = "button";
+        insightsBtn.setAttribute("role", "menuitem");
+        insightsBtn.textContent = "Insights";
+        insightsBtn.addEventListener("click", () => {
+          closeMenu();
+          void openCreatorInsightsDialog({ website, apiRequest });
+        });
         actions.append(remove);
         if (website.localDraftKey) menu.append(preview, duplicate);
-        else menu.append(preview, publish, duplicate);
+        else menu.append(preview, publish, insightsBtn, duplicate);
 
         const closeMenu = ({ restoreFocus = false } = {}) => {
           menu.hidden = true;
@@ -1402,16 +1413,17 @@ export function initCreatorAuth() {
       copyLink.type = "button";
       setI18nText(copyLink, "dashboard.copyLink");
       copyLink.addEventListener("click", async () => {
-        const { portableUrl } = buildPublishedShareUrl(config, {
+        const shareInfo = buildPublishedShareUrl(config, {
           draftKey: key,
           customBaseUrl: config.publishing?.customBaseUrl || "",
         });
+        const shareUrl = shareInfo.recommendedMode === "hosted" ? shareInfo.canonicalUrl : shareInfo.portableUrl;
         try {
-          await navigator.clipboard.writeText(portableUrl);
+          await navigator.clipboard.writeText(shareUrl);
           setI18nText(copyLink, "dashboard.copied");
           window.setTimeout(() => { setI18nText(copyLink, "dashboard.copyLink"); }, 1600);
         } catch {
-          window.prompt(t("dashboard.copyPublishedUrl"), portableUrl);
+          window.prompt(t("dashboard.copyPublishedUrl"), shareUrl);
         }
       });
 

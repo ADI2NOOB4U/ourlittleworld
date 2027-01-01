@@ -1,6 +1,7 @@
 import { tracks as defaultTracks } from "../data/tracks.js";
 import { getMediaUrl } from "./storage.js";
 import { parseMediaEmbed } from "./embeds.js";
+import { getSourceCapabilities } from "./playback-adapter.js";
 import { t } from "./i18n.js";
 
 function isEmbedTrack(track) {
@@ -35,12 +36,26 @@ let playlistConfig = { enabled: true, autoplay: false, defaultTrackId: "", track
 let playbackState = "idle"; // idle | loading | playing | paused | error
 
 function emitState(extra = {}) {
+  const isEmbedOnly = Boolean(activeEmbedInfo && !currentSrc);
+  const capabilities = isEmbedOnly
+    ? {
+        kind: activeEmbedInfo.provider || "embed",
+        provider: activeEmbedInfo.provider || null,
+        canPlayPause: false,
+        canMute: false,
+        canSeek: false,
+        canSpinVinyl: false,
+        usesNativeEmbed: true,
+      }
+    : getSourceCapabilities(currentSrc ? { id: activeTrackId, src: currentSrc, isBuiltInDefault: activeTrackId === BUILTIN_DEFAULT_TRACK_ID } : null);
   window.dispatchEvent(new CustomEvent("our-world:musicstate", {
     detail: {
       state: playbackState,
       trackId: activeTrackId,
       src: currentSrc,
       muted: Boolean(audio?.muted),
+      isEmbedOnly,
+      capabilities,
       ...extra,
     },
   }));
@@ -58,12 +73,16 @@ function updateControls() {
   const isEmbedOnly = Boolean(activeEmbedInfo && !currentSrc);
   playButton.hidden = isEmbedOnly;
   if (muteButton) muteButton.hidden = isEmbedOnly;
+  const controlWrap = playButton.closest?.(".music-control");
+  if (controlWrap) controlWrap.classList.toggle("is-embed-only", isEmbedOnly);
 
   if (statusLabel) {
     if (isEmbedOnly) {
+      const providerName = activeEmbedInfo.provider === "spotify" ? "Spotify" : "YouTube";
+      statusLabel.textContent = providerName;
       statusLabel.setAttribute("role", "button");
       statusLabel.setAttribute("tabindex", "0");
-      statusLabel.title = `Open ${activeEmbedInfo.provider === "spotify" ? "Spotify" : "YouTube"} player`;
+      statusLabel.title = `Open ${providerName} player`;
       statusLabel.style.cursor = "pointer";
     } else {
       statusLabel.removeAttribute("role");

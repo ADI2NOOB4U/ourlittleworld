@@ -78,11 +78,13 @@ test('publicMediaMetadata and listAdminImages report retention exemptions accura
   const vnMeta = publicMediaMetadata({ id: '2', category: 'voice-notes', media_purpose: 'voice_note', size_bytes: 100 });
   const docMeta = publicMediaMetadata({ id: '3', category: 'documents', media_purpose: 'general', size_bytes: 100 });
   const imgMeta = publicMediaMetadata({ id: '4', category: 'images', media_purpose: 'general', size_bytes: 100 });
+  const tempMeta = publicMediaMetadata({ id: '5', category: 'images', media_purpose: 'temporary', retention_policy: 'expiring_10d', retention_expires_at: '2026-12-11T00:00:00Z', size_bytes: 100 });
 
   assert.equal(hwMeta.retentionExempt, true);
   assert.equal(vnMeta.retentionExempt, true);
   assert.equal(docMeta.retentionExempt, true);
-  assert.equal(imgMeta.retentionExempt, false);
+  assert.equal(imgMeta.retentionExempt, true);
+  assert.equal(tempMeta.retentionExempt, false);
 
   const mockDb = {
     async execute(sql) {

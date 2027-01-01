@@ -41,7 +41,8 @@ test('voice notes are exempt from 10-day image retention cleanup', () => {
   assert.equal(isRetentionExempt({ category: 'voice-notes', media_purpose: 'voice_note' }), true);
   assert.equal(isRetentionExempt({ category: 'voice-notes', media_purpose: 'general' }), true);
   assert.equal(isRetentionExempt({ category: 'music', media_purpose: 'voice_note' }), true);
-  assert.equal(isRetentionExempt({ category: 'images', media_purpose: 'general' }), false);
+  assert.equal(isRetentionExempt({ category: 'images', media_purpose: 'general' }), true);
+  assert.equal(isRetentionExempt({ category: 'images', media_purpose: 'temporary', retention_expires_at: '2026-12-10 00:00:00.000', retention_policy: 'expiring_10d' }), false);
 });
 
 test('MediaRecorder MIME detection falls back safely and tracks stop cleanly', () => {

@@ -755,6 +755,11 @@ export function buildPublishedShareUrl(config, { draftKey = "", customBaseUrl = 
   }
 
   const portableUrl = `${base}?w=${token}#home`;
+  const hasCloudMedia = collectActiveMediaIds(config).size > 0;
+  const slug = String(config?.publishing?.slug || "").trim();
+  const canonicalUrl = slug ? `${base}?public=${encodeURIComponent(slug)}#home` : portableUrl;
+  const recommendedMode = (hasCloudMedia || tooLargeForUrl) && slug ? "hosted" : (hasCloudMedia || tooLargeForUrl ? "publish_required" : "inline");
+  const qrRecommendedUrl = recommendedMode === "hosted" ? canonicalUrl : portableUrl;
   const localLiveUrl = draftKey
     ? `${window.location.origin}${window.location.pathname}?view=world&published=1&draftKey=${encodeURIComponent(draftKey)}#home`
     : portableUrl;
@@ -762,7 +767,12 @@ export function buildPublishedShareUrl(config, { draftKey = "", customBaseUrl = 
 
   return {
     portableUrl,
+    canonicalUrl,
+    qrRecommendedUrl,
     localLiveUrl,
+    recommendedMode,
+    hasCloudMedia,
+    payloadLength: token.length,
     hasLocalOnlyMedia,
     tooLargeForUrl,
     isLocalHost,

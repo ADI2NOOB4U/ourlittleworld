@@ -18,7 +18,10 @@ function createEl(tag, attrs = {}, children = []) {
     if (k === "className") node.className = v;
     else if (k === "textContent") node.textContent = v;
     else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2).toLowerCase(), v);
-    else if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+    else if (typeof v === "boolean") {
+      if (v) node.setAttribute(k, "");
+      else node.removeAttribute(k);
+    } else if (v !== undefined && v !== null) node.setAttribute(k, String(v));
   });
   children.forEach((c) => {
     if (c == null) return;
@@ -27,13 +30,22 @@ function createEl(tag, attrs = {}, children = []) {
   return node;
 }
 
-async function fetchConsentStatus() {
+async function fetchConsentStatus(timeoutMs = 8000) {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
-    const res = await fetch(`${API_BASE}/api/consent/cookies`, { credentials: "include" });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
+    const res = await fetch(`${API_BASE}/api/consent/cookies`, {
+      credentials: "include",
+      signal: controller?.signal,
+    });
+    if (!res.ok) return { ok: false, status: res.status, unavailable: res.status >= 500 };
+    const data = await res.json().catch(() => null);
+    if (!data) return { ok: false, status: res.status, unavailable: true };
+    return { ok: true, data };
+  } catch (err) {
+    return { ok: false, unavailable: true, timedOut: err?.name === "AbortError" };
+  } finally {
+    if (timer) window.clearTimeout(timer);
   }
 }
 
@@ -48,9 +60,11 @@ export async function initCookieConsent() {
   if (typeof document === "undefined") return;
   if (isSharedRecipientView()) return;
 
-  const status = await fetchConsentStatus();
+  const statusResult = await fetchConsentStatus();
+  const status = statusResult?.ok ? statusResult.data : null;
   let activeVersion = status?.policyVersion || CONSENT_POLICY_VERSION;
   const serverConsented = status?.consented === true;
+  let initialUnavailable = Boolean(statusResult && !statusResult.ok && statusResult.unavailable);
 
   let backdrop = null;
   let showingExit = false;
@@ -96,8 +110,28 @@ export async function initCookieConsent() {
       className: "cc-status",
       role: "status",
       "aria-live": "polite",
-      hidden: true,
+      hidden: !initialUnavailable,
+      textContent: initialUnavailable ? t("errors.serviceUnavailable") : "",
     });
+    if (initialUnavailable) statusEl.classList.add("is-error");
+
+    const setStatusState = (kind, message) => {
+      statusEl.className = `cc-status${kind ? ` is-${kind}` : ""}`;
+      statusEl.textContent = message || "";
+      statusEl.hidden = !message;
+    };
+
+    const continueLaterBtn = createEl("button", {
+      type: "button",
+      className: "cc-btn cc-btn-ghost",
+      textContent: t("cookie.continueWithoutSaving"),
+      hidden: !initialUnavailable,
+      onClick: () => {
+        // Temporary dismiss only: NEVER marks cookies accepted or writes consent mirror.
+        removePopup();
+      },
+    });
+
     const allowBtn = createEl("button", {
       type: "button",
       className: "cc-btn cc-btn-primary",
@@ -105,18 +139,19 @@ export async function initCookieConsent() {
       onClick: async () => {
         allowBtn.disabled = true;
         allowBtn.setAttribute("aria-busy", "true");
-        statusEl.hidden = true;
-        statusEl.textContent = "";
+        setStatusState("loading", t("cookie.saving"));
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
         const slowTimer = window.setTimeout(() => {
-          statusEl.textContent = t("auth.connectingServer");
-          statusEl.hidden = false;
+          setStatusState("loading", t("auth.connectingServer"));
         }, 2200);
+        const abortTimer = controller ? window.setTimeout(() => controller.abort(), 12000) : null;
         try {
           const res = await fetch(`${API_BASE}/api/consent/cookies`, {
             method: "POST",
             credentials: "include",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ policyVersion: activeVersion }),
+            signal: controller?.signal,
           });
           if (!res.ok) {
             const errBody = await res.json().catch(() => ({}));
@@ -126,20 +161,29 @@ export async function initCookieConsent() {
             err.status = res.status;
             throw err;
           }
+          initialUnavailable = false;
           try { window.localStorage.setItem(LOCAL_MIRROR_KEY, activeVersion); } catch {}
-          removePopup();
+          setStatusState("saved", t("cookie.saved"));
+          window.setTimeout(() => removePopup(), 260);
         } catch (err) {
+          const isTimeout = err?.name === "AbortError";
+          const isUnavailable = isTimeout || !Number.isInteger(err?.status) || err.status >= 500;
           const errorKey = err?.code === "POLICY_VERSION_MISMATCH"
             ? "cookie.policyUpdated"
             : Number.isInteger(err?.status)
               ? (err.status >= 500 ? "errors.serviceUnavailable" : "cookie.saveError")
-              : "errors.network";
+              : (isTimeout ? "errors.serviceUnavailable" : "errors.network");
+          initialUnavailable = isUnavailable;
+          statusEl.className = "cc-status is-error";
           statusEl.textContent = t(errorKey);
           statusEl.hidden = false;
           allowBtn.disabled = false;
           allowBtn.removeAttribute("aria-busy");
+          allowBtn.textContent = t("cookie.retrySave");
+          continueLaterBtn.hidden = !isUnavailable;
         } finally {
           window.clearTimeout(slowTimer);
+          if (abortTimer) window.clearTimeout(abortTimer);
         }
       },
     });
@@ -174,7 +218,7 @@ export async function initCookieConsent() {
         ".",
       ]),
       statusEl,
-      createEl("div", { className: "cc-actions" }, [allowBtn, cancelBtn]),
+      createEl("div", { className: "cc-actions" }, [allowBtn, cancelBtn, continueLaterBtn]),
     ]);
 
     backdrop = createEl("div", { className: "cc-backdrop", id: "cookie-consent-backdrop" }, [dialog]);
